@@ -53,6 +53,11 @@ WORK_SRC = os.environ.get("WA2_WORK_SRC") or os.path.join(
 GAME_PAK = os.environ.get("WA2_GAME_PAK") or os.path.join(REPO, "other", "dev", "game_pak")
 ASSETS = os.path.join(ROOT, "res", "assets", "story")
 STORY_DIR = datadir.sub("story")
+# 原游戏自带完整配音/演出、不搬进电子小说回放的额外篇章：
+# 4000 = Mini AfterStory《幸せへと進む道》（含 4001~4009 场景）
+# 6001 = Mini AfterStory《幸せへと戻る道》
+# 4006/4020/4030/6101 = 同一批特典/追加剧情解码出的独立工作，一并排除
+SKIP_WORKS = {"4000", "4006", "4020", "4030", "6001", "6101"}
 # 电子小说说话人标注（人工读上下文标的，本机数据、不进仓库）：
 #   _decoded/story_speakers/<id>.json = {"work": id, "speakers": {"<行号>": "和纱", ...}}
 # 原文是散文、剧本里没有 W/WN 说话人指令，程序猜不出来，只能人工标。
@@ -78,7 +83,10 @@ CID_MAP = story_play.CID_MAP
 def list_works():
     if not os.path.isdir(WORK_SRC):
         return []
-    return sorted(f[:-5] for f in os.listdir(WORK_SRC) if f.endswith(".json"))
+    # Mini AfterStory / 追加剧情（4000、6001、6101 等）原游戏里本身有完整配音和演出，
+    # 不搬进我们的电子小说回放；这里排除掉，避免下次重建又生成。
+    return sorted(f[:-5] for f in os.listdir(WORK_SRC)
+                  if f.endswith(".json") and f[:-5] not in SKIP_WORKS)
 
 
 def load_work(wid):
