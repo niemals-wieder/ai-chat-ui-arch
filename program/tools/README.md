@@ -31,6 +31,7 @@
 | `make_menu_assets.py` | 特别模式菜单字图：三个主按钮（电子小说 / Voice Drama / 返回）+ 电子小说页 9 部 + Voice Drama 页 6 篇 + 系统设置；从解包 T0100 裁（左白右金），找不到才用字模烘主按钮 | 改标题子菜单 / 换素材 |
 | `check_assets.py` | 素材自检（缺什么、该放哪） | 换机器 / 缺素材 |
 | `preview_assets.py` | 预览 tga/bmp 素材与坐标 | 调界面坐标 |
+| `preview_portraits.py` | 只预览人物立绘：按角色硬链接整理 `out_char_by_char/`，生成按角色按钮切换的 `game_pak_preview/portraits/index.html` | 看解包立绘 / 补角色名 |
 | `setup_assets.py` | 下载可自动获取的模型依赖 | 首次部署 |
 | `build_exe.py` | PyInstaller 打包（onefile） | 发版 |
 | `restore_cloud_models.py` | 角色聊天模型在「本机 / 云端」之间一键切换（备份在 `characters/<角色>/model.json.cloud.bak`） | 换回云端 / 再切本地 |
