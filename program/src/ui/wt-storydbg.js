@@ -76,6 +76,27 @@
   };
 
   /* ---------------- 保存 ---------------- */
+  function replayingThis() {
+    try {
+      return !!(window.WA2 && WA2.replay && WA2.replay.isActive && WA2.replay.isActive() &&
+        WA2.replay.isStory && WA2.replay.isStory() &&
+        String(((window.__storyMeta || {}).story_id) || "") === String(S.cur));
+    } catch (e) { return false; }
+  }
+  /* 改了当前句：面板只重画受影响的部分（不重建整块面板，避免闪），
+     回放里的当前句也立刻重画（不重载剧本、不动 BGM） */
+  function applyChange(i, patch) {
+    try {
+      if (patch && patch.sprites !== undefined) renderSprites();
+      if (patch && (patch.speaker !== undefined || patch.cid !== undefined || patch.noName !== undefined)) {
+        renderName();
+      }
+      if (patch && patch.ref !== undefined) renderRef();
+      renderLine();
+    } catch (e) {}
+    if (!replayingThis()) return;
+    try { WA2.replay.patchLine(i, patch); } catch (e) {}
+  }
   function markLine(i, patch) {
     if (!S.cur) return;
     if (S.st && S.st.finalized) { toast("这篇已固定，先「解锁」再改", 2200); return; }
@@ -87,17 +108,20 @@
           Object.keys(patch).forEach(function (k) { r[k] = patch[k]; });
           S.st.lines[String(i)] = r;
           setMsg("已自动保存 " + nowStr());
+          applyChange(i, patch);
         } else { setMsg("保存失败：" + ((d && d.error) || "?")); }
       }).catch(function (e) { setMsg("保存失败：" + e); });
     } else {
       S.dirty[i] = Object.assign(S.dirty[i] || {}, patch);
       setMsg("待保存（自动记录已关）");
+      applyChange(i, patch);
     }
   }
   function saveDirty() {
     var keys = Object.keys(S.dirty);
     if (!keys.length) { setMsg("没有待保存的改动"); return; }
     var chain = Promise.resolve();
+    var saved = {};
     keys.forEach(function (k) {
       chain = chain.then(function () {
         return post("/api/storydbg/update", { story: S.cur, line: parseInt(k, 10), patch: S.dirty[k] })
@@ -107,11 +131,20 @@
               var r = S.st.lines[k] || {};
               Object.keys(S.dirty[k]).forEach(function (f) { r[f] = S.dirty[k][f]; });
               S.st.lines[k] = r;
+              saved[k] = S.dirty[k];
             }
           });
       });
     });
-    chain.then(function () { S.dirty = {}; setMsg("已保存 " + nowStr()); });
+    chain.then(function () {
+      Object.keys(saved).forEach(function (k) {
+        if (!replayingThis()) return;
+        try { WA2.replay.patchLine(parseInt(k, 10), saved[k]); } catch (e) {}
+      });
+      S.dirty = {};
+      renderLine();
+      setMsg("已保存 " + nowStr());
+    });
   }
   function saveProgress(i) {
     if (!S.cur || !S.auto) return;
@@ -157,6 +190,8 @@
       '<label>id<input id="dbCid" class="db-in db-in-s"></label></div>' +
       '<div class="db-row"><label><input type="checkbox" id="dbNarr"> 旁白（不显示名字）</label></div>';
     document.body.appendChild(d);
+    /* 调试面板的点击不要冒泡到游戏画面（避免顺带翻页/闪一下） */
+    d.addEventListener("click", function (e) { e.stopPropagation(); }, false);
 
     $("dbX").onclick = function () { toggle(false); };
     $("dbStory").onchange = function () { selectStory(this.value); };
@@ -168,7 +203,11 @@
     $("dbPrev").onclick = function () { jumpTo(Math.max(0, S.line - 1)); };
     $("dbNext").onclick = function () { jumpTo(S.line + 1); };
     $("dbJump").onclick = function () { jumpTo(S.line); };
-    $("dbPlay").onclick = function () { if (S.cur) window.__playStoryAt(S.cur, S.line); };
+    $("dbPlay").onclick = function () {
+      if (!S.cur) return;
+      if (replayingThis()) { try { WA2.replay.seek(S.line); } catch (e) {} return; }
+      window.__playStoryAt(S.cur, S.line);
+    };
     $("dbSave").onclick = saveDirty;
     $("dbFixBtn").onclick = function () {
       if (!S.cur) return;
@@ -361,7 +400,12 @@
     S.line = i;
     saveProgress(i);
     renderAll();
-    try { window.__playStoryAt(S.cur, i); } catch (e) {}
+    /* 已经在放这篇：原地 seek（BGM 继续、画面不重进）；还没进这篇才走 __playStoryAt 进回放 */
+    if (replayingThis()) {
+      try { WA2.replay.seek(i); } catch (e) {}
+    } else {
+      try { window.__playStoryAt(S.cur, i); } catch (e) {}
+    }
   }
   function poll() {
     if (!S.open) return;

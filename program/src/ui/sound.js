@@ -48,6 +48,8 @@
   document.addEventListener("click", function (e) {
     var el = hit(e, INTERACTIVE);
     if (!el) return;
+    /* 电子小说逐句匹配面板是纯调试工具，点它不播点击音 */
+    if (el.closest("#storyDbgPanel")) return;
     se(el.closest(".uiExit") ? "exit" : (el.closest(PAGE) ? "page" : "click"));
   }, true);
 })();

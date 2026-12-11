@@ -605,6 +605,54 @@
     return true;
   }
 
+  /* 电子小说匹配面板专用：原地跳到第 idx 句。
+     不退出重演、不重新载入剧本，BGM 同一首继续播、背景按 0..idx 快进，
+     避免以前每点一次「下一句」就走 __playStoryAt 导致 BGM 从头放、画面闪。 */
+  function seekTo(idx) {
+    if (!state.active || !state.storyLines) return false;
+    var list = state.storyLines;
+    idx = Math.max(0, Math.min(parseInt(idx, 10) || 0, list.length - 1));
+    clearTimer();
+    state.auto = false;
+    state.ff = false;
+    state.buildId++;
+    state.pending = null;
+    state.pendingDone = true;
+    state.voiceBusy = false;
+    try { if (WA2.voice && WA2.voice.stopSpeak) WA2.voice.stopSpeak(); } catch (e) {}
+    try { if (WA2.storyfx && WA2.storyfx.seek) WA2.storyfx.seek(list, idx, true); } catch (e) {}
+    state.idx = idx - 1;
+    return step({ instant: true, mute: false });
+  }
+
+  /* 面板改了当前句的覆盖（立绘 / 名字 / 参考音频）：
+     把补丁写进回放用的剧本快照，并立刻重画当前句，不用重新载入剧本。 */
+  function patchLine(idx, patch) {
+    if (!state.active || !state.storyLines || !patch) return false;
+    var m = state.storyLines[idx];
+    if (!m) return false;
+    function merge(dst) {
+      if (!dst) return;
+      if (patch.sprites !== undefined) { dst.fx = dst.fx || {}; dst.fx.sprites = patch.sprites; }
+      if (patch.speaker !== undefined) dst.speaker = patch.speaker;
+      if (patch.cid !== undefined) dst.cid = patch.cid;
+      if (patch.noName !== undefined) dst.noName = !!patch.noName;
+      if (patch.ref !== undefined) dst.dbg_ref = patch.ref;
+    }
+    merge(m);
+    try { if (window.__storyLines && window.__storyLines[idx]) merge(window.__storyLines[idx]); } catch (e) {}
+    if (parseInt(idx, 10) !== state.idx) return true;
+    clearTimer();
+    state.pending = null;
+    state.pendingDone = true;
+    state.voiceBusy = false;
+    try { if (WA2.voice && WA2.voice.stopSpeak) WA2.voice.stopSpeak(); } catch (e) {}
+    try { if (WA2.storyfx && WA2.storyfx.seek) WA2.storyfx.seek(state.storyLines, state.idx, true); } catch (e) {}
+    var cur = state.idx;
+    state.idx = cur - 1;
+    return step({ instant: true, mute: true });
+  }
+
   /* ---------- 事件：只在重演中接管（capture，早于 wt-nav / wt-auto） ---------- */
   function hiddenUI() {
     return document.body.classList.contains("uiHidden");
@@ -702,6 +750,8 @@
     },
     isStory: function () { return !!state.storyLines; },
     stop: stop,
+    seek: seekTo,
+    patchLine: patchLine,
     advance: advance,
     next: advance,
     setAuto: setAuto,

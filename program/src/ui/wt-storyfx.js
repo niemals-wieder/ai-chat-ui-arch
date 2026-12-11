@@ -242,9 +242,16 @@
     curBg = "";
   }
 
-  /* 从第 idx 句开始播之前，把 0..idx 的演出状态「快进」出来（回想里点某句重演用） */
-  function seek(list, idx) {
-    enter();
+  /* 从第 idx 句开始播之前，把 0..idx 的演出状态「快进」出来（回想里点某句重演用）
+     keepBgm：同一篇里前后跳句时传 true —— 同一首 BGM 继续播，不要从头重放。 */
+  function seek(list, idx, keepBgm) {
+    ensureLayers();
+    var keep = keepBgm ? curBgm : "";
+    curBg = "";
+    applyCg("");
+    applySprites([]);
+    curBgm = keep;
+    if (!keep) stopBgm();
     list = list || [];
     for (var i = 0; i <= idx && i < list.length; i++) {
       var fx = list[i] && list[i].fx;
@@ -261,6 +268,7 @@
       if (list[j] && list[j].fx && list[j].fx.bgm !== undefined) { last = list[j].fx.bgm; break; }
     }
     if (last !== null) apply({ bgm: last });
+    else if (keep) playBgm("");
   }
 
   var api = { enter: enter, apply: apply, clear: clear, seek: seek,
