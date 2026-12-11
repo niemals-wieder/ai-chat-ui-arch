@@ -505,10 +505,19 @@ def match(scene, prev="", time_hint="", weather_hint="", detail_hints=None):
             pass
 
     best_place, best_place_score = "", 0.0
+    # 地点名里已经并进去的位置词（「家庭餐厅入口处」）：模型说「家庭餐厅（入口处）」时
+    # 优先认这个复合地点，而不是餐厅内部。素材目录改了名，这里不用跟着改。
+    if not best_place:
+        for st in q["state"]:
+            cand = (q.get("place") or "") + st
+            if st in _SPECIAL_STATE_WORDS and cand in cat["places"]:
+                best_place, best_place_score = cand, 1.0
+                break
+
     # 素材里**本来就有**这个地点时直接用，别让别名抢走：
     # 新整理进来的「街道（白天）/（黑夜）」跟老的「街上」并存，
     # 按相似度打分别名会先撞上「街上」，把新图全抢过去了（实测）。
-    if q.get("place") in cat["places"]:
+    if not best_place and q.get("place") in cat["places"]:
         best_place, best_place_score = q["place"], 1.0
     for pl in ([] if best_place else cat["places"] + (cat["sky"] if sky_ok else [])):
         sc = max(_place_score(a, pl) for a in aliases)

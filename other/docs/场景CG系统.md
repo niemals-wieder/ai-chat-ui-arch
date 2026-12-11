@@ -212,5 +212,5 @@ check 里读 `getComputedStyle(bgLayer).backgroundImage` 和 `window.__curBg.nat
 
 **当前标记：整理进度到 `b207902`**。下一批从 `b207903` 往后接着整理。
 
-- 三批导入后总共 **221 张 / 90 个地点**（`res/assets/cg/index.json` 里的 `items` / `places`）。
+- 三批导入后总共 **221 张 / 91 个地点**（`res/assets/cg/index.json` 里的 `items` / `places`）。
 - 编号只是**整理进度的书签**：`index.json` 里存的是「文件名标签」，不含 pak 编号。
