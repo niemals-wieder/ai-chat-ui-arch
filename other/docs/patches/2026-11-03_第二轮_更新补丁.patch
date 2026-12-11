@@ -1,0 +1,623 @@
+diff --git a/AGENTS.md b/AGENTS.md
+new file mode 100644
+index 0000000..02e7cdb
+--- /dev/null
++++ b/AGENTS.md
+@@ -0,0 +1,36 @@
++# AGENTS.md · 给 AI 代理的接手须知
++
++**先读 `other/docs/交接速览.md`（1 页）。** 需要细节再看 `other/docs/新对话交接说明.md`（32 KB，别整份读：
++用 `python tools/digest.py --outline <file>` 看目录，再按节读）。
++
++## 项目是什么
++
++WA2 冬马和纱桌面聊天程序：Python 本地 HTTP 服务 + WebView2 无边框窗口，galgame 界面，
++对话走云端 LLM，语音走本地 GPT-SoVITS。角色 = `characters/<角色>/` 一个文件夹（自包含）。
++
++## 常用命令
++
++```powershell
++program\启动程序.bat                                  # 启动（同步 src → build_env 再开窗）
++python program\tools\run_dev.py --sync-only           # 只同步代码到 build_env
++cd program\build_env; $env:WA2_ASSETS_DIR="..\res\assets"
++.\venv\Scripts\python.exe main.py --serve-only --port 8791   # 只起后端（自测/探针用）
++python program\tools\test_char_res.py                 # 6 个自测，全绿才算过
++python program\tools\ui_probe.py --url http://127.0.0.1:8791/game/index.html `
++    --js setup.js --check check.js --wait 1500        # 界面探针（--js/--check 收文件路径）
++python program\tools\check_assets.py                  # 素材自检
++```
++
++## 省钱规则（每次任务都适用）
++
++1. **不要整份读文件**：先 `tools/digest.py --outline`，再只读需要的那几节。
++2. **diff 先 `--stat`**，确认涉及哪些文件，再看单个文件的 diff。
++3. **界面问题先看探针返回的 JSON 数字**（高度、是否可滚、是否报错），截图只在必须判断视觉时看，别连拍。
++4. **一任务一会话**：新会话只喂 `交接速览.md` + 本次任务，不要把历史对话贴回来。
++5. **机械活交给便宜模型**：改名、批量替换、跑测试、跑探针。
++
++## 不许动的东西
++
++- `characters/`、`res/assets/`、`persona/`、`worldbook/`、`sessions/`、`release/` 是本地数据，**不入库、不上传**。
++- 世界书结构不改；人设/记忆书内容只留本机，文档里不抄设定细节。
++- 发布流程见 `新对话交接说明.md` 第 12、13 条（先整合旧补丁再发新补丁，旧补丁保留）。
+diff --git a/README.md b/README.md
+index 8a416dc..dce9aa3 100644
+--- a/README.md
++++ b/README.md
+@@ -1,10 +1,11 @@
+ > ## 📌 接手前必读
+ >
+-> **每次接手本项目（新的对话 / 新的开发者）之前，必须先读交接文档：**
+-> [`other/docs/新对话交接说明.md`](other/docs/新对话交接说明.md)
++> **新接手（新的对话 / 新的开发者 / AI 代理）先读这一页：[`other/docs/交接速览.md`](other/docs/交接速览.md)**
++> —— 1 页写完现状、目录、命令、坑和待办，够开工，也省 token。
+ >
+-> 那里写了协作约定、目录结构、当前状态、踩坑记录和待办；不读容易重复踩坑，
+-> 或者改坏别人已经调好的东西。
++> 需要细节再读 [`other/docs/新对话交接说明.md`](other/docs/新对话交接说明.md)（32 KB，
++> 用 `python program/tools/digest.py --outline <文件>` 先看目录，只读需要的那几节）。
++> AI 代理另见根目录 [`AGENTS.md`](AGENTS.md)（命令 + 省钱规则 + 不许动的东西）。
+ 
+ ---
+ 
+@@ -38,12 +39,28 @@
+ 
+ ## 近期更新（2026-11-03）
+ 
+-> 框架更新：场景/服装顶部菜单、IC/CC/CODA 时期系统、角色切换列表、
++这一天分成两轮，**日志和补丁都是分开的**：
++
++### 第一轮：框架更新
++
++> 场景/服装顶部菜单、IC/CC/CODA 时期系统、角色切换列表、
+ > 按角色隔离存档与语音配置；只含代码，不含素材与角色设定。
+-> **本版代码已经合进 `master`**，clone 下来直接就是最新版；补丁只给老安装用。
++> **代码已经合进 `master`**，clone 下来直接就是最新版；补丁只给老安装用。
+ 
+ - [更新日志 2026-11-03](other/docs/更新日志_2026-11-03.md)
+-- 老安装升级：[一键更新补丁](other/docs/patches/2026-11-03_更新补丁.patch)
++- [更新补丁](other/docs/patches/2026-11-03_更新补丁.patch)（基线 `v2026-11-02-old`）
++
++### 第二轮：角色面板 + 结束游戏
++
++| 修复 | 说明 |
++|---|---|
++| 角色切换面板 UI | 标题/取消移到框外、列表可滚动、底框等比缩放、条目改三段烘焙（不再压扁/白底/方块底） |
++| 「结束游戏」退不掉 | 改走 pywebview 桥接 + HTTP 关窗口（`window.close()` 在 WebView2 里不保证生效） |
++| 白底 / 方块底 | `<button>` 默认底色从九宫格透明处透出来，改用烘焙三段图 + 透明底 |
++
++- [更新日志 2026-11-03 · 第二轮](other/docs/更新日志_2026-11-03_第二轮.md)
++- [第二轮补丁](other/docs/patches/2026-11-03_第二轮_更新补丁.patch)（基线 `0bee16d`，先打第一轮再打这个）
++- 升级后跑一次 `program\tools\bake_char_bar.py` 生成条目三段图（素材不入库）
+ - 想退回旧版：[回滚补丁](other/docs/patches/2026-11-03_回滚补丁_代码.patch)（只回代码，不动文档）
+ 
+ ## 版本与回滚
+@@ -291,8 +308,14 @@ WA2-Kazusa-Bot/
+ 
+ | 文档 | 内容 |
+ |---|---|
+-| [other/docs/更新日志_2026-11-02.md](other/docs/更新日志_2026-11-02.md) | **最近一轮的全部改动**（多角色 / 立绘中文 / 世界书 / 记忆书 / 收敛清理）+ 变更文件表 |
+-| [other/docs/patches/2026-11-02_更新补丁.patch](other/docs/patches/2026-11-02_更新补丁.patch) | **一键更新补丁**（`git apply`，基于上一版 GitHub 提交） |
++| [other/docs/交接速览.md](other/docs/交接速览.md) | **新会话先读这一页**（现状 / 目录 / 命令 / 坑 / 待办 / 省钱） |
++| [AGENTS.md](AGENTS.md) | 给 AI 代理的接手须知：命令、省钱规则、不许动的东西 |
++| [other/docs/更新日志_2026-11-03_第二轮.md](other/docs/更新日志_2026-11-03_第二轮.md) | **最新**：角色切换面板 + 结束游戏 + 白底修复 |
++| [other/docs/patches/2026-11-03_第二轮_更新补丁.patch](other/docs/patches/2026-11-03_第二轮_更新补丁.patch) | **最新补丁**（基线 `0bee16d`，先打第一轮再打这个） |
++| [other/docs/更新日志_2026-11-03.md](other/docs/更新日志_2026-11-03.md) | 同日第一轮：框架更新（时期/顶部菜单/角色列表/按角色存档语音） |
++| [other/docs/patches/2026-11-03_更新补丁.patch](other/docs/patches/2026-11-03_更新补丁.patch) | 同日第一轮补丁（基线 `v2026-11-02-old`） |
++| [other/docs/更新日志_2026-11-02.md](other/docs/更新日志_2026-11-02.md) | 上一轮改动（多角色 / 立绘中文 / 世界书 / 记忆书 / 收敛清理） |
++| [other/docs/patches/2026-11-02_更新补丁.patch](other/docs/patches/2026-11-02_更新补丁.patch) | 上一轮的一键更新补丁 |
+ | [other/docs/重要参考_踩坑记录.md](other/docs/重要参考_踩坑记录.md) | **改代码前先看**：拆模块/路由/前端/全屏 的九个坑与排查手法 |
+ | [other/docs/界面像素测量方法.md](other/docs/界面像素测量方法.md) | 怎么把原版界面搬到 800×450：系数、测量步骤、交叉验证 |
+ | [other/docs/创作手记.md](other/docs/创作手记.md) | 完整创作过程、失败的尝试、踩过的坑 |
+diff --git a/other/docs/交接速览.md b/other/docs/交接速览.md
+new file mode 100644
+index 0000000..40655cf
+--- /dev/null
++++ b/other/docs/交接速览.md
+@@ -0,0 +1,71 @@
++# 交接速览（1 页）
++
++> 这份是**省 token 的入口**：新会话先读这一页就够开工。
++> 需要细节再去 `新对话交接说明.md`（32 KB，按节读，用 `tools/digest.py --outline` 看目录）。
++
++## 一句话
++
++WA2 冬马和纱桌面聊天程序：Python 本地 HTTP + WebView2 无边框窗口，galgame 界面；
++对话走云端 LLM，语音走本地 GPT-SoVITS。角色 = `characters/<角色>/`，一个文件夹自包含。
++
++## 现在什么状态
++
++能正常玩。最近几轮做完的事：
++
++- 多角色（切换/新建，总目录 `characters/`，每个角色自带 人设/世界书/记忆书/立绘/语音）
++- 立绘中文命名（衣服名/表情名，14 套 278 张）
++- 世界书 18 条、常驻记忆书 252 字、剧情检索按角色开关
++- 框架更新：IC/CC/CODA 时期、顶部场景/服装菜单、角色列表切换、按角色存档与语音配置
++- 角色切换面板：底框等比 400×159、条目三段烘焙 300×30、列表可滚
++- 「结束游戏」改走 pywebview 桥接 + HTTP 关窗口
++
++## 目录（只记要紧的）
++
++```
++program/src/          源码（改这里）
++program/build_env/    运行时（run_dev.py 从 src 同步过来，别手改）
++program/res/assets/   素材（不入库）
++program/tools/        工具与自测
++characters/<角色>/    name.txt prompt/ worldbook/ memory/ voice/ portrait/ sessions/ story.json
++other/docs/           文档（日志、踩坑、路线图）
++```
++
++## 命令
++
++```powershell
++program\启动程序.bat                                   # 启动
++python program\tools\run_dev.py --sync-only            # 只同步到 build_env
++python program\tools\test_char_res.py                  # 自测（共 6 个）
++python program\tools\ui_probe.py --url <url> --js a.js --check b.js --wait 1500
++python program\tools\bake_char_bar.py                  # 面板条目三段图（素材不入库，换机要跑）
++python program\tools\check_assets.py                   # 素材自检
++```
++
++## 几个必知的坑
++
++1. **只起后端**必须带 `WA2_ASSETS_DIR`，否则 `/game/assets/**` 404。
++2. 前端改了要 **bump `index.html` 的 `?v=`**，否则 WebView2 可能用旧缓存。
++3. 探针 `--js/--check` 收的是**文件路径**，不是 JS 字符串。
++4. `ui_probe` 截图偶尔会缩成 391×66，重跑一次即可。
++5. 存档按角色隔离在 `characters/<角色>/sessions/`；`WA2_SESS_DIR` 设了就以它为准。
++6. 发布流程：先打 tag → 把上一版补丁合进 master → 再生成新补丁，**旧补丁不删**。
++
++## 待办（用户没让做就别做）
++
++- 立绘里 128 张叫「其他N」的还没表情名
++- 时期补丁 `persona_ic/cc/coda.txt` 还没写内容（时期目前只影响世界书过滤）
++- 世界书「时间线/同好会/说话方式」与记忆书有意重叠，嫌重复可删
++
++## 省钱的办法（给用户和代理都看）
++
++| 做法 | 省什么 |
++|---|---|
++| 新会话只喂这一页 + 本次任务 | 省掉每次 1 万+ token 的历史和长文档 |
++| `tools/digest.py --outline` 先看目录 | 省掉整份读 32 KB 交接文档 |
++| diff 先 `--stat` | 省掉整段 diff |
++| 界面先看探针 JSON，别连拍截图 | 截图很贵，一张就上千 token |
++| 机械活换便宜模型 | 单价直接降一个档 |
++
++## 最近提交
++
++`5d3e71f` 拆分 11-03 两份日志/补丁 · `e441f30` 第二轮日志 · `5851edc` README 更新摘要
+diff --git a/other/docs/更新日志_2026-11-03.md b/other/docs/更新日志_2026-11-03.md
+index 14b4a03..b05da09 100644
+--- a/other/docs/更新日志_2026-11-03.md
++++ b/other/docs/更新日志_2026-11-03.md
+@@ -152,5 +152,8 @@ cd program
+ > 所以时期只体现在世界书 `period` 过滤上（现有条目没有 `period` 字段，等于全放行）。
+ > 要真正分时期，需要给角色补这三份时期补丁，并给世界书条目加 `period` 字段。
+ 
++---
+ 
+-
++> 当天下午的后续修复（角色切换面板、结束游戏、白底）**不在本文**，
++> 见 [更新日志 2026-11-03 · 第二轮](更新日志_2026-11-03_第二轮.md) 与
++> `other/docs/patches/2026-11-03_第二轮_更新补丁.patch`。
+diff --git a/other/docs/更新日志_2026-11-03_第二轮.md b/other/docs/更新日志_2026-11-03_第二轮.md
+new file mode 100644
+index 0000000..3f74d4c
+--- /dev/null
++++ b/other/docs/更新日志_2026-11-03_第二轮.md
+@@ -0,0 +1,85 @@
++# 更新日志 2026-11-03 · 第二轮（`0bee16d` → 本轮）
++
++> 这一轮只做**角色切换面板**和**结束游戏**的修复，跟上午的框架更新分开记。
++> 补丁：`other/docs/patches/2026-11-03_第二轮_更新补丁.patch`（基线 `0bee16d`，先打第一轮补丁再打这个）。
++> 不含素材、角色设定、存档；素材在本地另外生成。
++
++## 一、改了什么
++
++### 1. 角色切换面板（`sys_00100` / `sys_00110`）
++
++用户反馈过三轮：压扁 → 白底 → 方块底，最后定成现在这样：
++
++| 部件 | 做法 | 效果 |
++|---|---|---|
++| 底框 `sys_00100`（544×216） | 容器 `aspect-ratio: 544/216` + 图片 `100% 100%` = **等比缩放**，宽 400 → 高 159 | 四角、雪花、渐变都是原图，不拉伸 |
++| 条目 `sys_00110`（480×112） | 烘成三段（`tools/bake_char_bar.py`）：左右帽 14px 原样、中间段横向拉长，高度统一 30px | 又细又长也不变形，没有透明留白 |
++| 标题 / 取消 | 移到框外（上 / 下） | 不再压在边框花纹上 |
++| 列表 | `overflow-y: auto` + 5px 青色滚动条（和回想同款），`justify-content: safe center` | 一屏 3 行；少角色时居中，多角色时滚动 |
++
++### 2. 白底 / 方块底（两个坑）
++
++- **白底**：条目是 `<button>`，浏览器默认自带浅色底（`buttonface`）。九宫格只在中间 `fill`，四角是原图的透明像素，白底就从透明处透出来 → 一整块白板。
++- **方块底**：为了压白底临时加的 `background: rgba(...)` 是矩形，而条目的可视形状是带斜角的，四角就露出方框。
++- 最终解法：**不用 border-image，改成三段背景图拼**（`sp_bar_left/mid/right.png`），背景透明。既没有透明留白，也没有矩形底。
++
++### 3. 「结束游戏」点不动
++
++原来只调了裸的 `window.close()`，WebView2/pywebview 里不保证生效。改成 `quitGame()`：
++
++1. `window.pywebview.api.win("close")`（桥接，直接 `window.destroy()`）
++2. `fetch("/api/window?action=close")`（HTTP 兜底）
++3. 最后才 `window.close()`
++
++`confirm` 不可用（返回 `undefined`）时也照关；只有明确点「取消」才不关。
++
++### 4. 文档可见性
++
++README 的「近期更新（2026-11-03）」加了当日修复表；「文档」表补上 11-03 的日志和补丁，改日志时不会再“看不见”。
++
++## 二、变更文件
++
++| 文件 | 改动 |
++|---|---|
++| `program/src/ui/special.css` | 角色面板：底框等比、条目三段拼接、列表滚动与居中、标题/取消位置 |
++| `program/src/ui/index.html` | 面板结构（标题/取消移出框）、`?v=` 更新 |
++| `program/src/ui/game.js` | `quitGame()`：桥接 → HTTP → `window.close()` |
++| `program/tools/bake_char_bar.py` | **新增**：把 `sys_00110` 裁掉留白、等比缩到 30px、切成左/中/右三段 |
++| `other/docs/更新日志_2026-11-03.md` | 去掉追加的第八节，改成指向本文件的链接 |
++| `other/docs/更新日志_2026-11-03_第二轮.md` | **本文件** |
++| `README.md` | 当日修复表 + 文档表条目 |
++
++## 三、补丁
++
++| 补丁 | 范围 | 用途 |
++|---|---|---|
++| `2026-11-03_更新补丁.patch` | `v2026-11-02-old → 0bee16d` | 第一轮：框架更新（时期 / 顶部菜单 / 角色列表 / 按角色存档语音） |
++| `2026-11-03_第二轮_更新补丁.patch` | `0bee16d → 本轮` | 第二轮：面板 + 结束游戏（本文件对应的补丁） |
++| `2026-11-03_回滚补丁_代码.patch` | 本轮 → `v2026-11-02-old` | 只回 `program/`，不动文档 |
++
++```
++git apply "other/docs/patches/2026-11-03_更新补丁.patch"
++git apply "other/docs/patches/2026-11-03_第二轮_更新补丁.patch"
++```
++
++## 四、验证
++
++| 项 | 结果 |
++|---|---|
++| 两个补丁顺序应用 | 在 `v2026-11-02-old` 上依次 `--check` 通过 |
++| 面板（2 个角色） | 400×159 底框、两条 30px 条目、垂直居中、无白底/方块底 |
++| 面板（13 个条目） | 列表滚动，条目高度不变（不压扁） |
++| `quitGame()` 三条分支 | confirm=undefined → 关；confirm=false → 不关；confirm=true → 关 |
++| 服务端日志 | 出现 `窗口控制: action=close`（HTTP 关窗链路确实走到） |
++| JS 语法 | `node --check game.js` 通过 |
++
++## 五、升级后要做的一步
++
++三段图是本地生成的（素材不入库）：
++
++```powershell
++cd program
++.\build_env\venv\Scripts\python.exe tools\bake_char_bar.py
++```
++
++不跑的话，角色条目的底板会缺图（功能还能点，只是没底）。
+diff --git a/program/src/ui/game.js b/program/src/ui/game.js
+index 7e0af89..1c95631 100644
+--- a/program/src/ui/game.js
++++ b/program/src/ui/game.js
+@@ -1234,12 +1234,36 @@ document.addEventListener("pointerdown", function once(e) {
+ }, { once: false });
+ 
+ /* ---------- 菜单 ---------- */
++/* 结束游戏：先确认，再依次尝试 pywebview 桥接 → HTTP → window.close。
++   （WebView2 里裸 window.close() 不一定关得掉，这是原来点了没反应的原因） */
++function quitGame(skipConfirm) {
++  let yes = true;
++  if (!skipConfirm) {
++    try { yes = window.confirm("要结束游戏吗？"); } catch (e) { yes = true; }
++  }
++  /* 只有明确点了“取消”才不关；confirm 不可用（返回 undefined）时按继续处理 */
++  if (yes === false) return false;
++  try {
++    if (window.pywebview && window.pywebview.api && window.pywebview.api.win) {
++      window.pywebview.api.win("close");
++    }
++  } catch (e) {}
++  try { fetch("/api/window?action=close", { cache: "no-store" }); } catch (e) {}
++  setTimeout(function () { try { window.close(); } catch (e) {} }, 120);
++  return true;
++}
++window.__quitGame = quitGame;
++
+ $("mainMenu").addEventListener("click", (e) => {
+   const btn = e.target.closest("button");
+   if (!btn) return;
+   playSE("click");
+   const act = btn.dataset.act;
+-  if (act === "quit") { if (confirm("要结束游戏吗？")) window.close(); return; }
++  if (act === "quit") {
++    /* 结束游戏：pywebview 里 window.close() 不一定生效，优先走桥接 / HTTP 关窗口 */
++    quitGame();
++    return;
++  }
+         if (act === "continue") {
+           if (window.__openScreen) window.__openScreen("save", "load");
+           return;
+diff --git a/program/src/ui/index.html b/program/src/ui/index.html
+index 0e2c611..1c1a04c 100644
+--- a/program/src/ui/index.html
++++ b/program/src/ui/index.html
+@@ -11,7 +11,7 @@
+ <link rel="stylesheet" href="unifont.css?v=11022135">
+ <link rel="stylesheet" href="opt.css?v=202611031205">
+   <link rel="stylesheet" href="menubar.css?v=202611031205">
+-<link rel="stylesheet" href="special.css?v=202611032110">
++<link rel="stylesheet" href="special.css?v=202611031730">
+ </head>
+ <body>
+ <div id="stage">
+@@ -175,11 +175,13 @@
+       </div>
+     </div>
+ 
+-    <!-- 角色切换：直接列出现有角色，一键切换 -->
++    <!-- 角色切换：直接列出现有角色，一键切换（标题在框外，列表可滚动） -->
+     <div id="spCharPick" class="spCharPick" data-no-uitext="1" role="dialog" aria-hidden="true">
+-      <div class="spcpBox">
++      <div class="spcpWrap">
+         <img class="spcpTitle" src="assets/ui/text/sp_switch_title.png" alt="切换角色">
+-        <div id="spcpList" class="spcpList"></div>
++        <div class="spcpBox">
++          <div id="spcpList" class="spcpList"></div>
++        </div>
+         <button id="spcpCancel" class="spcpCancel" type="button"><img src="assets/ui/text/sp_cancel.png" alt="取消"></button>
+       </div>
+     </div>
+@@ -276,7 +278,7 @@
+   <script src="savepages.js?v=11022135"></script>
+   <script src="screens.js?v=11022135"></script>
+   <script src="special.js?v=202611032030"></script>
+-<script src="game.js?v=202611031220"></script>
++<script src="game.js?v=202611031500"></script>
+ <script src="sound.js?v=11022135"></script>
+ <script src="zoom.js?v=11022135"></script>
+ <script src="debug.js?v=11022135"></script>
+diff --git a/program/src/ui/special.css b/program/src/ui/special.css
+index 9168490..27c20c6 100644
+--- a/program/src/ui/special.css
++++ b/program/src/ui/special.css
+@@ -415,36 +415,62 @@
+   background: rgba(0, 6, 14, .58);
+ }
+ #specialScreen .spCharPick.show { display: flex; }
++/* 标题在框外；列表在框内滚动；取消也在框外，避免压住边框花纹 */
++#specialScreen .spcpWrap {
++  display: flex; flex-direction: column; align-items: center;
++  width: 400px; max-height: 84vh;
++}
+ #specialScreen .spcpBox {
+   position: relative;
+-  width: 380px; height: 156px; box-sizing: border-box;
+-  padding: 12px 30px 0;
++  width: 100%; aspect-ratio: 544 / 216; box-sizing: border-box;
++  display: flex; flex-direction: column; overflow: hidden;
++  /* 原版底框 sys_00100（544x216）：元素强制同比例 + 图片 100% 100% = 等比缩放，不失真 */
+   background: url("assets/ui/sys_00100.png") center / 100% 100% no-repeat;
++  padding: 32px 41px 29px;
+   color: #eaf7ff; font-family: "Microsoft YaHei", "Droid Sans Fallback", sans-serif;
+ }
+ #specialScreen .spcpTitle {
+-  display: block; height: 13px; width: auto;
+-  margin: 0 auto 4px;
++  display: block; height: 14px; width: auto;
++  margin: 0 auto 6px;
+   filter: drop-shadow(0 1px 2px rgba(0,0,0,.8));
+ }
+ #specialScreen .spcpList {
+-  display: flex; flex-direction: column; gap: 3px; align-items: center;
+-}
++  display: flex; flex-direction: column; gap: 4px; align-items: center;
++  justify-content: safe center;   /* 少角色时居中，多角色时从顶部开始滚 */
++  flex: 1 1 auto; min-height: 0; padding: 2px 4px;
++  overflow-y: auto; overflow-x: hidden;
++  scrollbar-width: thin; scrollbar-color: rgba(120,210,255,.55) rgba(8,40,64,.35);
++}
++#specialScreen .spcpList::-webkit-scrollbar { width: 5px; }
++#specialScreen .spcpList::-webkit-scrollbar-track { background: rgba(8,40,64,.35); border-radius: 3px; }
++#specialScreen .spcpList::-webkit-scrollbar-thumb { background: rgba(120,210,255,.55); border-radius: 3px; }
++#specialScreen .spcpList::-webkit-scrollbar-thumb:hover { background: rgba(150,230,255,.75); }
+ #specialScreen .spcpItem {
+   position: relative;
+-  width: 300px; height: 30px; padding: 0 16px; box-sizing: border-box;
+-  background: url("assets/ui/sys_00110.png") center / 100% 100% no-repeat;
+-  border: 0; color: #eaf7ff; cursor: pointer;
++  flex: 0 0 auto;             /* 不许被压扁：装不下就滚动 */
++  /* 原版条目底板 sys_00110：烘成三段（左右帽 + 中间段），
++     左右帽原样、中间段横向拉长，高度都是 30，所以不变形也不露白 */
++  width: 300px; height: 30px; box-sizing: border-box;
++  border: 0;
++  background-color: transparent;   /* 不要 button 默认白底 */
++  background-image:
++    url("assets/ui/text/sp_bar_left.png"),
++    url("assets/ui/text/sp_bar_right.png"),
++    url("assets/ui/text/sp_bar_mid.png");
++  background-repeat: no-repeat;
++  background-position: left center, right center, left 14px center;
++  background-size: 14px 30px, 14px 30px, calc(100% - 28px) 30px;
++  color: #eaf7ff; cursor: pointer;
+   display: flex; align-items: center; justify-content: center;
+   appearance: none; -webkit-appearance: none;
+ }
+ #specialScreen .spcpItem:hover {
+-  filter: brightness(1.15) drop-shadow(0 0 7px rgba(120,225,255,.55));
++  filter: brightness(1.15) drop-shadow(0 0 6px rgba(120,225,255,.5));
+ }
+-#specialScreen .spcpItem:not(.active) { opacity: .60; }
++#specialScreen .spcpItem:not(.active) { opacity: .62; }
+ #specialScreen .spcpItem:not(.active):hover { opacity: 1; }
+ #specialScreen .spcpItem.active {
+-  filter: brightness(1.12) drop-shadow(0 0 9px rgba(135,235,255,.85));
++  filter: brightness(1.22) drop-shadow(0 0 9px rgba(135,235,255,.8));
+ }
+ #specialScreen .spcpName {
+   font-size: 13px; line-height: 1; letter-spacing: 2px;
+@@ -456,10 +482,10 @@
+   color: #bfe6f7; font-size: 11px;
+ }
+ #specialScreen .spcpCancel {
+-  position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%);
++  margin: 10px auto 0;
+   width: 76px; height: 18px; padding: 0; box-sizing: border-box;
+   background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+-  border: 0; cursor: pointer; isolation: isolate;
++  border: 0; cursor: pointer; isolation: isolate; display: block;
+ }
+ #specialScreen .spcpCancel:active { background-position: 0 50%; }
+ #specialScreen .spcpCancel:hover { filter: brightness(1.12); }
+diff --git a/program/tools/bake_char_bar.py b/program/tools/bake_char_bar.py
+new file mode 100644
+index 0000000..6d31780
+--- /dev/null
++++ b/program/tools/bake_char_bar.py
+@@ -0,0 +1,47 @@
++# -*- coding: utf-8 -*-
++"""把 sys_00110 的按钮底板切成三段（左帽 / 中间 / 右帽），给九宫格用。
++
++为什么要烘：原图 480x112，上下有透明留白；直接拿去做 border-image，
++四角会带上透明边、中间 fill 又被压得很薄。先裁掉留白、等比缩到目标高度，
++左右帽保持原样、只横向拉伸中间段，就不会变形也不会露白。
++
++用法：
++    python tools/bake_char_bar.py            # 默认高 30，左右帽各 14
++    python tools/bake_char_bar.py --height 34 --cap 16
++"""
++import argparse
++import os
++
++from PIL import Image
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++SRC = os.path.join(ROOT, "res", "assets", "ui", "sys_00110.png")
++OUT_DIR = os.path.join(ROOT, "res", "assets", "ui", "text")
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--height", type=int, default=30, help="成品高度（px）")
++    ap.add_argument("--cap", type=int, default=14, help="左右帽宽度（px）")
++    args = ap.parse_args()
++
++    im = Image.open(SRC).convert("RGBA")
++    bbox = im.getbbox()          # 去掉四周透明留白
++    im = im.crop(bbox)
++    w, h = im.size
++    nw = max(1, round(w * args.height / h))
++    im = im.resize((nw, args.height), Image.LANCZOS)
++    cap = min(args.cap, nw // 3)
++    left = im.crop((0, 0, cap, args.height))
++    right = im.crop((nw - cap, 0, nw, args.height))
++    mid = im.crop((cap, 0, nw - cap, args.height))
++    os.makedirs(OUT_DIR, exist_ok=True)
++    for name, part in (("sp_bar_left.png", left), ("sp_bar_mid.png", mid), ("sp_bar_right.png", right)):
++        p = os.path.join(OUT_DIR, name)
++        part.save(p)
++        print("%-18s %s  %s" % (name, part.size, p))
++    print("裁切后原图：%dx%d → 缩放 %dx%d，左右帽 %d px" % (w, h, nw, args.height, cap))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/program/tools/digest.py b/program/tools/digest.py
+new file mode 100644
+index 0000000..40cdf10
+--- /dev/null
++++ b/program/tools/digest.py
+@@ -0,0 +1,98 @@
++# -*- coding: utf-8 -*-
++"""省 token 的读书工具：先看结构，再只读需要的那几行。
++
++用法：
++    python tools/digest.py --outline other/docs/新对话交接说明.md
++    python tools/digest.py --head 40 README.md
++    python tools/digest.py --slice 120-180 other/docs/新对话交接说明.md
++    python tools/digest.py --patch other/docs/patches/xxx.patch
++    python tools/digest.py --stat other/docs/新对话交接说明.md
++
++--outline 输出标题行 + 行号，配合 --slice 就能只读某一节。
++"""
++import argparse
++import os
++import re
++import sys
++
++sys.stdout.reconfigure(encoding="utf-8", errors="replace")
++
++
++def read_lines(path):
++    with open(path, encoding="utf-8", errors="replace") as f:
++        return f.read().splitlines()
++
++
++def cmd_outline(path):
++    lines = read_lines(path)
++    print("%s  %d 行 / %.1f KB" % (path, len(lines), os.path.getsize(path) / 1024))
++    for i, ln in enumerate(lines, 1):
++        if re.match(r"^#{1,4}\s", ln):
++            print("%5d | %s" % (i, ln[:110]))
++    if not any(re.match(r"^#{1,4}\s", ln) for ln in lines):
++        print("（没有 Markdown 标题，用 --head / --slice 看）")
++
++
++def cmd_head(path, n):
++    for i, ln in enumerate(read_lines(path)[:n], 1):
++        print("%5d | %s" % (i, ln))
++
++
++def cmd_slice(path, a, b):
++    lines = read_lines(path)
++    for i in range(max(1, a), min(len(lines), b) + 1):
++        print("%5d | %s" % (i, lines[i - 1]))
++
++
++def cmd_patch(path):
++    """只看补丁动了哪些文件、加减多少行，不看内容。"""
++    text = open(path, encoding="utf-8", errors="replace").read()
++    print("%s  %.1f KB" % (path, os.path.getsize(path) / 1024))
++    blocks = re.split(r"^diff --git ", text, flags=re.M)[1:]
++    print("%d 个文件：" % len(blocks))
++    for b in blocks:
++        head = b.splitlines()[0] if b.splitlines() else ""
++        files = re.findall(r"a/(\S+) b/(\S+)", head)
++        name = files[0][1] if files else head[:60]
++        add = len(re.findall(r"^\+(?!\+\+)", b, flags=re.M))
++        dele = len(re.findall(r"^-(?!--)", b, flags=re.M))
++        print("  %-58s +%-4d -%d" % (name, add, dele))
++
++
++def cmd_stat(path):
++    lines = read_lines(path)
++    print("%s\n  %d 行 / %.1f KB" % (path, len(lines), os.path.getsize(path) / 1024))
++
++
++def main():
++    ap = argparse.ArgumentParser(description="省 token 的文档摘要工具")
++    ap.add_argument("path", help="文件路径")
++    ap.add_argument("--outline", action="store_true", help="只列标题（默认）")
++    ap.add_argument("--head", type=int, help="前 N 行")
++    ap.add_argument("--slice", help="行范围，如 120-180")
++    ap.add_argument("--patch", action="store_true", help="补丁只列文件与增删行数")
++    ap.add_argument("--stat", action="store_true", help="只报大小")
++    a = ap.parse_args()
++
++    if not os.path.exists(a.path):
++        print("找不到文件：%s" % a.path)
++        return 2
++    if a.patch:
++        cmd_patch(a.path)
++    elif a.head:
++        cmd_head(a.path, a.head)
++    elif a.slice:
++        m = re.match(r"^(\d+)-(\d+)$", a.slice.strip())
++        if not m:
++            print("--slice 格式：120-180")
++            return 2
++        cmd_slice(a.path, int(m.group(1)), int(m.group(2)))
++    elif a.stat:
++        cmd_stat(a.path)
++    else:
++        cmd_outline(a.path)
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WHITE ALBUM2 Extension~ どこまでも続く道~</title>
+<link rel="stylesheet" href="screens-base.css?v=20261211150313">
+<link rel="stylesheet" href="opt-screen.css?v=20261211150313">
+<link rel="stylesheet" href="save-screen.css?v=20261211150313">
+<link rel="stylesheet" href="game450.css?v=20261211150313">
+<link rel="stylesheet" href="unifont.css?v=20261211150313">
+<link rel="stylesheet" href="opt.css?v=20261211150313">
+  <link rel="stylesheet" href="menubar.css?v=20261211150313">
+<link rel="stylesheet" href="special.css?v=20261211150313">
+<link rel="stylesheet" href="choice.css?v=20261211150313">
+</head>
+<body>
+<div id="stage">
+
+<!-- ================= 标题画面 ================= -->
+<!-- ================= 开场动画 ================= -->
+<div id="introScreen" class="screen active">
+  <video id="introVideo" playsinline preload="none" data-src="assets/opening.mp4"></video>
+  <div id="introHint">点击任意处跳过</div>
+</div>
+<div id="titleScreen" class="screen">
+  <div class="title-bg"></div>
+  <img class="title-logo" src="assets/ui_logo.png" alt="">
+
+  <nav id="mainMenu">
+    <button data-act="start" class="mi"><img class="off" src="assets/menu/start.png" alt=""><img class="on" src="assets/menu/start_on.png" alt=""></button>
+    <button data-act="continue" class="mi"><img class="off" src="assets/menu/continue.png" alt=""><img class="on" src="assets/menu/continue_on.png" alt=""></button>
+    <button data-act="config" class="mi"><img class="off" src="assets/menu/config.png" alt=""><img class="on" src="assets/menu/config_on.png" alt=""></button>
+    <button data-act="special" class="mi"><img class="off" src="assets/menu/special.png" alt=""><img class="on" src="assets/menu/special_on.png" alt=""></button>
+    <button data-act="quit" class="mi last"><img class="off" src="assets/menu/quit.png" alt=""><img class="on" src="assets/menu/quit_on.png" alt=""></button>
+  </nav>
+
+  <!-- 特别模式子菜单：点「特别模式」后替换掉上面的主菜单（用同一套按钮样式/音效）。
+       电子小说 / Voice Drama 暂时留空（点了没反应），返回 = 回到主菜单。
+       文字图由 tools/make_menu_assets.py 烘（assets/menu/novel* / voice* / back*）。 -->
+  <nav id="specialMenu" aria-hidden="true">
+    <button data-act="novel" class="mi"><img class="off" src="assets/menu/novel.png" alt=""><img class="on" src="assets/menu/novel_on.png" alt=""></button>
+    <button data-act="vdrama" class="mi"><img class="off" src="assets/menu/voice.png" alt=""><img class="on" src="assets/menu/voice_on.png" alt=""></button>
+    <button data-act="sback" class="mi last"><img class="off" src="assets/menu/back.png" alt=""><img class="on" src="assets/menu/back_on.png" alt=""></button>
+  </nav>
+
+  <!-- 电子小说页：照原版 Special Contents 截图排 —— 两列标题（左列 5 部 / 右列 4 部），
+       列表在标题 logo 下面；底部居中一列菜单「继续游戏 / 系统设置 / 返回」。
+       条目现在只放按钮（点了只有点击音），内容以后再接；
+       文字图由 tools/make_menu_assets.py 从 T0100 裁。 -->
+  <nav id="novelMenu" aria-hidden="true">
+    <div class="cols">
+      <div class="col">
+        <button data-act="novel-item" data-story="n0"><img class="off" src="assets/menu/n0.png" alt=""><img class="on" src="assets/menu/n0_on.png" alt=""></button>
+        <button data-story="n2" data-act="novel-item"><img class="off" src="assets/menu/n2.png" alt=""><img class="on" src="assets/menu/n2_on.png" alt=""></button>
+        <button data-story="n4" data-act="novel-item"><img class="off" src="assets/menu/n4.png" alt=""><img class="on" src="assets/menu/n4_on.png" alt=""></button>
+        <button data-story="n6" data-act="novel-item"><img class="off" src="assets/menu/n6.png" alt=""><img class="on" src="assets/menu/n6_on.png" alt=""></button>
+        <button data-story="n8" data-act="novel-item"><img class="off" src="assets/menu/n8.png" alt=""><img class="on" src="assets/menu/n8_on.png" alt=""></button>
+      </div>
+      <div class="col">
+        <button data-story="n1" data-act="novel-item"><img class="off" src="assets/menu/n1.png" alt=""><img class="on" src="assets/menu/n1_on.png" alt=""></button>
+        <button data-story="n3" data-act="novel-item"><img class="off" src="assets/menu/n3.png" alt=""><img class="on" src="assets/menu/n3_on.png" alt=""></button>
+        <button data-story="n5" data-act="novel-item"><img class="off" src="assets/menu/n5.png" alt=""><img class="on" src="assets/menu/n5_on.png" alt=""></button>
+        <button data-story="n7" data-act="novel-item"><img class="off" src="assets/menu/n7.png" alt=""><img class="on" src="assets/menu/n7_on.png" alt=""></button>
+      </div>
+    </div>
+    <div class="pagemenu">
+      <button data-act="continue" class="mi"><img class="off" src="assets/menu/continue.png" alt=""><img class="on" src="assets/menu/continue_on.png" alt=""></button>
+      <button data-act="sopt" class="mi"><img class="off" src="assets/menu/sopt.png" alt=""><img class="on" src="assets/menu/sopt_on.png" alt=""></button>
+      <button data-act="nback" class="mi"><img class="off" src="assets/menu/back.png" alt=""><img class="on" src="assets/menu/back_on.png" alt=""></button>
+    </div>
+  </nav>
+
+  <!-- Voice Drama 页：照原版截图 —— 六篇标题单列居中，底部居中一列菜单「系统设置 / 返回」
+       （和电子小说页的返回同一行）。条目只放按钮；系统设置 = 打开设置界面。 -->
+  <nav id="vdMenu" aria-hidden="true">
+    <div class="col">
+      <button data-story="v0" data-act="vd-item"><img class="off" src="assets/menu/v0.png" alt=""><img class="on" src="assets/menu/v0_on.png" alt=""></button>
+      <button data-story="v1" data-act="vd-item"><img class="off" src="assets/menu/v1.png" alt=""><img class="on" src="assets/menu/v1_on.png" alt=""></button>
+      <button data-story="v2" data-act="vd-item"><img class="off" src="assets/menu/v2.png" alt=""><img class="on" src="assets/menu/v2_on.png" alt=""></button>
+      <button data-story="v3" data-act="vd-item"><img class="off" src="assets/menu/v3.png" alt=""><img class="on" src="assets/menu/v3_on.png" alt=""></button>
+      <button data-story="v4" data-act="vd-item"><img class="off" src="assets/menu/v4.png" alt=""><img class="on" src="assets/menu/v4_on.png" alt=""></button>
+      <button data-story="v5" data-act="vd-item"><img class="off" src="assets/menu/v5.png" alt=""><img class="on" src="assets/menu/v5_on.png" alt=""></button>
+    </div>
+    <div class="pagemenu">
+      <button data-act="vdopt" class="mi"><img class="off" src="assets/menu/sopt.png" alt=""><img class="on" src="assets/menu/sopt_on.png" alt=""></button>
+      <button data-act="vdback" class="mi"><img class="off" src="assets/menu/back.png" alt=""><img class="on" src="assets/menu/back_on.png" alt=""></button>
+    </div>
+  </nav>
+
+
+  <div id="titleMenuLabel" data-no-uitext></div>
+  <img id="copyright" src="assets/copyright.png" alt="">
+</div>
+
+  <!-- ===== 浮层界面(直接属于舞台) ===== -->
+<div id="saveScreen" class="uiScreen">
+    <div class="uiHead"><img id="uiHeadImg" src="assets/ui/sys_02000.png" alt=""></div>
+    <img class="uiLogo" src="assets/ui_logo.png" alt="">
+    <div class="savePageBlack"></div>
+    <div class="savePageBar"></div>
+    <div class="saveTabs" id="saveTabs"><img id="saveTabsBase" src="assets/ui/save/tabs_base.png" alt="">
+      <img id="saveTabsHover" src="" alt="" style="display:none"><img id="saveTabsActive" src="assets/ui/save/tab_active_1.png" alt=""><div class="saveTab" data-page="1" style="left:0px"></div><div class="saveTab" data-page="2" style="left:40px"></div><div class="saveTab" data-page="3" style="left:80px"></div><div class="saveTab" data-page="4" style="left:120px"></div><div class="saveTab" data-page="5" style="left:160px"></div><div class="saveTab" data-page="6" style="left:200px"></div><div class="saveTab" data-page="7" style="left:240px"></div><div class="saveTab" data-page="8" style="left:280px"></div><div class="saveTab" data-page="9" style="left:320px"></div><div class="saveTab" data-page="10" style="left:360px"></div></div>
+    <div class="saveSlot slot1" data-slot="1"></div><div class="saveSlot slot2" data-slot="2"></div><div class="saveSlot slot3" data-slot="3"></div><div class="saveSlot slot4" data-slot="4"></div><div class="saveSlot slot5" data-slot="5"></div><div class="saveSlot slot6" data-slot="6"></div><div class="saveSlot slot7" data-slot="7"></div><div class="saveSlot slot8" data-slot="8"></div><div class="saveSlot slot9" data-slot="9"></div><div class="saveSlot slot10" data-slot="10"></div>
+    <div class="pagerL" id="pagerPrev"><img class="s1" src="assets/ui/save/pager_l1.png" alt=""><img class="s2" src="assets/ui/save/pager_l2.png" alt=""><img class="s3" src="assets/ui/save/pager_l3.png" alt=""></div>
+    <div class="pagerBar"><img id="pagerBanner" src="assets/ui/save/banner_load.png" alt=""></div>
+    <div class="pagerR" id="pagerNext"><img class="s1" src="assets/ui/save/pager_r1.png" alt=""><img class="s2" src="assets/ui/save/pager_r2.png" alt=""><img class="s3" src="assets/ui/save/pager_r3.png" alt=""></div>
+    <div class="dlgToast" id="dlgToast"><img class="box" src="assets/ui/save/dlg_toast.png" alt=""><div class="txt" id="dlgToastTxt">存档已保存</div></div>
+    <div class="dlgConfirm" id="dlgConfirm">
+      <img class="box" src="assets/ui/save/dlg_confirm.png" alt="">
+      <div class="txt t1" id="dlgConfirmT1">存档将被覆盖。</div>
+      <div class="txt t2" id="dlgConfirmT2">确定吗？</div>
+      <div class="btn yes" id="dlgYes"><img class="s1" src="assets/ui/save/btn_yes1.png" alt=""><img class="s2" src="assets/ui/save/btn_yes2.png" alt=""><img class="s3" src="assets/ui/save/btn_yes3.png" alt=""></div>
+      <div class="btn no" id="dlgNo"><img class="s1" src="assets/ui/save/btn_no1.png" alt=""><img class="s2" src="assets/ui/save/btn_no2.png" alt=""><img class="s3" src="assets/ui/save/btn_no3.png" alt=""></div>
+    </div>
+    <div class="uiFoot"><img src="assets/ui/sys_09000.png" alt=""></div>
+    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
+  </div>
+
+  <!-- ===== 设置 ===== -->
+
+  <!-- ===== 系统设置 ===== -->
+  <div id="optScreen" class="uiScreen">
+    <div class="optLogo"><img src="assets/ui/opt/logo.png" alt=""></div>
+    <div class="optHead"><img src="assets/ui/opt/topbar.png" alt=""></div>
+    <div class="optPageBar"><img src="assets/ui/opt/pagebar.png" alt=""></div>
+    <div class="optTab" id="optT1"><img src="assets/ui/opt/tab1_on.png" alt=""></div>
+    <div class="optTab" id="optT2"><img src="assets/ui/opt/tab2_off.png" alt=""></div>
+    <div class="optTab" id="optT3"><img src="assets/ui/opt/tab3_off.png" alt=""></div>
+    <div class="optPage"><img src="assets/ui/opt/page.png" alt=""></div>
+    <div class="optContent" id="optContent"><img class="optLayer ctBase" src="assets/ui/opt/opt1_base.png" alt=""></div>
+    <div class="optContent" id="optContent2"><img class="optLayer ctBase" src="assets/ui/opt/opt2_base.png" alt=""></div>
+    <!-- ===== OPTION 3：特别模式的内容区（样式 special.css / 逻辑 special.js） =====
+         2026-12-02：特别模式的内容（配置滑条 / 角色配置 / 资源导入 / 模型对话框）
+         搬到设置页的 OPTION 3；标题页的「特别模式」只是换子菜单（见上方 #specialMenu）。
+         内容容器 id 是 #spContent，special.css 与 sp-*.js 都按它取元素。 -->
+    <div class="optContent optContent3" id="optContent3" style="display:none">
+      <div id="spContent" class="spRoot">
+
+        <!-- 左栏：上下文 / 记忆书限制 -->
+        <div class="spCol spLeft">
+          <div class="spTitle"><img src="assets/ui/text/sp_title_save.png" alt=""></div>
+          <div class="spReset" id="spReset" role="button" title="恢复默认设置"></div>
+
+          <div class="spSet" data-k="ctx">
+            <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_ctx.png" alt=""></span><span class="spVal" id="spv-ctx"></span></div>
+            <div class="spSlider" id="sps-ctx" data-k="ctx"><span class="spTrack"></span><span class="spKnob"></span></div>
+          </div>
+
+          <div class="spSet" data-k="trigger">
+            <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_trigger.png" alt=""></span><span class="spVal" id="spv-trigger"></span></div>
+            <div class="spSlider" id="sps-trigger" data-k="trigger"><span class="spTrack"></span><span class="spKnob"></span></div>
+          </div>
+
+          <div class="spSet" data-k="recent">
+            <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_recent.png" alt=""></span><span class="spVal" id="spv-recent"></span></div>
+            <div class="spSlider" id="sps-recent" data-k="recent"><span class="spTrack"></span><span class="spKnob"></span></div>
+          </div>
+
+          <div class="spSet" data-k="entries">
+            <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_entries.png" alt=""></span><span class="spVal" id="spv-entries"></span></div>
+            <div class="spSlider" id="sps-entries" data-k="entries"><span class="spTrack"></span><span class="spKnob"></span></div>
+          </div>
+
+          <div class="spTitle"><img src="assets/ui/text/sp_title_consume.png" alt=""></div>
+          <div class="spLine spStat"><span class="spLabel spTurnLabel"><img src="assets/ui/text/sp_turn_pre.png" alt=""><img class="spTok" src="assets/ui/text/cost_token.png" alt=""><img src="assets/ui/text/sp_turn_post.png" alt=""></span><span class="spVal" id="spv-turn"></span></div>
+          <div class="spLine spStat"><span class="spLabel"><img src="assets/ui/text/sp_cost_label.png" alt=""></span><span class="spVal" id="spv-cost"></span></div>
+        </div>
+
+        <!-- 右栏：角色配置（底框就是每一项的底，文字压在框上） -->
+        <div class="spCol spRight">
+          <div class="spTitleRow">
+            <div class="spTitle"><img src="assets/ui/text/sp_title_char.png" alt=""></div>
+            <div class="spRoleBtns">
+              <button class="spRoleBtn" id="spSwitch" type="button" title="从总角色资源文件夹里选一个角色"><img src="assets/ui/text/sp_btn_switch.png" alt=""></button>
+              <button class="spRoleBtn" id="spNew" type="button" title="在总角色资源文件夹里新建一个角色"><img src="assets/ui/text/sp_btn_new.png" alt=""></button>
+              <button class="spRoleBtn" id="spExport" type="button" title="把角色打包成 zip（提示词 / 世界书 / 记忆书 / 立绘 / 语音）">导出</button>
+              <button class="spRoleBtn" id="spImport" type="button" title="从 zip 角色包导入一个新角色">导入</button>
+            </div>
+          </div>
+
+          <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_name_label.png" alt=""></span></div>
+          <div class="spNameRow">
+            <span class="spNameView" id="spNameView" title="点击修改"></span>
+            <input class="spInput" id="spName" type="text" maxlength="12" autocomplete="off" style="display:none">
+            <button class="spSave" id="spSave" type="button"><img src="assets/ui/text/sp_save_btn.png" alt=""></button>
+          </div>
+          <div class="spSaved" id="spSaved"></div>
+
+          <!-- 配置项：点框头展开下拉面板（导入文件 / 查看文件），面板由 special.js 生成 -->
+          <div class="spItem" data-item="portrait">
+            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+              <span class="spItemLabel"><img src="assets/ui/text/sp_item_portrait.png" alt=""></span>
+            </div>
+          </div>
+          <div class="spItem" data-item="prompt">
+            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+              <span class="spItemLabel"><img src="assets/ui/text/sp_item_prompt.png" alt=""></span>
+            </div>
+          </div>
+          <div class="spItem" data-item="worldbook">
+            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+              <span class="spItemLabel"><img src="assets/ui/text/sp_item_world.png" alt=""></span>
+            </div>
+          </div>
+          <div class="spItem" data-item="memory">
+            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+              <span class="spItemLabel"><img src="assets/ui/text/sp_item_memory.png" alt=""></span>
+            </div>
+          </div>
+          <div class="spItem" data-item="voice">
+            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+              <span class="spItemLabel"><img src="assets/ui/text/sp_item_voice.png" alt=""></span>
+            </div>
+          </div>
+          <div class="spItem" data-item="model">
+            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+              <span class="spItemLabel"><img src="assets/ui/text/sp_item_model.png" alt=""></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 角色切换：直接列出现有角色，一键切换（标题在框外，列表可滚动） -->
+        <div id="spCharPick" class="spCharPick" data-no-uitext="1" role="dialog" aria-hidden="true">
+          <div class="spcpWrap">
+            <img class="spcpTitle" id="spcpTitleImg" src="assets/ui/text/sp_switch_title.png" alt="切换角色">
+            <span class="spcpTitle spcpTitleText" id="spcpTitleText" style="display:none"></span>
+            <div class="spcpBox">
+              <div id="spcpList" class="spcpList"></div>
+            </div>
+            <button id="spcpCancel" class="spcpCancel" type="button"><img src="assets/ui/text/sp_cancel.png" alt="取消"></button>
+          </div>
+        </div>
+
+
+        <!-- 角色模型：聊天模型 / 语音模型 的连接设置（底板 sys_00100，输入框 sys_00110） -->
+      </div>
+    </div>
+    <div class="optPagerText"><img src="assets/ui/opt/pager_text.png" alt=""></div>
+    <div class="optPagerBtn" id="optPrev"><img src="assets/ui/opt/pager_l1.png" alt=""></div>
+    <div class="optPagerBtn" id="optNext"><img src="assets/ui/opt/pager_r1.png" alt=""></div>
+    <div class="optFoot"><img src="assets/ui/opt/footbar.png" alt=""></div>
+    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
+  </div>
+
+  <!-- ===== 特别模式：不再有独立界面 =====
+       内容（配置滑条 / 角色配置 / 资源导入 / 模型对话框）在设置页 OPTION 3 里；
+       标题菜单的「特别模式」只是把主菜单换成 #specialMenu 三个按钮。 -->
+
+  <!-- ===== 回想 ===== -->
+  <div id="blogScreen" class="uiScreen">
+    <div class="uiHead"><img src="assets/ui/sys_00032.png" alt=""></div>
+    <img class="uiLogo" src="assets/ui_logo.png" alt="">
+    <div class="blogWrap" id="blogList"></div>
+    <div class="blogBar"><div class="knob"></div></div>
+    <div class="uiFoot"><img src="assets/ui/sys_09000.png" alt=""></div>
+    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
+  </div>
+
+  <!-- ===== 记忆书：常驻设定（只读）+ 自动摘要条目（可删） =====
+       文字走原生 DOM（和回想一样），不用字模：条目是动态长句，字模换行会压扁。 -->
+  <div id="memScreen" class="uiScreen">
+    <div class="memWrap">
+      <div class="memTitle" data-no-uitext="1">记忆书</div>
+      <div class="memStanding" id="memStanding" data-no-uitext="1"></div>
+      <div class="memList" id="memList" data-no-uitext="1"></div>
+      <div class="memHint" id="memHint" data-no-uitext="1"></div>
+    </div>
+    <div class="uiFoot"><img src="assets/ui/sys_09000.png" alt=""></div>
+    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
+  </div>
+
+
+
+<!-- ================= 场景 / 服装手动选择 ================= -->
+
+
+<!-- ================= 对话画面 ================= -->
+<div id="gameScreen" class="screen">
+  <!-- 场景背景双缓冲：#bgLayer 常驻当前图，#bgLayer2 只在交叉淡化时淡入 -->
+  <div id="bgLayer"></div>
+  <div id="bgLayer2"></div>
+  <div id="lightLayer"></div>
+  <div id="snowLayer"></div>
+
+  <div id="spriteWrap">
+    <img id="sprite" src="assets/kaz_cold.png" alt="">
+  </div>
+
+  <div id="historyPanel">
+    <div id="historyHead"><img src="assets/ui/history/topbar.png" alt=""></div>
+    <div id="historyBox">
+      <div id="historyBody">
+        <div id="historyList"></div>
+      </div>
+    </div>
+    <div id="historyScroll">
+      <button class="hsArrow up" data-dir="-1"><img class="off" src="assets/ui/history/arrow_up_off.png" alt=""><img class="on" src="assets/ui/history/arrow_up_on.png" alt=""></button>
+      <div id="hsTrack"><img class="hsTrackImg" src="assets/ui/history/track.png" alt=""><div id="hsThumb"><img src="assets/ui/history/thumb.png" alt=""></div></div>
+      <button class="hsArrow down" data-dir="1"><img class="off" src="assets/ui/history/arrow_down_off.png" alt=""><img class="on" src="assets/ui/history/arrow_down_on.png" alt=""></button>
+    </div>
+    <div id="historyFoot"><img src="assets/ui/history/bottombar.png" alt=""></div>
+    <button id="historyExit"><img class="off" src="assets/ui/history/exit_off.png" alt=""><img class="on" src="assets/ui/history/exit_on.png" alt=""></button>
+  </div>
+
+  <div id="thinkBox" class="hidden"></div>
+
+  <div id="msgWrap">
+    <div id="msgBox">
+      <div class="fill"></div>
+      <div id="namePlate">角色</div>
+      <div id="msgText"></div>
+      <div class="walogo">AI CHAT UI</div>
+    </div>
+  </div>
+
+  <div id="inputBar">
+    <img id="inputFrame" src="assets/input_frame.png" alt="">
+    <input id="input" type="text" placeholder="" autocomplete="off">
+    <button id="thinkBtn" title="显示/隐藏 角色的动作描写"><img class="lbl" src="assets/ui/text/log_act_label.png" alt=""><img class="val" src="assets/ui/text/log_act_offv.png" alt=""></button>
+    <button id="sendBtn">发送</button>
+<button id="choiceBtn" title="让 AI 给出几个分歧选项"><img class="lbl" src="assets/ui/text/log_choice.png" alt=""></button>
+  </div>
+
+  <div id="glowBottom"><img src="assets/ui/glow_bottom.png" alt=""></div>
+  <div id="costBar"><div class="row"><img class="lb" src="assets/ui/text/cost_now.png" alt=""><img class="lb" src="assets/ui/text/cost_token.png" alt=""><span class="num" id="costNowT"></span><img class="lb" src="assets/ui/text/cost_sep.png" alt=""><img class="lb" src="assets/ui/text/cost_spend.png" alt=""><img class="lb" src="assets/ui/text/cost_yen.png" alt=""><span class="num" id="costNowC"></span></div><div class="row"><img class="lb" src="assets/ui/text/cost_cum.png" alt=""><img class="lb" src="assets/ui/text/cost_token.png" alt=""><span class="num" id="costTotalT"></span><img class="lb" src="assets/ui/text/cost_sep.png" alt=""><img class="lb" src="assets/ui/text/cost_spend.png" alt=""><img class="lb" src="assets/ui/text/cost_yen.png" alt=""><span class="num" id="costTotalC"></span></div></div>
+    <!-- 左下角：小白条常显；绿色 ▶ 只在自动续说开着时出现（素材出自 sys_00011） -->
+  <div id="autoHud">
+    <img id="autoBar" src="assets/ui/auto/bar.png" alt="">
+    <img id="autoIcon" src="assets/ui/auto/auto_on.png" alt="">
+    <img id="autoOnLabel" src="assets/ui/auto/on_green.png" alt="">   <!-- 原素材里的绿色 ON，不是自己写的字 -->
+  </div>
+<div id="toolbar">
+    <div class="tb" data-act="qsave"><img class="nm" src="assets/tb2/save_0.png" alt=""><img class="hv" src="assets/tb2/save_1.png" alt=""></div>
+    <div class="tb" data-act="qload"><img class="nm" src="assets/tb2/qsave_0.png" alt=""><img class="hv" src="assets/tb2/qsave_1.png" alt=""></div>
+    <div class="tb" data-act="config"><img class="nm" src="assets/tb2/config_0.png" alt=""><img class="hv" src="assets/tb2/config_1.png" alt=""></div>
+    <div class="tb" data-act="save"><img class="nm" src="assets/tb2/load_0.png" alt=""><img class="hv" src="assets/tb2/load_1.png" alt=""></div>
+    <div class="tb" data-act="load"><img class="nm" src="assets/tb2/qload_0.png" alt=""><img class="hv" src="assets/tb2/qload_1.png" alt=""></div>
+    <div class="tb" data-act="rew"><img class="nm" src="assets/tb2/rew_0.png" alt=""><img class="hv" src="assets/tb2/rew_1.png" alt=""></div>
+    <div class="tb" data-act="play"><img class="nm" src="assets/tb2/play_0.png" alt=""><img class="hv" src="assets/tb2/play_1.png" alt=""></div>
+    <div class="tb" data-act="ff"><img class="nm" src="assets/tb2/ff_0.png" alt=""><img class="hv" src="assets/tb2/ff_1.png" alt=""></div>
+    <div class="tb close" data-act="close"><img class="nm" src="assets/tb2/close_0.png" alt=""><img class="hv" src="assets/tb2/close_1.png" alt=""></div>
+    <span class="hint" id="tbHint"></span>
+  </div>
+
+<div id="choiceScreen">
+    <div id="choiceList"></div>
+  </div>
+</div>
+
+<!-- 切角色过渡：整幕压黑 → 换人 → 淡回。层级在浮层之上、标题栏之下；
+     只有切换慢（>420ms）时才在中间显示目标角色名。 -->
+<div id="charFade" aria-hidden="true"><span id="charFadeName"></span></div>
+
+</div>
+
+<script>function fitStage(){var st=document.getElementById("stage");if(!st)return;var sx=innerWidth/800, sy=innerHeight/450;st.style.transform="translate(-50%,-50%) scale("+sx+","+sy+")";}window.fitStage=fitStage;addEventListener("resize",fitStage);fitStage();</script>
+<script src="wt-core.js?v=20261211150313"></script>
+<script src="wt-lang.js?v=20261211150313"></script>
+<script src="wt-glyphs.js?v=20261211150313"></script>
+<script src="wt-perf.js?v=20261211150313"></script>
+<script src="wt-perfcfg.js?v=20261211150313"></script>
+<script src="wt-fade.js?v=20261211150313"></script>
+<script src="wt-update.js?v=20261211150313"></script>
+<script src="wt-audio.js?v=20261211150313"></script>
+<script src="wt-sprite.js?v=20261211150313"></script>
+<script src="wt-hotreload.js?v=20261211150313"></script>
+<script src="wt-voice.js?v=20261211150313"></script>
+<script src="wt-text.js?v=20261211150313"></script>
+<script src="wt-backlog.js?v=20261211150313"></script>
+<script src="wt-choices.js?v=20261211150313"></script>
+<script src="wt-chat.js?v=20261211150313"></script>
+  <script src="wt-play.js?v=20261211150313"></script>
+  <script src="wt-auto.js?v=20261211150313"></script>
+  <script src="wt-replay.js?v=20261211150313"></script>
+  <script src="wt-story.js?v=20261211150313"></script>
+  <script src="wt-storyfx.js?v=20261211150313"></script>
+<script src="wt-storydbg.js?v=20261211150313"></script>
+  <script src="wt-session.js?v=20261211150313"></script>
+<script src="wt-cost.js?v=20261211150313"></script>
+<script src="wt-mood.js?v=20261211150313"></script>
+<script src="wt-gdi.js?v=20261211150313"></script>
+<script src="wt-nav.js?v=20261211150313"></script>
+<script src="wt-window.js?v=20261211150313"></script>
+<script src="wt-firstrun.js?v=20261211150313"></script>
+<script src="wt-export.js?v=20261211150313"></script>
+<script src="config.js?v=20261211150313"></script>
+<script src="opt-widgets.js?v=20261211150313"></script>
+<script src="opt-model.js?v=20261211150313"></script>
+<script src="opt.js?v=20261211150313"></script>
+  <script src="savetabs4.js?v=20261211150313"></script>
+  <script src="savepages.js?v=20261211150313"></script>
+  <script src="screens.js?v=20261211150313"></script>
+<script src="mem-screen.js?v=20261211150313"></script>
+  <script src="sp-sliders.js?v=20261211150313"></script>
+<script src="sp-char.js?v=20261211150313"></script>
+<script src="sp-panels.js?v=20261211150313"></script>
+  <script src="sp-model.js?v=20261211150313"></script>
+<script src="sp-pack.js?v=20261211150313"></script>
+<script src="special.js?v=20261211150313"></script>
+<script src="game.js?v=20261211150313"></script>
+<script src="sound.js?v=20261211150313"></script>
+<script src="zoom.js?v=20261211150313"></script>
+<script src="debug.js?v=20261211150313"></script>
+<script src="scale.js?v=20261211150313"></script>
+<script src="menubar.js?v=20261211150313"></script>
+  <script src="mb-cast.js?v=20261211150313"></script>
+<script src="asset-wizard.js?v=20261211150313"></script>
+<script src="cleanup.js?v=20261211150313"></script>
+<script src="uitext.js?v=20261211150313"></script>
+<script>
+/* __hashRoute: 用 #opt / #opt3 / #save / #blog / #special / #novel / #vd 直接打开界面(调试/对比用) */
+window.addEventListener("load", function () {
+  var h = (location.hash || "").replace("#", "");
+  if (!h) return;
+  setTimeout(function () {
+    try { window.__endIntro && window.__endIntro(); } catch (e) {}
+    /* #special / #novel / #vd 都是标题页原地换菜单，不点「开始游戏」 */
+    if (h === "special" || h === "novel" || h === "vd") {
+      if (h === "special" && window.__openSpecial) window.__openSpecial();
+      else if (h === "novel" && window.__openNovel) window.__openNovel();
+      else if (h === "vd" && window.__openVD) window.__openVD();
+      return;
+    }
+    var st = document.querySelector('[data-act="start"]');
+    if (st) { try { st.click(); } catch (e) {} }
+    setTimeout(function () {
+      if (h === "opt3") {
+        if (window.__openOptions) window.__openOptions();
+        if (window.__optTab) window.__optTab(3);
+      } else if (window.__openScreen) window.__openScreen(h);
+    }, 700);
+  }, 900);
+});
+</script>
+<div id="__BUILDSTAMP" style="display:none;position:fixed;left:6px;bottom:4px;z-index:99999;font:12px/1.2 'Microsoft YaHei';color:#ffd24a;background:rgba(0,0,0,.6);padding:2px 6px;border-radius:3px;pointer-events:none"></div>
+<div id="scaleReadout" style="display:none"></div>
+
+<div id="spModelDlg" class="spModelDlg" role="dialog" aria-hidden="true">
+      <div class="spmdWrap">
+        <div class="spmdTitle"><img id="spmdTitleImg" src="assets/ui/text/mgr_chat.png" alt="聊天模型"></div>
+        <div class="spmdRow">
+          <span class="spmdLabel"><img src="assets/ui/text/mgr_endpoint.png" alt="端点"></span>
+          <span class="spmdField"><img class="spmdPh" id="spmdPhUrl" src="assets/ui/text/spmd_ph_url.png" alt=""><input id="spmdEndpoint" class="spmdInput" type="text" spellcheck="false"></span>
+          <button class="spmdBtn" type="button" data-act="switch"><img src="assets/ui/text/mgr_conn_switch.png" alt="切换连接"></button>
+        </div>
+        <div class="spmdRow">
+          <span class="spmdLabel"><img src="assets/ui/text/mgr_apikey.png" alt="API 密钥"></span>
+          <span class="spmdField"><img class="spmdPh" id="spmdPhKey" src="assets/ui/text/spmd_ph_key.png" alt=""><input id="spmdKey" class="spmdInput" type="password" spellcheck="false"></span>
+          <button class="spmdBtn" type="button" data-act="disconnect"><img src="assets/ui/text/mgr_conn_off.png" alt="断开连接"></button>
+        </div>
+        <div class="spmdRow">
+          <span class="spmdLabel"><img src="assets/ui/text/mgr_model.png" alt="模型名称"></span>
+          <span class="spmdField spmdFieldPlain"><span id="spmdModel">—</span></span>
+          <button class="spmdBtn" type="button" data-act="connect"><img src="assets/ui/text/mgr_connect.png" alt="连接"></button>
+        </div>
+        <div class="spmdFoot">
+          <button class="spmdBtn spmdExit" type="button" data-act="exit"><img src="assets/ui/text/mgr_exit.png" alt="退出"></button>
+        </div>
+      </div>
+    </div>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

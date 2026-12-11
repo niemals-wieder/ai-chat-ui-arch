@@ -1,0 +1,3870 @@
+diff --git a/.gitignore b/.gitignore
+index a367fb3..7d275cf 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -31,7 +31,9 @@ config.json
+ prefs.json
+ memory.json
+ ui2/
+-# 特别模式导入的角色资源（立绘 / 提示词 / 世界书 / 记忆书 / 参考音频）
++# 角色资源（总角色文件夹 + 每个角色的立绘 / 提示词 / 世界书 / 记忆书 / 参考音频）
++characters/
++# 老版本的位置（已迁进 characters/，留着免得漏网）
+ char/
+ 
+ # 过程产物
+diff --git a/README.md b/README.md
+index c835fbe..f7cf776 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,15 @@
+ 
+ → [完结感言](other/docs/完结感言.md)
+ 
++## 近期更新（2026-11-02 22:50）
++
++> 上一版之后又补了一轮（多角色管理、立绘中文命名、世界书扩容、常驻记忆书、CSS 收敛与清理）。
++> 全部改动清单和「一键更新补丁」在这里：
++
++- [更新日志 2026-11-02](other/docs/更新日志_2026-11-02.md)
++- [一键更新补丁](other/docs/patches/2026-11-02_更新补丁.patch) —— 仓库根目录执行
++  `git apply "other/docs/patches/2026-11-02_更新补丁.patch"`
++
+ ## 最新进展（2026-11-02 16:00）
+ 
+ > 本地测试绿包 + 几处交互收尾 —— 详见
+@@ -250,6 +259,8 @@ WA2-Kazusa-Bot/
+ 
+ | 文档 | 内容 |
+ |---|---|
++| [other/docs/更新日志_2026-11-02.md](other/docs/更新日志_2026-11-02.md) | **最近一轮的全部改动**（多角色 / 立绘中文 / 世界书 / 记忆书 / 收敛清理）+ 变更文件表 |
++| [other/docs/patches/2026-11-02_更新补丁.patch](other/docs/patches/2026-11-02_更新补丁.patch) | **一键更新补丁**（`git apply`，基于上一版 GitHub 提交） |
+ | [other/docs/重要参考_踩坑记录.md](other/docs/重要参考_踩坑记录.md) | **改代码前先看**：拆模块/路由/前端/全屏 的九个坑与排查手法 |
+ | [other/docs/界面像素测量方法.md](other/docs/界面像素测量方法.md) | 怎么把原版界面搬到 800×450：系数、测量步骤、交叉验证 |
+ | [other/docs/创作手记.md](other/docs/创作手记.md) | 完整创作过程、失败的尝试、踩过的坑 |
+diff --git a/other/docs/开发日志2026-11-02_18-40-00.md b/other/docs/开发日志2026-11-02_18-40-00.md
+new file mode 100644
+index 0000000..021f3a6
+--- /dev/null
++++ b/other/docs/开发日志2026-11-02_18-40-00.md
+@@ -0,0 +1,60 @@
++# 开发日志 2026-11-02 18:40
++
++> 主题：右键与滚轮的「只在当前界面响应」——右键退出浮层不再连带隐藏对话框；对话界面滚轮上滑打开回想。
++
++## 1. 右键：浮层开着时只关当前这一层
++
++**原来的问题**：右键监听挂在 `document` 上，只认 OPTION 2 的「右键功能」（用户设的是隐藏窗口）。
++所以设置 / 存读档界面开着时右键，走的是 `body.uiHidden` 那条路——整屏（含对话框）一起被藏掉，
++看起来像「两个界面同时响应了同一个右键」。
++
++**改法**（不动用户的 prefs，只改响应顺序）：
++
++- `screens.js` 新增 `closeScreen(el)`：关一个浮层 + 收拾 `dlgConfirm` / `dlgToast`；
++  设置页额外走 `__closeOptions` 把 `__optOpen` 标志一起复位。
++  EXIT 键改为调它（原来是同一段逻辑写在 `wireExit` 里）。
++- `screens.js` 新增 `__closeTopScreen()`：先收存读档的确认框；没有再关「开着的那个 `.uiScreen`」；
++  都没有返回 `false`。
++- `game.js` 的 `contextmenu`：`uiHidden` 恢复判断之后、读 `rightClick` 之前，先调 `__closeTopScreen()`，
++  关掉了就直接返回；`backlogOpen`（回想面板不是 `.uiScreen`）同理先 `toggleBacklog(false)`。
++- 对话界面（没有任何浮层）的右键行为完全不变：还是按 prefs 的 hide / options / save 走。
++
++## 2. 滚轮上滑：对话界面打开回想
++
++`game.js` 新增一个 `document` 级 `wheel` 监听（`passive:false`），条件是：
++
++- `deltaY < 0`（只认上滑）
++- `#gameScreen` 有 `.active`（标题画面不响应）
++- 没有 `uiHidden`、没有 `.uiScreen.show`（设置 / 存读档 / 回想 / 特别模式都不抢）
++- 回想没开着（开着时滚轮交给面板自己翻）
++- 不在 `#dbgPanel` 里（调试日志自己滚）
++
++满足就 `toggleBacklog(true)` 并 `preventDefault()`。
++
++## 3. 验证（真实 WebView2，`tools/ui_probe.py`，后端 `--serve-only --port 8791`）
++
++| 场景 | 断言 | 结果 |
++|---|---|---|
++| 设置开着右键 | 设置关、`__optOpen=false`、`body.uiHidden=false`、对话框 opacity=1 | ✅ |
++| 存读档开着右键 | 界面关、不隐藏对话框 | ✅ |
++| 存读档 EXIT 键 | 仍能关（`closeScreen` 重构回归） | ✅ |
++| 特别模式右键 | 关掉、不隐藏对话框 | ✅ |
++| 覆盖确认框开着右键 | 第一次只收确认框、界面留着；第二次关界面 | ✅ |
++| 设置开着滚轮上滑 | 不开回想 | ✅ |
++| 对话界面滚轮上滑 | `#historyPanel.show` + `body.histOpen`（截图见下） | ✅ |
++| 回想开着再上滑 / 下滑 | 不重开、不误关 | ✅ |
++| 回想开着右键 | 关回想、不隐藏对话框；关掉后再上滑能重开 | ✅ |
++| 标题画面 / 隐藏窗口滚轮上滑 | 都不开回想 | ✅ |
++| 对话界面右键（prefs=hide） | 仍然隐藏窗口；左键 / 右键都能叫回 | ✅ |
++
++截图：`other/dev/tmp/rw/d.png`（滚轮上滑后的回想）、`f_after.png`（设置里右键后回到对话界面，对话框还在）。
++探针期间用 `other/dev/tmp/rw/` 下的 `a~g` 脚本；探针不点「开始游戏」（会覆盖 `sessions/auto.json`），
++直接把 `#gameScreen` 置为 active；`sessions/` 前后逐文件哈希一致。
++
++## 4. 改到的文件
++
++- `program/src/ui/game.js`：右键响应顺序、新增滚轮上滑
++- `program/src/ui/screens.js`：`closeScreen` / `__closeTopScreen`，EXIT 复用
++- `program/src/ui/index.html`：`?v=` 11021545 → 11021835（前端缓存）
++
++> 前端改动已同步到 `build_env/ui2`（`tools/run_dev.py --sync-only`）；程序重启后生效。
+diff --git a/other/docs/开发日志2026-11-02_19-05-00.md b/other/docs/开发日志2026-11-02_19-05-00.md
+new file mode 100644
+index 0000000..d907e58
+--- /dev/null
++++ b/other/docs/开发日志2026-11-02_19-05-00.md
+@@ -0,0 +1,121 @@
++# 开发日志 2026-11-02 19:05
++
++> 主题：对话框末尾的原版翻页图标、回想滚轮到底直接退出、多角色管理（总角色资源文件夹）。
++
++## 1. 对话框文字末尾的翻页图标
++
++**素材**：本机解包的原版 `page_02` 精灵（`other/dev/game_pak/gh/gcn_unpack/page_02.tga`）。
++`.ani` 里没有坐标表，是**网格**排布：256×512 的图集，8 列 × 15 行、每格 30px、帧 28×28，
++共 120 帧；播放 60fps、2 秒一轮（页面里的「文字行」在流动/明暗变化，看起来就是闪烁）。
++
++**做法**：
++
++- 新增 `tools/bake_page_cursor.py`：把 120 帧横向拼成一条 `3360×28` 的图
++  → `res/assets/ui/text/page_cursor.png`（3.6 KB）
++- `game450.css`：`#pageCursor` 用 `background-position` + `steps(120)` 播动画（2s 一轮），
++  尺寸 28×28、`transform-origin: top left`，由 JS 设缩放；删掉旧的 `#moreHint`（▼）样式
++- `index.html`：删掉 `<div id="moreHint">▼</div>`
++- `game.js`：`updatePageCursor()` 按文字图的固定格子算位置
++  （每字 28×32、每行 20 字，和服务端 `sub_render.py` 同一套常量）：
++  `left = col*28*scale`、`top = (line*32+2)*scale`，`scale = 图显示宽 / 图原始宽`。
++  触发时机：打字结束 / 点一下立刻显示整句 / 换页；**正在打字、最后一页、兜底打字机模式都不显示**。
++  元素挂在 `#msgText` 里（每次重渲染会被清空，`pageCursorEl()` 负责补回来）。
++
++验证（`ui_probe`，真 WebView2）：
++
++- 两页文本 → 第一页打完：`display:block, left:350px, top:41px, scale .6259`（= 第 3 行第 20 字之后）
++- 翻到第二页（最后一页）：`display:none`
++- `getComputedStyle().backgroundPosition` 依次是 `-504px / -1316px / -2184px`（动画在跑）
++- 截图：`other/dev/tmp/rw/h_icon.png`
++
++## 2. 回想：到底了继续下滑 → 直接退出
++
++`game.js` 在 `#historyPanel` 上加了 wheel 监听：回想开着、`deltaY > 0`、
++`historyList` 已经到底（`scrollTop + clientHeight >= scrollHeight - 1`）→ `toggleBacklog(false)`。
++没到底就照常滚，不拦。
++
++验证：开到最底（scrollTop=810=max）下滑 → 关闭；`scrollTop=0` 时下滑 → 保持打开；
++手动滚到底再下滑 → 关闭。
++
++## 3. 多角色管理
++
++### 目录结构（用户数据目录下，开发时是 `program/build_env/`）
++
++```
++characters/                总角色资源文件夹（原来的 char/ 搬进来）
++    active.json            当前角色：{"id": "和纱"}
++    和纱/
++        name.txt           角色名（对话框左上角 / 输入框占位符都跟着它）
++        prompt/            提示词（整份替换 persona）
++        worldbook/         世界书
++        memory/            常驻记忆书
++        voice/             参考音频
++        portrait/          立绘：<衣服3位>/kaz<衣服3><变化3>.png + index.json
++```
++
++- 第一次启动自动迁移：`char/prompt|worldbook|memory|voice` 里的文件搬进当前角色文件夹
++  （角色名取老的 `char/name.txt`，没有就用「和纱」），搬空后删掉老目录
++- `persona/`、`worldbook/`（程序自带的那一份）**不搬**，仍然是「谁都没导入时的兜底」；
++  角色文件夹里有的优先。所以新角色一开始用的是自带人设，导入提示词后就整份替换
++
++### 后端
++
++- 新增 `characters.py`：总目录、当前角色、迁移、列表、切换、新建、文件夹选择窗口、立绘合并
++  - 切换：弹系统的「浏览文件夹」窗口（PowerShell + `FolderBrowserDialog`，独立进程，
++    不用 tkinter，打包不用额外依赖），返回用户选的角色文件夹
++  - 新建：`角色1/角色2…` 自动去重，建好子目录和 `name.txt`，建完直接切过去
++  - 立绘：`portrait/index.json` 和自带的 `assets/sprites/index.json` 在读取时合并（角色的优先）
++- `special_files.py`：`CHAR_DIR` 常量改成 `char_dir()`（= 当前角色文件夹）；
++  上传、`查看文件`、立绘落盘全部改用角色目录
++- `special_cfg.py`：`name.txt` 跟着当前角色走（`characters.name_file()`）
++- `main.py`：
++  - 启动时 `characters.ensure()`（建目录 / 迁移 / 定当前角色），日志记一行当前角色
++  - `GET /api/character/list`、`GET /api/character/sprite/index.json`（合并后的立绘索引）
++  - `POST /api/character/switch`、`POST /api/character/pick`、`POST /api/character/new`
++  - `translate_path` 增加 `/api/character/sprite/<路径>`：角色 `portrait/` 优先，
++    没有就用自带 `assets/sprites/`（Range / Content-Type 复用现成的静态服务）
++  - 切换/新建后重置关系阶段（`persona_stage.reset()`），把新名字一起返回
++- `tts_client.py`：参考音频缓存签名带上当前角色 id，换人立刻重扫
++- `tools/build_portable.py`、`check_assets.py`、`.gitignore`：`char/` → `characters/`
++- 测试同步更新：`test_char_res.py`（立绘写进角色目录、自带 index 不再被改）、
++  `test_char_wiring.py`（删导入文件时按 `/api/character/list` 的 active 找目录）
++
++### 前端
++
++- `index.html`：右栏标题改成 `.spTitleRow`，「配置角色」右边两个按钮
++  `#spSwitch`（切换角色）/ `#spNew`（新建角色），底板直接用发送按钮的
++  `assets/ui/btn_3state.png`（`background-size:100% 300%`）
++- `bake_ui_text.py`：新增 `sp_btn_switch` / `sp_btn_new` 两张字模
++- `special.css`：`.spTitleRow` / `.spRoleBtn`（62×15，字 8.5px）
++- `special.js`：`switchCharacter()` / `newCharacter()`；成功后刷新名字、五项资源的
++  「当前：xxx」、立绘索引、对话框名字；请求期间 `charBusy` 防连点；取消选择不弹提示
++- `game.js`：立绘索引和图片都改走 `/api/character/sprite/…`；
++  新增 `window.__reloadSprites()`（换角色后重拉索引并重画当前立绘）
++
++### 验证
++
++| 项 | 结果 |
++|---|---|
++| 启动迁移 | `build_env/characters/和纱/{name.txt,prompt,worldbook,memory,voice,portrait}` 生成，`active.json` = 和纱 ✅ |
++| `GET /api/character/list` | 返回 active + 角色列表 ✅ |
++| `POST /api/character/new` | 建出 `新角色/` 并切过去；`/api/special/name` 变成「新角色」✅ |
++| `POST /api/character/switch` | 切回和纱，名字/状态跟着回 ✅ |
++| `POST /api/character/pick` | 真弹「浏览文件夹」窗口（枚举到 #32770）；取消后返回 `cancelled:true` ✅ |
++| 立绘路由 | `/api/character/sprite/001/kaz001101.png` → 200 PNG；页面 `sprite.src` 已是新路由、图正常显示 ✅ |
++| 界面 | 两个按钮渲染正常；点「新建角色」→ 名字变「新角色」、提示「已新建 新角色」；输入框占位符跟着变 ✅ |
++| 回归 | 翻页图标在换角色流程之后仍然正常（截图 `l.png`）✅ |
++| 单测 | `test_char_res` / `test_char_wiring` / `test_memory` / `test_scene_cg` / `test_persona_stage` 全过 ✅ |
++
++截图：`other/dev/tmp/rw/k.png`（配置角色的两个按钮）、`l.png`（新建角色后回到对话界面，
++名字与占位符已跟着换）。
++
++## 4. 改到的文件
++
++后端：`characters.py`（新）· `special_files.py` · `special_cfg.py` · `main.py` ·
++`tts_client.py` · `char_res.py`（注释）· `persona_ctx.py`（注释）
++前端：`game.js` · `game450.css` · `index.html` · `special.js` · `special.css`
++工具：`bake_page_cursor.py`（新）· `bake_ui_text.py` · `build_portable.py` · `check_assets.py` ·
++`test_char_res.py` · `test_char_wiring.py` · `tools/README.md` · `.gitignore`
++素材（本机，不进仓库）：`res/assets/ui/text/page_cursor.png`、`sp_btn_switch.png`、`sp_btn_new.png`
++
++> 前端 `?v=` 11021545 → 11021835 → 11021925；已同步 `build_env/ui2`。程序重启后生效。
+diff --git a/other/docs/开发日志2026-11-02_19-50-00.md b/other/docs/开发日志2026-11-02_19-50-00.md
+new file mode 100644
+index 0000000..7942b85
+--- /dev/null
++++ b/other/docs/开发日志2026-11-02_19-50-00.md
+@@ -0,0 +1,83 @@
++# 开发日志 2026-11-02 19:50
++
++> 主题：角色「完全自包含」+ 三个反馈问题的修复（查看文件指旧目录 / 提示压按钮 / 切回角色名字没变）。
++
++## 1. 为什么之前不算自包含
++
++上一版只把 `char/<kind>/` 搬进了 `characters/<角色>/`，但程序读人设 / 世界书时仍然是
++**「角色文件夹里有就用，没有就回落到程序自带的 `persona/`、`worldbook/`」**：
++
++- 和纱的角色文件夹是空的（她的人设一直放在 `program/src/persona/`）→ 实际读的是自带的
++- 所以配置里点「查看文件」打开的是 `persona/base.txt`、`worldbook/worldbook.json`
++  （看起来「还是原来的」）
++
++## 2. 现在的做法：角色文件夹是唯一来源
++
++`characters.py` 新增 `set_seed_sources()` / `seed_character()`：
++
++- main 启动时把 `persona/`、`worldbook/worldbook.json` 作为**模板**交给 characters
++- 某个角色的 `prompt/` 还是空的 → 把模板复制进去（`base.txt`、`stage1~4.txt`、
++  `persona_core.txt`、`persona.txt`）；`worldbook/worldbook.json` 同理
++- 触发点：首次启动迁移、切换角色、新建角色 —— 保证「每个角色点开都自带一份完整设定」
++- 复制之后**程序只读角色文件夹**：`persona_ctx.prompt_dir()` 优先角色目录，
++  `persona_ctx.load_worldbook()` 先看角色的 `worldbook/`；自带的那两份只当模板
++
++`char_res.prompt_text()` 多了一条判断：角色 prompt/ 里有 `base.txt` 时返回空串，
++交给 `persona_ctx` 拼「base + 当前关系阶段」，否则只会读到 base、阶段文件等于白放。
++
++**「查看文件」改成一致规则**（`special_files.open_target`）：
++五类一律打开当前角色文件夹里的那一类，有文件就选中它，没有就打开空目录让人往里放。
++状态行也跟着改：文件在角色文件夹里 →「（角色文件夹）」；还没有 →「当前：还没设置」。
++
++## 3. 三个反馈问题
++
++### 3.1 提示消息压在「切换角色 / 新建角色」按钮上
++
++`#specialScreen .spSaved` 原来是 `right:0; top:1px` —— 正好在右栏标题行右侧，
++也就是新按钮的位置上。改成 `top:18px`，落在标题行和「角色名称」之间的空档里。
++实测 rect：按钮 `top 126–141`，提示 `top 144–158`，不再重叠。
++
++### 3.2 切回和纱，角色名称还是「新角色」
++
++排查到三个原因，全部处理：
++
++1. **选窗口默认停在总目录**：直接点确定返回的是 `characters/` 本身，被后端拒绝；
++   当时提示又被按钮压住，所以看起来「什么都没发生」。
++   现在这种情况返回 `cancelled + 明确提示`（「请双击进入一个角色文件夹再点确定」）。
++2. **界面没重读**：只有成功才刷新。现在取消 / 失败也会重新拉
++   `/api/special/name` + `/api/special/status`，「角色名称」永远显示后端真实的当前角色；
++   取消时还会提示「已取消，当前角色：和纱」。
++3. **选择窗口可能藏在游戏窗口后面**：PowerShell 里加了一个 1×1 置顶 Owner 窗体，
++   对话框不会再被压到后面。
++
++另外把选择结果改成走 **UTF-8 临时文件**回传（不再靠 stdout），
++中文文件夹名（和纱）不会因为控制台代码页被转坏 —— 实测 `equal: True / isdir: True`。
++
++## 4. 验证
++
++| 项 | 结果 |
++|---|---|
++| 启动后 `/api/special/status` | prompt=`characters/和纱/prompt/base.txt`（character）、worldbook=`characters/和纱/worldbook/worldbook.json`（character）✅ |
++| 「查看文件」目标 | prompt→角色 prompt/ 选中 base.txt；worldbook→选中 worldbook.json；memory/voice→角色文件夹里的空目录 ✅ |
++| 人设实际内容 | `persona_text()` 486 字（base + stage1），含「冬马和纱」；世界书 9 条 ✅ |
++| 切到和纱再切回 | 名字、五项状态都跟着换；和纱 prompt/ 被铺好 7 个文件 ✅ |
++| 选择窗口取消 | 界面名字从「新角色」自动重读为「和纱」（模拟「不知道切没切」）✅ |
++| 提示不再压按钮 | `overlap: false`，截图 `other/dev/tmp/rw/m_flash.png` ✅ |
++| 单测 | `test_char_res` / `test_char_wiring` / `test_memory` / `test_memory_flow` / `test_persona_stage` / `test_scene_cg` 全过 ✅ |
++
++顺手修了一个**测试自身的偶发失败**：`test_memory_flow` 在别的测试之后跑时，
++372 条历史会触发「关系阶段」的云端分类请求，假模型记下的最后一条 system 被换成分类提示词，
++断言偶发失败。现在该测试设 `WA2_STAGE_EVERY=100000` 关掉阶段分类（它只测记忆书）。
++
++## 5. 改到的文件
++
++`characters.py`（seed_character / set_seed_sources / 选择窗口写法）·
++`persona_ctx.py`（prompt_dir / worldbook_file / default_paths / persona_text / load_worldbook）·
++`char_res.py`（base.txt 时不返回单文件、status 的 character 来源与「还没设置」）·
++`special_files.py`（open_target 一律角色文件夹）·
++`main.py`（注入模板路径）· `special.js`（取消也重读、提示文案）· `special.css`（提示位置）·
++`test_char_res.py` / `test_char_wiring.py` / `test_memory_flow.py`
++
++> 前端 `?v=` 11021925 → 11022005；已同步 `build_env/ui2`。
++> 用户自己建的 `characters/新角色/` 现在也带着一份从和纱复制来的提示词 / 世界书模板
++> （改它就是这个角色自己的设定；不想要就把这两个文件夹清空）。
+diff --git a/other/docs/开发日志2026-11-02_21-05-00.md b/other/docs/开发日志2026-11-02_21-05-00.md
+new file mode 100644
+index 0000000..89ebf86
+--- /dev/null
++++ b/other/docs/开发日志2026-11-02_21-05-00.md
+@@ -0,0 +1,88 @@
++# 开发日志 2026-11-02 21:05
++
++> 主题：立绘/参考音频搬进角色文件夹 + 立绘命名改中文（衣服名 / 表情名）+ 规则表改回中文。
++
++## 1. 立绘：从「编号」改成「衣服名 + 表情名」
++
++**映射表只有一份**（`special_files.VARIANT_EMOTION`，13 条变体号 → 7 种表情）。
++
++| 变体号 | 表情 | 中文文件名 |
++|---|---|---|
++| 101 | serious | 认真 |
++| 104 / 110 / 134 | cold | 冷淡 |
++| 109 / 307 / 323 | smile | 微笑 |
++| 115 / 218 | surprise | 惊讶 |
++| 125 / 131 / 224 | sad | 难过 |
++| 140 | shy | 害羞 |
++| 205 / 212 | angry | 生气 |
++
++改法（`tools/rename_sprites.py`，可 `--dry-run`）：
++
++- **目录** = index.json 里每套衣服的 `label`（`001` → `高中·春秋JK制服`）
++  - 有 3 组 label 重名（`coda·第一套常服（无外套）` 分别对应 013/030/041 等），
++    重名的补原编号后缀：`coda·第一套常服（无外套）_030`
++- **文件** = 表情中文名；同一套衣服里同表情有多张就加序号（`生气.png` / `生气2.png`）
++- **没有表情映射的 128 张** → `其他.png` / `其他2.png`……（原变体号仍记在 index.json 的 `variants` 里，没丢）
++- index.json 结构变成：
++  `outfits[<中文衣服名>] = {code, label, default, emotions{英文情绪: 中文文件}, variants[{variant, file, emotion}]}`
++  —— `code` 保留，是为了兼容旧存档里的 `meta.outfit` 和模型偶尔吐的旧编号
++
++**结果**：18 套衣服 / 278 张，全部落在
++`build_env/characters/和纱/portrait/<衣服名>/<表情名>.png`（原 `res/assets/sprites` 已搬空）。
++
++## 2. 规则表也改成中文
++
++- `game.js` 的 `OUTFIT_BY_SCENE`：场景 → **中文衣服名**（classroom→高中·春秋JK制服、
++  dress→礼服、yukata→和服（浴衣）…）
++- 新增 `resolveOutfit()`：衣服名 / 旧编号 / label 三种写法都认（`027` → `礼服`）
++- `currentOutfit` 初值从 `"001"` 改成空：这样 `OUTFIT_BY_SCENE` 才真的会被用到
++  （之前初值是 001，场景表等于半死状态）
++- 拼 URL 时按段 `encodeURIComponent`，中文目录名也能正常取图
++- `main.py` 的 `<outfit>` 提示词从「001(校服) 003(演出服)…」改成中文衣服名列表
++
++## 3. 参考音频：搬进角色文件夹
++
++- `other/dev/tts/refs_touma/<情绪>/*.wav` → `characters/和纱/voice/<情绪>/*.wav`（35 条，25.5MB）；
++  顶层那条 `1005_0427_01.wav` 并进 `calm/`；`_rejected/` 留在原处（不参与合成）
++- `tts_client.refs_dir()` 改成动态：**角色 voice/ 里有情绪子目录就用它**，否则回落 `refs_touma`
++- `available()` 不再看写死的 `REF_WAV`，改成「参考音频目录里有没有 wav」；
++  `synthesize` 找不到参考音频就直接返回空（不再用写死的兜底路径）
++- 「查看文件」打开的也是这个目录
++
++## 4. 记忆书为什么一直显示空的
++
++不是没搬 —— `char/memory/` 从一开始就是空的（迁移前的 `build_env/char` 里只有空目录 + name.txt）。
++「配置角色记忆书」是**用户自己导入的常驻设定**（`characters/<角色>/memory/*.txt`），
++程序里没有现成的默认记忆书；对话产生的自动记忆书在存档和 `cache/memory_runtime.json` 里，不是这里。
++
++## 5. 配置角色界面现在的显示
++
++| 项 | 显示 |
++|---|---|
++| 立绘 | `当前：18 套衣服 · 278 张（角色文件夹的 portrait/）` |
++| 提示词 | `当前：base.txt（角色文件夹）` |
++| 世界书 | `当前：worldbook.json（角色文件夹）` |
++| 记忆书 | `当前：还没设置` |
++| 参考音频 | `当前：35 条参考音频（按情绪分组）` |
++
++## 6. 验证
++
++| 项 | 结果 |
++|---|---|
++| 改名脚本 dry-run / 实跑 | 18 套、278 张；无残留空数字目录 ✅ |
++| `/api/character/sprite/index.json` | 18 个中文 key，带 code，default 是中文文件名 ✅ |
++| 场景解析 | classroom → `高中·春秋JK制服/冷淡.png`，图片 naturalWidth=462 ✅ |
++| 旧编号兼容 | `027` → `礼服/冷淡.png`，565px ✅ |
++| 中文衣服名 | `和服（浴衣）` + `smile` → `和服（浴衣）/微笑.png`，1090px ✅ |
++| 界面 | 立绘/参考音频两条状态如上；截图 `other/dev/tmp/rw/r_sprite.png` ✅ |
++| TTS | `/api/tts` 200，82604 字节 wav，合成 2.4s（参考音频从角色文件夹取）✅ |
++| 自测 | `test_char_res` / `test_char_wiring` / `test_memory` / `test_memory_flow` / `test_persona_stage` / `test_scene_cg` 全过 ✅ |
++
++## 7. 还没做 / 待定
++
++- **128 张「其他」没有表情名**：全项目只有那 13 条映射，剩下的只能先叫「其他N」；
++  你那边如果有当时的手写名表，给我一张（文件名 ↔ 表情/动作），我批量补上。
++- 3 组重名衣服（013/030/041、022/033、034/035）现在靠 `_编号` 后缀区分，要改名直接改目录 +
++  index.json 的 key 即可（`code` 不用动）。
++
++> 前端 `?v=` 11022005 → 11022105；已同步 `build_env/ui2`。程序重启后生效。
+diff --git a/other/docs/开发日志2026-11-02_21-40-00.md b/other/docs/开发日志2026-11-02_21-40-00.md
+new file mode 100644
+index 0000000..c423509
+--- /dev/null
++++ b/other/docs/开发日志2026-11-02_21-40-00.md
+@@ -0,0 +1,53 @@
++# 开发日志 2026-11-02 21:40
++
++> 主题：把 label 重名的 3 组衣服并成一个目录；核对「常驻记忆书为什么是空的」。
++
++## 1. 重名衣服合并
++
++`tools/rename_sprites.py` 加了 `--merge`：label 相同的几套衣服并进同一个目录，原编号记进
++`codes` 数组（`resolveOutfit` / `_outfit_name_of` 都会认这些编号，旧存档和模型吐旧编号照样能切）。
++
++| 合并后目录 | 并入的原编号 | 图片数 |
++|---|---|---|
++| `coda·第一套常服（无外套）` | 013 + 030 + 041 | 71 |
++| `coda·第二套常服` | 022 + 033 | 39 |
++| `coda·第二套常服（咖喱）` | 034 + 035 | 4 |
++
++- 重名文件自动加序号（两套都有 `认真.png` → `认真.png` / `认真2.png`），`variants` 里每个
++  变体各指一张；`emotions` 取第一张（够用，其余靠 variants 留档）
++- 衣服从 18 套变 14 套，图片总数仍是 278 张（一张没丢）
++- 备份：`other/dev/tmp/rw/index_before_merge.json`
++
++验证：`/api/character/sprite/index.json` 14 套；`030`/`041`/`coda·第二套常服` 都能解析到
++对应目录并且图片加载正常（565px）；配置界面显示「14 套衣服 · 278 张」。
++
++## 2. 「常驻记忆书」为什么是空的
++
++翻了三份文档，结论是：**这个位置确实是给角色配置的常驻记忆书用的，但项目里从来没有默认内容文件。**
++
++| 出处 | 原文 |
++|---|---|
++| `需求原文_两个待完成版块.md` L11 / L27 | 「这个记忆书不同于刚刚我们提到的记忆书，它是**作为每次打开程序就默认连接到模型的记忆书**」 |
++| `未完成功能.md` | 「内容：**用户手写的**角色背景 / 关系 / 既定事实」「什么时候生成：**用户编辑，不自动生成**」 |
++| `开发日志2026-11-02_13-40-00.md` L242 | `char/memory/`（常驻记忆书）｜**空的**（还没有导入过） |
++| `新对话交接说明.md` L441 | 「特别模式的「记忆书」是**常驻记忆书**（角色固定设定，用户导入，`char/memory/`，**现在是空的**）」 |
++
++所以 `characters/和纱/memory/` 空着不是路径没改、也不是我把两种记忆书搞混了：
++
++- 这个目录 = **常驻记忆书**（每轮作为「你记得的旧事」注入，和 `prompt`、`worldbook` 一样是角色设定）
++- 自动生成的那份 = **对话记忆书**（「你记得的事」），在存档的 `memory` 字段和 `cache/memory_runtime.json`
++
++区别只是：提示词 / 世界书有现成的默认内容可以复制进角色文件夹，**常驻记忆书从第一版起就是空槽**，
++没有可搬的文件。
++
++要补的话有两种做法（需要你定）：
++
++- **A. 你给要点**：我写成 `characters/<角色>/memory/记忆书.txt`，并加进「新角色模板」的铺底逻辑；
++- **B. 我出草稿**：从现有 `worldbook.json`（9 条）和 `persona/stage1~4` 里整理出一版「既定事实 / 关系」，
++  你再改。（注意它每轮都注入，`未完成功能.md` 里提过要算进 token 预算。）
++
++## 3. 改到的文件
++
++`tools/rename_sprites.py`（--merge）· `game.js`（resolveOutfit 认 codes）·
++`characters.py`（按 codes 对齐）· `special_files.py`（按 codes 找衣服名）·
++`index.json` / 立绘目录（合并后）· 前端 `?v=` 11022105 → 11022135
+diff --git a/other/docs/开发日志2026-11-02_22-15-00.md b/other/docs/开发日志2026-11-02_22-15-00.md
+new file mode 100644
+index 0000000..549be1c
+--- /dev/null
++++ b/other/docs/开发日志2026-11-02_22-15-00.md
+@@ -0,0 +1,77 @@
++# 开发日志 2026-11-02 22:15
++
++> 主题：从剧本蒸馏「世界设定类事实」扩世界书（9 → 18 条）；从世界书提炼常驻记忆书；
++> 剧情检索改成按角色开关（换角色不会串味）。
++
++## 1. 世界书扩展（9 → 18 条）
++
++素材来源：`L2_scene.jsonl`（5618 场景）+ `assets/cg/index.json`（119 个地点名）+ 关键词出现频次
++（峰城大附属 62、峰城大学 55、开樱社 111、冬马曜子OFFICE 57、维也纳 442、第二音乐室 126、
++车站 323、公寓 102、医院 147、婚礼 23、同居 16；「天台」「别墅」「施坦威」在剧本里 0 次，所以不写）。
++
++新增 9 条（全部有出处，不编细节）：
++
++| 条目 | 优先级 | 关键词示例 |
++|---|---|---|
++| 地点·峰城大附属（高中） | 70 | 高中 / 学校 / 母校 / 峰城大附属 |
++| 地点·第二音乐室 | 75 | 音乐室 / 练琴 / 钢琴房 |
++| 地点·峰城大学 | 65 | 大学 / 图书馆 / 食堂 / 组会 |
++| 地点·你家（宅邸） | 70 | 你家 / 宅邸 / 客厅 / 地下室 |
++| 地点·维也纳 | 70 | 维也纳 / 音乐厅 / 演出 / 录音 |
++| 地点·日常那几个地方 | 60 | 车站 / 商业街 / 咖啡厅 / KTV |
++| 组织·冬马曜子OFFICE | 60 | 事务所 / OFFICE / 经纪 / 合约 |
++| 组织·开樱社 | 60 | 开樱社 / 出版社 / 编辑部 |
++| 时间线·这些年的顺序 | 80 | 以前 / 高中 / 毕业 / 几年 / 现在 |
++
++- 每条都带「不要编 XX」的边界，和原有条目风格一致
++- 合计 2889 字；**每轮注入量不变**（仍是最多 4 条 / 1200 字，按 priority 取）
++- 同时写进模板 `program/src/worldbook/worldbook.json`，以后新建角色铺底也带这 9 条
++- 备份：`other/dev/tmp/rw/worldbook_before_expand.json`
++
++## 2. 常驻记忆书（从世界书筛「最少、覆盖最广」）
++
++`characters/和纱/memory/记忆书.txt`，252 字，五块：
++
++```
++【你是】        身份 + 职业 + 母亲
++【三个人】      雪菜 / 春希 / 武也·美代子（各一句关系）
++【以前到现在】  高中同好会 → 维也纳 → 几年后回来
++【说话】        句子短 + 不知道就说记不清
++```
++
++取舍原则：只留「任何对话都该在场」的骨架；台词、语气细节、地点/组织细节留在世界书里
++（那些靠关键词抽卡，不必每轮都付 token）。重复的部分（同好会、说话方式）是有意的：
++世界书那两条要关键词才出现，记忆书必须一直在。
++
++## 3. 剧情检索（story_rag）按角色走
++
++问题：索引是全局的（和纱线 4592 块）。别人换个角色，检索照样捞和纱的剧情 → 串味。
++
++改法（`story_rag.py`）：
++
++- 角色文件夹里放 `story_index.json.gz` → **优先用它**
++- 放 `story.json` → `{"enabled": false}` **关掉检索**；`{"index": "xxx.gz"}` 指定索引
++- 都没有 → 沿用旧行为（用全局索引，也就是和纱这份）
++
++`characters.create()` 现在会给新角色写一份 `{"enabled": false}` 的 `story.json`
++（安全默认：不检索，而不是捞别人的剧情）；想启用就放自己的索引再改 `enabled`。
++现有的 `新角色` 也补了这份文件。
++
++## 4. 验证
++
++真后端 + 假模型端到端（`other/dev/tmp/rw/verify_inject.py`）：
++
++| 检查 | 结果 |
++|---|---|
++| 常驻记忆书注入（【你记得的旧事】段） | OK（252 字，雪菜/春希都在） |
++| 世界书命中：第二音乐室 | OK |
++| 世界书命中：时间线 | OK（同一条消息还命中了「过往·轻音乐同好会」） |
++| 剧情检索注入原作片段 | OK |
++| system 总长 | 2402 字（≈1500 token，其中人设+世界书+记忆+检索都在内） |
++| 自测 | `test_char_res` / `test_char_wiring` / `test_memory` / `test_memory_flow` / `test_persona_stage` / `test_scene_cg` 全过 |
++
++## 5. 待定
++
++- 世界书里「时间线」「过往·同好会」「风格·说话方式」与记忆书有少量重叠（有意的，见上）；
++  如果嫌重复，可以把这三条从世界书删掉 —— 世界书就只剩地点/组织/人物/规则。
++- 128 张立绘「其他」还等着命名；3 组重名衣服已合并（上一轮）。
+diff --git a/other/docs/新对话交接说明.md b/other/docs/新对话交接说明.md
+index e4aef4f..26e6e5b 100644
+--- a/other/docs/新对话交接说明.md
++++ b/other/docs/新对话交接说明.md
+@@ -1,9 +1,9 @@
+-# 新对话交接说明（2026-11-02 14:40）
++# 新对话交接说明（2026-11-02 22:50）
+ 
+ > **先读这份**，再读 `重要参考_踩坑记录.md`（第 13 条已更正，见第八节）。
+-> 上一版是 11-02 11:40 的，`git show 62dde7a:other/docs/新对话交接说明.md` 可翻到。
+-> **本轮（清理 / 人设分家）的过程见 `开发日志2026-11-02_14-40-00.md`。**
+-> 下一轮要微调人设，数据位置直接看第十节。
++> 上一版是 11-02 14:40 的，`git show 27eab6c:other/docs/新对话交接说明.md` 可翻到。
++> **本轮（多角色 / 立绘中文命名 / 世界书扩容 / 收敛清理）的过程见 `更新日志_2026-11-02.md`（本轮起不写开发日志）。**
++> 下一轮要微调人设，数据位置直接看第十节和第十四节。
+ 
+ ---
+ 
+@@ -12,25 +12,20 @@
+ **是什么**：WHITE ALBUM 2 的冬马和纱桌面聊天程序 —— 本地 HTTP 服务 + WebView2 无边框窗口，
+ 界面复刻原版 galgame，对话走云端 LLM，语音走本地 GPT-SoVITS。
+ 
+-**现在什么状态**：能正常玩，交接文档原先排的五项**都做完了**：
+-
+-1. 资源接线（提示词 / 世界书 / 记忆书 / 参考音频 / 立绘表情）
+-2. 语音边界（并发、缓存、挂掉重拉）
+-3. 特别模式费用接真实价格
+-4. CSS 收敛（`game450.css` 868→532 行，六界面 0 像素差）
+-5. story_rag 接线（对话带 `memory: true`，按需检索原作片段）
+-
+-另外这一轮还做了：
+-
+-- **记忆书简化**：读档把存档里的记忆书一次性复制进 `cache/memory_runtime.json`，之后只读缓存；
+-  存档只做快照，不再在存档时跑总结（自动存档不会额外烧 token）。
+-- **人设 / 世界书分家**：`persona/`、`worldbook/` 两个文件夹；逻辑搬到 `persona_ctx.py`。
+-- **清理**：训练管理（约 230 行）等死代码、死 CSS、失效工具全部清掉；`main.py` 2012→1530 行。
+-
+-**最近这一轮**：人设按关系阶段拆成 `base + stage1~4`、每 40 轮云端判一次；
+-本地测试绿包已打（含素材、不含存档，见第二节）；ESC 返回标题、设置页翻页循环。
+-
+-**下一轮**：可继续微调人设（具体内容只在本机，不上传）；P1/P2 清单见第九节。
++**现在什么状态**：能正常玩；交接文档原先排的五项**都做完**（资源接线 / 语音边界 / 真实价格 /
++`game450.css` 收敛 / story_rag 接线），本轮又补了一批：
++
++1. **多角色管理**：总角色资源文件夹 `characters/`，每个角色一个文件夹（name / prompt / worldbook /
++   memory / voice / portrait），「配置角色」页可以切换、新建；程序只读当前角色文件夹（自包含）。
++2. **立绘改成中文名**：`portrait/<衣服名>/<表情名>.png`，18 套衣服合并成 14 套、278 张；
++   同 label 的 3 组已合并（原编号记在 index.json 的 `codes` 里，旧存档照样能切）。
++3. **世界书扩容**：9 → 18 条（地点 / 组织 / 时间线），蒸馏自剧本，不编细节。
++4. **常驻记忆书**：从世界书提炼的 252 字骨架，每轮注入「你记得的旧事」。
++5. **剧情检索按角色**：角色放 `story.json` 控制（新角色默认关，避免捞到和纱的剧情）。
++6. **对话细节**：文字末尾的原版翻页图标（120 帧动画）、回想「滚到底再下滑 = 退出」、
++   右键只在当前浮层生效、滚轮上滑开回想。
++7. **本轮收尾**：`opt.css` / `save-screen.css` / `special.css` 收敛（重复选择器 0，六界面 0 像素差）、
++   死代码与重复素材清理（JS 200 行级 / 素材 558KB）、补丁与更新日志。
+ 
+ **怎么跑**：双击 `program\启动程序.bat`（内部跑 `tools/run_dev.py`：同步 src → build_env 再启动）。
+ 
+@@ -298,6 +293,8 @@ CSS 用 `background-size:100% 300%` + `0/50%/100%` 三档。
+ 
+ > **换页动画：用户 11-02 明确「很长一段时间都不会做」，别再排期。**
+ > 2026-11-02 16:00 更新：P0 打包已做；P1/P2 只记录，未做。
++> **2026-11-02 22:50 更新**：CSS 收敛（`opt.css` / `save-screen.css` / `special.css`）、
++> 死代码与重复素材清理**已完成**（详见 `更新日志_2026-11-02.md`）；下面 P0/P1/P2 其余项照旧。
+ 
+ **0. 人设微调（进行中，只在本机）**
+ 
+@@ -404,6 +401,13 @@ cd program
+ 
+ | 提交 | 内容 |
+ |---|---|
++| `本轮` | 见第十四节（多角色 / 立绘中文 / 世界书扩容 / 收敛清理，`27eab6c..HEAD`） |
++| `892800e` | 右键只在当前界面响应；对话界面滚轮上滑打开回想 |
++| `f0217b3` | 翻页图标、回想滚轮到底退出、多角色管理（总角色资源文件夹） |
++| `fac906f` | 角色完全自包含（人设/世界书复制进角色文件夹）+ 查看文件/提示重叠/切回角色名字不刷新 |
++| `a68439e` | 立绘改名（衣服名/表情名）并搬进角色文件夹；参考音频搬进角色 voice/；规则表改中文 |
++| `92d532a` | 立绘：同 label 的 3 组衣服合并成一个目录（原编号记进 codes） |
++| `7021dc9` | 剧情检索按角色开关（story.json / 角色自带索引）；世界书扩容与常驻记忆书 |
+ | `f04e921` | 本地测试绿色包（含素材、不含存档；zip 不含 config.json） |
+ | `15dfb49` | ESC 返回标题、设置页翻页循环、UI 色差分析记录 |
+ | `c02e546` | 输入框占位符跟随角色名（动态字模，删废弃烘焙图） |
+@@ -459,3 +463,63 @@ cd program
+ **问：现在接的是真实价格吗？**
+ 答：是。右下角花费和特别模式的每轮预估都走 `pricing.py`（含高峰时段、cache 命中价），
+ 不再是前端常数。
++
++---
++
++## 十四、本轮新增（2026-11-02 18:40 ~ 22:50，`27eab6c..HEAD`）
++
++> 细节过程见 `更新日志_2026-11-02.md`；这里只留「下一轮必须知道」的。
++
++### 14.1 目录：角色自包含
++
++```
++build_env/characters/            总角色资源文件夹
++  active.json                    当前角色 {"id": "和纱"}
++  <角色>/                        name.txt · prompt/ · worldbook/ · memory/ · voice/ · portrait/
++    story.json                   {"enabled": false} = 这个角色不做剧情检索
++```
++
++- 第一次启动会把老 `char/<kind>/` 搬进当前角色；`persona/`、`worldbook/`（程序自带）只当**模板**，
++  角色文件夹空了才复制进去（`characters.seed_character()`）；之后程序只读角色文件夹
++- **立绘**：`portrait/<衣服名>/<表情名>.png`（中文），索引 `portrait/index.json`，
++  每套带 `code`/`codes`（旧编号），前端 `resolveOutfit()` 名字/编号都认
++- **参考音频**：`voice/<情绪>/*.wav`；`tts_client.refs_dir()` 优先角色 voice/，回落 `refs_touma`
++- 换角色 = 换这一整套；`/api/character/{list,switch,pick,new}`，切换/新建会重置关系阶段
++
++### 14.2 世界书 / 记忆书 / 剧情检索（三者边界）
++
++| | 世界书 | 常驻记忆书 | 剧情检索（story_rag） |
++|---|---|---|---|
++| 回答什么 | 世界设定卡（人物/地点/组织/时间线） | 她「本来就知道」的关系与旧事 | 原作里发生过什么（原文片段） |
++| 何时进 system | 关键词命中（最近 8 条，≤4 条/1200 字） | **每轮**（≤1500 字） | 每条消息都查，命中才进（≤2 块/900 字） |
++| 存哪 | `characters/<角色>/worldbook/worldbook.json` | `…/memory/记忆书.txt` | 全局 `src/story_index.json.gz` 或角色自己的 |
++| 谁写 | 人手写（现在 18 条） | 从世界书提炼（现在 252 字） | 工具从剧本切块 |
++
++- 三者有少量**有意重叠**（时间线 / 同好会 / 说话方式）：世界书要关键词才出现，记忆书必须一直在
++- 剧情检索按角色：放自己的 `story_index.json.gz` 就用它；`story.json` 里 `enabled:false` 直接关
++  （**新建角色默认关**，避免捞到和纱的剧情）；都没有才用全局那份
++
++### 14.3 界面行为（本轮修/加的）
++
++- 右键：浮层开着时只关**当前这一层**（等同 EXIT），不再连带隐藏对话框
++- 滚轮上滑：对话界面直接开回想；回想**滚到底再下滑**直接退出
++- 对话文字末尾：原版 `page_02` 的 120 帧翻页图标（`tools/bake_page_cursor.py`）
++- 「配置角色」右上：切换角色 / 新建角色两个按钮（底板复用发送按钮的三态图）
++
++### 14.4 收敛 / 清理（本轮收尾）
++
++- `opt.css` / `save-screen.css` / `special.css`：重复选择器 0、死规则 0，六界面 0 样式 / 0 像素差
++- 删掉的死代码：`__lastReply` / `__lastReplyZh` / `__applyVolumesV2` / `__saveMode` /
++  `playPageSE` + `__pageSE`（页签音效已经在别处调 `playSE("page")`）
++- 删掉的重复素材：`kaz_uniform.png`（= `kaz_cold.png`）、`ui/msgbox.png`（= `msgbox_ribbon`）、
++  `ui/sys_00000.png`、`ui/arrows.png`（= `sys_04100`）、`ui/sys_00110.png`（= `input_frame`）、
++  `head_load.png`（= `sys_02000`）、`backlog_head.png` / `ui/head_backlog.png`（= `sys_00032`）
++- 清掉 `src/` 下的运行时残留（`cache/`、`sessions/`、`characters/`、`__pycache__`）
++
++### 14.5 下一轮注意
++
++1. `新角色` 的 `story.json` 是 `enabled:false`；要让它检索，放索引再改 true
++2. 立绘还有 **128 张叫「其他N」**（没有表情映射），要命名就改文件名 + `index.json` 的 `files`
++3. 世界书若嫌和记忆书重复，可删「时间线 / 过往·同好会 / 说话方式」三条
++4. 打完包记得 `release/` 里也带 `characters/`（`build_portable.py` 已改）
++
+diff --git a/other/docs/更新日志_2026-11-02.md b/other/docs/更新日志_2026-11-02.md
+new file mode 100644
+index 0000000..e9aa3de
+--- /dev/null
++++ b/other/docs/更新日志_2026-11-02.md
+@@ -0,0 +1,105 @@
++# 更新日志 2026-11-02（`27eab6c` → 本轮）
++
++> 从**上一次 GitHub 更新**（`27eab6c 完结感言`）到本轮的**全部改动**。
++> 补丁文件：`other/docs/patches/2026-11-02_更新补丁.patch`（177 KB / 35 个文件，一键 `git apply`；不含补丁自身与素材）。
++> 本轮起不再写开发日志，改为这份更新日志 + 补丁。
++
++## 一、这次加了什么（按主题）
++
++1. **多角色管理**：`characters/` 总角色资源文件夹，每个角色 `name.txt / prompt / worldbook /
++   memory / voice / portrait`；配置角色页可以切换（系统文件夹选择窗）、新建；程序只读当前角色文件夹。
++2. **角色完全自包含**：自带 `persona/`、`worldbook/` 降级为模板，第一次启用角色时复制进角色文件夹；
++   「查看文件」打开的就是角色文件夹里的那一份。
++3. **立绘中文命名**：`portrait/<衣服名>/<表情名>.png`；18 套合并成 14 套（3 组同 label 合并），
++   共 278 张；旧编号保留在 `index.json` 的 `code`/`codes`，旧存档照常切。
++4. **参考音频进角色文件夹**：`voice/<情绪>/*.wav`；TTS 参考音频根目录改为「角色 voice/ 优先」。
++5. **世界书扩容**：9 → 18 条（地点 / 组织 / 时间线），从剧本蒸馏，不编细节。
++6. **常驻记忆书**：从世界书提炼 252 字骨架，每轮注入「你记得的旧事」。
++7. **剧情检索按角色**：`story.json` 控制开关与索引；新角色默认关（不捞别人的剧情）。
++8. **界面**：翻页图标（原版 120 帧）、回想滚到底下滑退出、右键只关当前浮层、滚轮上滑开回想、
++   配置角色页的切换/新建按钮。
++9. **收敛与清理**：`opt.css` / `save-screen.css` / `special.css` 去重复、去死规则；
++   删死代码与重复素材；清掉 `src/` 下的运行时残留。
++
++## 二、提交
++
++| 提交 | 内容 |
++|---|---|
++| `892800e` | 右键只在当前界面响应；滚轮上滑开回想 |
++| `f0217b3` | 翻页图标；回想滚到底退出；多角色管理（总角色资源） |
++| `fac906f` | 角色完全自包含 + 查看文件/提示重叠/切回角色名字不刷新 |
++| `a68439e` | 立绘改名（衣服/表情）并搬进角色文件夹；参考音频搬进 voice/ |
++| `92d532a` | 同 label 的 3 组衣服合并（原编号进 codes） |
++| `7021dc9` | 剧情检索按角色开关；世界书扩容 + 常驻记忆书 |
++| `5b8c7ff` | CSS 收敛（opt/save/special）+ 清理死代码与重复素材 + 交接文档 |
++
++## 三、变更文件（36 个，`git diff --name-status 27eab6c..HEAD`）
++
++**新增**
++
++| 文件 | 说明 |
++|---|---|
++| `program/src/characters.py` | 多角色：总目录、当前角色、迁移、切换/新建、立绘索引合并 |
++| `program/tools/rename_sprites.py` | 立绘改名 + 同 label 合并（`--dry-run` / `--merge`） |
++| `program/tools/bake_page_cursor.py` | 翻页图标：原版 `page_02` 120 帧 → 横向精灵图 |
++| `other/docs/开发日志2026-11-02_*.md`（6 份） | 本轮各阶段过程记录 |
++
++**修改**
++
++| 文件 | 改了什么 |
++|---|---|
++| `program/src/main.py` | 多角色初始化、`/api/character/*`、立绘路由、`<outfit>` 提示词、检索开关 |
++| `program/src/special_files.py` | 角色文件夹路径、中文立绘命名、查看文件规则 |
++| `program/src/special_cfg.py` | 角色名跟角色走 |
++| `program/src/persona_ctx.py` | 人设/世界书优先角色文件夹（base + stage / 整份都支持） |
++| `program/src/char_res.py` | 提示词分阶段、status 的 character 来源与「还没设置」、参考音频计数 |
++| `program/src/tts_client.py` | 参考音频根目录动态（角色 voice/ 优先）、`available()` 判定、去写死兜底 |
++| `program/src/story_rag.py` | 按角色索引 / 开关（`story.json`） |
++| `program/src/ui/game.js` | 立绘中文解析、翻页图标、滚轮/右键、删死钩子 |
++| `program/src/ui/screens.js` | `closeScreen` / `__closeTopScreen`、删 `playPageSE`/`__pageSE`/`__saveMode` |
++| `program/src/ui/special.js` | 切换/新建角色、状态行、取消也重读 |
++| `program/src/ui/game450.css` | 翻页图标样式、去旧 `#moreHint` |
++| `program/src/ui/opt.css` / `special.css` / `save-screen.css` | 收敛：重复选择器 0、死规则 0 |
++| `program/src/ui/index.html` | 配置角色按钮、删 `#moreHint`、`?v=` 11021545 → 11022135 |
++| `program/tools/*.py`（6 个） | 打包/自检/自测同步改（`char/` → `characters/`、新立绘结构） |
++| `program/tools/README.md`、`.gitignore` | 新工具与 `characters/` |
++| `other/docs/新对话交接说明.md` | 本轮全部变化（第十四节） |
++
++**删除**：无仓库文件删除（删的都是运行时的 `src/cache`、`src/characters` 等，本来就不入库）。
++
++> **不进补丁的东西**：`res/assets/`（素材）、`characters/`（角色资源）、`build_env/`、`release/`、
++> `persona/`、`worldbook/`、`story_index.json.gz` 都在 `.gitignore` 里 —— 它们不进仓库，也不在补丁里。
++> 换机器照样跑 `python tools/check_assets.py` 补齐素材即可。
++
++## 四、怎么一键更新
++
++```powershell
++# 在仓库根目录（有 .git 的那层）
++git apply --check "other/docs/patches/2026-11-02_更新补丁.patch"   # 先试，不落地
++git apply "other/docs/patches/2026-11-02_更新补丁.patch"
++```
++
++- 补丁基于 `27eab6c`；如果本地已经在这个提交之后，用 `git apply -3`（三方合并）更稳
++- 老安装第一次启动会自动把 `char/<kind>/` 迁进 `characters/<角色>/`，并把自带的
++  `persona/`、`worldbook/` 复制进当前角色（**不会删你原来的文件**）
++- 前端 `?v=` 已经升到 `11022135`，重启程序即可，不用清缓存
++- 立绘/参考音频在角色文件夹里，**素材本身不在补丁内**；换机器后跑一次
++  `python tools\check_assets.py` 看缺什么
++
++## 五、验证（这轮跑过的）
++
++| 项 | 结果 |
++|---|---|
++| CSS 收敛 | `opt.css` 66→63 规则、`save` 76→75、`special` 62→61；重复选择器 0；六界面 0 样式 / 0 像素差 |
++| 清理后界面 | 六界面 0 样式 / 0 像素差（删素材后复跑） |
++| 自测 | `test_char_res` / `test_char_wiring` / `test_memory` / `test_memory_flow` / `test_persona_stage` / `test_scene_cg` 全过 |
++| 注入链路 | 真后端 + 假模型：常驻记忆书、世界书 3 条命中、剧情检索片段都进了 system（2402 字） |
++| 立绘 | 中文路径取图 200（场景/旧编号/中文名三种解析都验过） |
++| 语音 | `/api/tts` 200 / 82,604 字节 wav（参考音频来自角色 voice/） |
++
++## 六、已知遗留
++
++1. 立绘还有 **128 张叫「其他N」**（没有表情映射）；要命名就改文件名 + `index.json`
++2. `新角色` 的 `story.json` 是 `enabled:false`；要让它检索得放自己的索引
++3. 世界书里「时间线 / 过往·同好会 / 说话方式」与记忆书有意重叠，嫌重复可删
++4. 换页动画按用户要求**不做**
+diff --git a/program/src/char_res.py b/program/src/char_res.py
+index 240b5f5..34f826c 100644
+--- a/program/src/char_res.py
++++ b/program/src/char_res.py
+@@ -1,7 +1,7 @@
+ # -*- coding: utf-8 -*-
+ """特别模式导入的角色资源 → 程序真正读取的地方（「资源接线」）
+ 
+-导入端在 special_files.py（写 char/<kind>/），这里是读端：
++导入端在 special_files.py（写当前角色文件夹 characters/<角色>/<kind>/），这里是读端：
+ 
+     prompt     提示词      整段替换 persona*.txt
+     worldbook  世界书      .json 替换 worldbook.json（关键词触发）；
+@@ -10,7 +10,7 @@
+     voice      参考音频    tts_client.load_refs() 优先用它
+ 
+ 规矩：
+-  1. **优先读 char/，没有再用默认文件** —— 不覆盖用户原来的 persona / worldbook，
++  1. **优先读角色文件夹，没有再用默认文件** —— 不覆盖用户原来的 persona / worldbook，
+      导入的东西删掉就自动回落，接错了也不影响程序启动。
+   2. 按 (路径, mtime) 缓存，导入后不用重启，下一条消息就生效。
+   3. 读不出来就返回空，绝不抛异常 —— 资源坏了也不能影响聊天。
+@@ -66,8 +66,26 @@ def prompt_path():
+     return char_file("prompt", TEXT_EXTS)
+ 
+ 
++def _has_staged_persona():
++    """角色文件夹里是不是「base.txt + stageN.txt」那套分阶段人设。
++
++    是的话这里就不返回单文件 —— 交给 persona_ctx 拼 base + 当前阶段，
++    否则只会读到 base.txt、阶段文件等于白放。
++    """
++    p = prompt_path()
++    if not p:
++        return False
++    d = os.path.dirname(p)
++    try:
++        return os.path.isfile(os.path.join(d, "base.txt"))
++    except OSError:
++        return False
++
++
+ def prompt_text():
+-    """导入的提示词；没有就返回空串（调用方回落到 persona*.txt）"""
++    """导入的提示词（整份替换）；分阶段人设 / 没有时返回空串（调用方回落 persona_ctx）"""
++    if _has_staged_persona():
++        return ""
+     text = _cached(prompt_path(), _read_text) or ""
+     if len(text) > MAX_PROMPT_CHARS:
+         text = text[:MAX_PROMPT_CHARS]
+@@ -142,8 +160,17 @@ def voice_refs():
+ def status():
+     """当前实际生效的是哪个文件（给 /api/special/status 和界面提示用）
+ 
+-    每项：{file, path, source, size}；source = imported（导入的）/ default（程序默认）
++    每项：{file, path, source, size}；
++    source = character（在当前角色文件夹里）/ imported（老位置导入的）/ default（程序默认）
+     """
++    def in_character(p):
++        try:
++            import characters
++            root = os.path.normcase(os.path.abspath(characters.active_dir()))
++            return bool(root) and os.path.normcase(os.path.abspath(p)).startswith(root)
++        except Exception:
++            return False
++
+     def one(kind, exts=None):
+         p = char_file(kind, exts)
+         if p:
+@@ -152,8 +179,11 @@ def status():
+             except OSError:
+                 size = 0
+             return {"file": os.path.basename(p), "path": p,
+-                    "source": "imported", "size": size}
+-        # 没导入：告诉前端程序实际用的是哪个默认文件/目录
++                    "source": "character" if in_character(p) else "imported", "size": size}
++        # 角色文件夹里的这一类还是空的 → 就是「还没设置」（「查看文件」会打开这个空目录）
++        if _sf.kind_dir(kind):
++            return None
++        # 连角色文件夹都没有（老安装）：告诉前端程序实际用的是哪个默认文件/目录
+         d = _sf.DEFAULT_PATHS.get(kind) or ""
+         if d and os.path.isfile(d):
+             try:
+@@ -166,11 +196,23 @@ def status():
+             return {"file": "", "path": d, "source": "default", "size": 0}
+         return None
+ 
++    def voice_one():
++        """参考音频在角色 voice/ 里是按情绪分组的（calm/、撒娇/…），顶层的单文件反而少见"""
++        d = _sf.kind_dir("voice")
++        if not d:
++            return one("voice")
++        n = 0
++        for _dp, _dn, files in os.walk(d):
++            n += sum(1 for f in files if f.lower().endswith(".wav"))
++        if n:
++            return {"file": "", "path": d, "source": "character", "size": 0, "count": n}
++        return None
++
+     return {
+         "prompt": one("prompt", TEXT_EXTS),
+         "worldbook": one("worldbook", JSON_EXTS + TEXT_EXTS),
+         "memory": one("memory", TEXT_EXTS),
+-        "voice": one("voice"),
++        "voice": voice_one(),
+         "prompt_chars": len(prompt_text()),
+         "worldbook_text_chars": len(worldbook_text()),
+         "memory_chars": len(memory_text()),
+diff --git a/program/src/characters.py b/program/src/characters.py
+new file mode 100644
+index 0000000..51d18c1
+--- /dev/null
++++ b/program/src/characters.py
+@@ -0,0 +1,527 @@
++# -*- coding: utf-8 -*-
++"""多角色：总角色资源文件夹 / 当前角色 / 立绘
++
++用户数据目录（打包版是 exe 同目录，开发时是 program/build_env）下的结构：
++
++    characters/                  总角色资源文件夹
++        active.json              当前用的是哪个角色：{"id": "和纱"}
++        <角色名>/                文件夹名就是角色 id
++            name.txt             对话框左上角显示的名字
++            prompt/              提示词（整份替换自带的 persona）
++            worldbook/           世界书（关键词触发）
++            memory/              常驻记忆书（每轮注入）
++            voice/               参考音频（优先于 tts/refs_*）
++            portrait/            立绘（kaz<衣服3><变化3>.png + index.json）
++
++规矩：
++  1. 角色文件夹是「这一角色的导入资源」；程序自带的 persona/、worldbook/ 仍然是
++     谁都没导入时的兜底（不搬、不复制，免得两份人设各改各的）。
++  2. 老版本的 `char/<kind>/` 在第一次启动时整体搬进当前角色的文件夹（只搬一次）。
++  3. 立绘只写角色自己的 portrait/；读的时候和 assets/sprites/index.json 合并
++     （角色的优先），所以不导入也照样能显示自带立绘。
++"""
++import json
++import os
++import re
++import shutil
++import subprocess
++import sys
++
++ROOT_NAME = "characters"
++LEGACY_NAME = "char"
++SUBDIRS = ("prompt", "worldbook", "memory", "voice", "portrait")
++ACTIVE_FILE = "active.json"
++DEFAULT_ID = "和纱"
++DEFAULT_NEW_NAME = "新角色"
++
++# 第一次给某个角色铺底时，从程序自带的这份人设 / 世界书复制过来（之后只读角色文件夹）
++PROMPT_SEED = ("base.txt", "stage1.txt", "stage2.txt", "stage3.txt", "stage4.txt",
++               "persona_core.txt", "persona.txt")
++_SEED = {"prompt": "", "worldbook": ""}
++
++# 和 special_files 一样：自测时可以用 WA2_USER_DIR 指到临时目录
++def user_dir():
++    env = os.environ.get("WA2_USER_DIR")
++    if env:
++        return env
++    if getattr(sys, "_MEIPASS", None):
++        return os.path.dirname(os.path.abspath(sys.executable))
++    return os.path.dirname(os.path.abspath(__file__))
++
++
++def root():
++    """总角色资源文件夹"""
++    return os.path.join(user_dir(), ROOT_NAME)
++
++
++def _log(msg):
++    try:
++        import applog
++        applog.log(msg, "CHAR")
++    except Exception:
++        pass
++
++
++def _sanitize(name):
++    """文件夹名：去掉路径与 Windows 不允许的字符"""
++    name = os.path.basename((name or "").replace("\\", "/")).strip()
++    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name)
++    name = name.strip(" .")
++    return name[:40]
++
++
++def _read(path, default=""):
++    try:
++        with open(path, encoding="utf-8") as f:
++            return f.read().strip() or default
++    except Exception:
++        return default
++
++
++def _write(path, text):
++    try:
++        os.makedirs(os.path.dirname(path), exist_ok=True)
++        tmp = path + ".tmp"
++        with open(tmp, "w", encoding="utf-8") as f:
++            f.write(text)
++        os.replace(tmp, path)
++        return True
++    except Exception:
++        return False
++
++
++def _state():
++    try:
++        with open(os.path.join(root(), ACTIVE_FILE), encoding="utf-8") as f:
++            d = json.load(f)
++        if isinstance(d, dict) and d.get("id"):
++            return d
++    except Exception:
++        pass
++    return {}
++
++
++def _save_state(cid):
++    return _write(os.path.join(root(), ACTIVE_FILE),
++                  json.dumps({"id": cid}, ensure_ascii=False))
++
++
++def _make_dirs(path):
++    for sub in SUBDIRS:
++        try:
++            os.makedirs(os.path.join(path, sub), exist_ok=True)
++        except OSError:
++            pass
++
++
++def set_seed_sources(prompt_dir, worldbook_file):
++    """程序自带的 persona/ 与 worldbook.json（main 启动时注入）。
++
++    角色文件夹是空的就复制一份进去，让每个角色都自带完整的提示词 / 世界书，
++    之后程序只读角色文件夹（自带那份只当"新建角色的模板"）。
++    """
++    _SEED["prompt"] = prompt_dir or ""
++    _SEED["worldbook"] = worldbook_file or ""
++
++
++def _has_prompt(pdir):
++    try:
++        names = os.listdir(pdir)
++    except OSError:
++        return False
++    for n in names:
++        low = n.lower()
++        if low in ("base.txt", "persona_core.txt", "persona.txt") or low.startswith("stage"):
++            return True
++    return False
++
++
++def seed_character(cid=None):
++    """把自带人设 / 世界书复制进角色文件夹（已经有就不动）。返回铺了哪几项。"""
++    d = os.path.join(root(), cid) if cid else active_dir()
++    if not d or not os.path.isdir(d):
++        return {}
++    made = {}
++    pdir = os.path.join(d, "prompt")
++    if not _has_prompt(pdir) and _SEED["prompt"]:
++        n = 0
++        for name in PROMPT_SEED:
++            src = os.path.join(_SEED["prompt"], name)
++            if not os.path.isfile(src):
++                continue
++            try:
++                os.makedirs(pdir, exist_ok=True)
++                shutil.copy2(src, os.path.join(pdir, name))
++                n += 1
++            except Exception as e:
++                _log("复制提示词 %s 失败: %s" % (src, e))
++        if n:
++            made["prompt"] = n
++    wfile = os.path.join(d, "worldbook", "worldbook.json")
++    if not os.path.isfile(wfile) and _SEED["worldbook"] and os.path.isfile(_SEED["worldbook"]):
++        try:
++            os.makedirs(os.path.dirname(wfile), exist_ok=True)
++            shutil.copy2(_SEED["worldbook"], wfile)
++            made["worldbook"] = 1
++        except Exception as e:
++            _log("复制世界书失败: %s" % e)
++    if made:
++        _log("多角色：给 %s 铺了 %s" % (d, made))
++    return made
++
++
++# ------------------------------------------------------------------ 迁移 / 初始化
++def _migrate_legacy(target):
++    """把老版本 char/<kind>/ 里的文件搬进角色文件夹（搬完删空目录）"""
++    legacy = os.path.join(user_dir(), LEGACY_NAME)
++    if not os.path.isdir(legacy):
++        return 0
++    moved = 0
++    for kind in ("prompt", "worldbook", "memory", "voice"):
++        src = os.path.join(legacy, kind)
++        if not os.path.isdir(src):
++            continue
++        dst = os.path.join(target, kind)
++        for fn in os.listdir(src):
++            sp = os.path.join(src, fn)
++            if not os.path.isfile(sp):
++                continue
++            dp = os.path.join(dst, fn)
++            try:
++                if os.path.exists(dp):
++                    os.remove(dp)
++                shutil.move(sp, dp)
++                moved += 1
++            except Exception as e:
++                _log("迁移 %s 失败: %s" % (sp, e))
++        try:
++            os.rmdir(src)                 # 空了才删得掉
++        except OSError:
++            pass
++    # 角色名也搬过来
++    nsrc = os.path.join(legacy, "name.txt")
++    ndst = os.path.join(target, "name.txt")
++    if os.path.isfile(nsrc) and not os.path.exists(ndst):
++        try:
++            shutil.move(nsrc, ndst)
++            moved += 1
++        except Exception:
++            pass
++    # 老目录下剩下的空子目录（以前建过 portrait/ 之类的）一并清掉，空了整目录才删得掉
++    try:
++        for fn in os.listdir(legacy):
++            p = os.path.join(legacy, fn)
++            if os.path.isdir(p):
++                try:
++                    os.rmdir(p)
++                except OSError:
++                    pass
++    except OSError:
++        pass
++    return moved
++
++
++def ensure():
++    """第一次启动：建总目录 + 迁老数据 + 定当前角色 + 铺好自带人设。可重复调用。"""
++    r = root()
++    st = _state()
++    if st.get("id") and os.path.isdir(os.path.join(r, st["id"])):
++        _make_dirs(os.path.join(r, st["id"]))
++        seed_character(st["id"])          # 已经有就不动；老的安装升级上来会补一份
++        return st["id"]
++    try:
++        os.makedirs(r, exist_ok=True)
++    except OSError as e:
++        _log("建不了总角色目录 %s: %s" % (r, e))
++        return ""
++
++    cid = _sanitize(st.get("id") or "") or DEFAULT_ID
++    target = os.path.join(r, cid)
++    if not os.path.isdir(target):
++        cid = _unique(cid)
++        target = os.path.join(r, cid)
++        os.makedirs(target, exist_ok=True)
++    _make_dirs(target)
++
++    moved = _migrate_legacy(target)
++    if not os.path.isfile(os.path.join(target, "name.txt")):
++        _write(os.path.join(target, "name.txt"), cid)
++    _save_state(cid)
++    seed_character(cid)                  # 自带人设 / 世界书复制进这个角色
++    if moved:
++        _log("多角色：老 char/ 的 %d 个文件已搬进 %s" % (moved, target))
++    # 老目录空了就删掉，免得下次又找一遍
++    try:
++        os.rmdir(os.path.join(user_dir(), LEGACY_NAME))
++    except OSError:
++        pass
++    return cid
++
++
++# ------------------------------------------------------------------ 基本查询
++def active_id():
++    st = _state()
++    cid = st.get("id") or ""
++    if not cid:
++        cid = ensure()
++    return cid
++
++
++def active_dir():
++    cid = active_id()
++    return os.path.join(root(), cid) if cid else ""
++
++
++def name_file():
++    d = active_dir()
++    return os.path.join(d, "name.txt") if d else ""
++
++
++def display_name(cid=None):
++    """对话框上的名字：角色文件夹里的 name.txt，没有就用文件夹名"""
++    d = os.path.join(root(), cid) if cid else active_dir()
++    if not d:
++        return DEFAULT_ID
++    return _read(os.path.join(d, "name.txt")) or os.path.basename(d) or DEFAULT_ID
++
++
++def _unique(base):
++    r = root()
++    cid = base
++    i = 2
++    while os.path.isdir(os.path.join(r, cid)):
++        cid = "%s%d" % (base, i)
++        i += 1
++    return cid
++
++
++def list_characters():
++    r = root()
++    out = []
++    try:
++        names = sorted(os.listdir(r))
++    except OSError:
++        return out
++    cur = active_id()
++    for n in names:
++        p = os.path.join(r, n)
++        if not os.path.isdir(p):
++            continue
++        out.append({
++            "id": n,
++            "name": _read(os.path.join(p, "name.txt")) or n,
++            "active": n == cur,
++            "portrait": os.path.isdir(os.path.join(p, "portrait")),
++        })
++    return out
++
++
++# ------------------------------------------------------------------ 切换 / 新建
++def switch(cid):
++    cid = _sanitize(cid)
++    if not cid:
++        return {"ok": False, "error": "角色名不对"}
++    p = os.path.join(root(), cid)
++    if not os.path.isdir(p):
++        return {"ok": False, "error": "没有这个角色文件夹：%s" % cid}
++    _make_dirs(p)
++    if not _save_state(cid):
++        return {"ok": False, "error": "写不了 active.json"}
++    if not os.path.isfile(os.path.join(p, "name.txt")):
++        _write(os.path.join(p, "name.txt"), cid)
++    seed_character(cid)                  # 切过去的角色保证是「自包含」的（空了就补模板）
++    _log("多角色：切换到 %s" % cid)
++    return {"ok": True, "id": cid, "name": display_name(cid)}
++
++
++def create(name=None):
++    """新建角色文件夹（含子目录），并切换过去"""
++    base = _sanitize(name or "") or DEFAULT_NEW_NAME
++    r = root()
++    try:
++        os.makedirs(r, exist_ok=True)
++    except OSError as e:
++        return {"ok": False, "error": "建不了总角色目录: %s" % e}
++    cid = _unique(base)
++    p = os.path.join(r, cid)
++    try:
++        os.makedirs(p)
++    except OSError as e:
++        return {"ok": False, "error": "建不了角色文件夹: %s" % e}
++    _make_dirs(p)
++    _write(os.path.join(p, "name.txt"), (name or "").strip()[:12] or cid)
++    # 新角色默认不做剧情检索：全局索引是和纱的剧情，别人用了会串味。
++    # 想让这个角色也检索，就往角色文件夹放自己的 story_index.json.gz，再把 story.json 的
++    # enabled 改成 true（{"enabled": true} / {"index": "story_index.json.gz"}）。
++    _write(os.path.join(p, "story.json"),
++           json.dumps({"enabled": False,
++                       "note": "剧情检索：放自己的 story_index.json.gz 后把 enabled 改成 true"},
++                      ensure_ascii=False, indent=1))
++    seed_character(cid)                  # 新角色也从自带模板复制一份，界面上能直接改
++    res = switch(cid)
++    if res.get("ok"):
++        res["created"] = True
++        _log("多角色：新建 %s" % cid)
++    return res
++
++
++def pick_folder():
++    """弹系统的「选择文件夹」窗口，从总角色资源文件夹里挑一个角色。
++
++    用 PowerShell 的 FolderBrowserDialog（独立进程）：不用 tkinter，
++    打包后也不需要额外的隐藏依赖。返回 {"ok": True, "id": ...} 或 cancelled。
++
++    路径经 UTF-8 临时文件传回来 —— 走 stdout 会被控制台代码页（GBK）转坏，
++    「和纱」这种中文文件夹名就选不中（踩过）。
++    """
++    r = root()
++    try:
++        os.makedirs(r, exist_ok=True)
++    except OSError as e:
++        return {"ok": False, "error": "建不了总角色目录: %s" % e}
++    if os.name != "nt":
++        return {"ok": False, "error": "只有 Windows 支持文件夹选择窗口"}
++
++    import tempfile
++    fd, tmp_out = tempfile.mkstemp(prefix="wa2_pick_", suffix=".txt")
++    os.close(fd)
++    try:
++        os.remove(tmp_out)                 # 让脚本自己创建；没选就还是不存在
++    except OSError:
++        pass
++
++    def q(s):
++        return (s or "").replace("'", "''")
++
++    ps = (
++        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;"
++        "$ErrorActionPreference='Stop';"
++        "Add-Type -AssemblyName System.Windows.Forms;"
++        "Add-Type -AssemblyName System.Drawing;"
++        # 一个 1x1 的置顶 Owner 交给对话框：游戏窗口在前台时，选择窗口不会被压在后面
++        "$f=New-Object System.Windows.Forms.Form;"
++        "$f.TopMost=$true;$f.ShowInTaskbar=$false;$f.FormBorderStyle='None';"
++        "$f.StartPosition='Manual';$f.Size=New-Object System.Drawing.Size(1,1);"
++        "$f.Location=New-Object System.Drawing.Point(-3000,-3000);$f.Show();"
++        "$d=New-Object System.Windows.Forms.FolderBrowserDialog;"
++        "$d.Description='选择角色文件夹（总角色资源：%s）';"
++        "$d.SelectedPath='%s';"
++        "$d.ShowNewFolderButton=$false;"
++        "$ok=($d.ShowDialog($f) -eq [System.Windows.Forms.DialogResult]::OK);"
++        "$f.Close();"
++        "if($ok)"
++        "{[System.IO.File]::WriteAllText('%s', $d.SelectedPath, "
++        "(New-Object System.Text.UTF8Encoding $false))}"
++    ) % (q(r), q(r), q(tmp_out))
++    def _cancelled(err=""):
++        """取消/没选：把「现在到底是谁」一起带回去，前端好给个明确提示"""
++        d = {"ok": False, "cancelled": True}
++        try:
++            d["active"] = active_id()
++            d["name"] = display_name()
++        except Exception:
++            pass
++        if err:
++            d["error"] = err
++        return d
++
++    try:
++        p = subprocess.run(["powershell", "-NoProfile", "-STA", "-Command", ps],
++                           capture_output=True, text=True, encoding="utf-8",
++                           errors="replace", timeout=300)
++    except subprocess.TimeoutExpired:
++        return _cancelled()
++    except Exception as e:
++        return {"ok": False, "error": "打不开选择窗口: %s" % e}
++
++    picked = ""
++    try:
++        with open(tmp_out, encoding="utf-8-sig", errors="replace") as f:
++            picked = f.read().strip()
++    except OSError:
++        picked = (p.stdout or "").strip()          # 兜底：老路子
++    finally:
++        try:
++            os.remove(tmp_out)
++        except OSError:
++            pass
++
++    if not picked:
++        return _cancelled()
++    _log("多角色：选择窗口返回 %s" % picked)
++    picked = os.path.normpath(picked)
++    # Windows 的路径大小写不敏感：选中的就是总目录本身时要挡住
++    if os.path.normcase(picked) == os.path.normcase(os.path.normpath(r)):
++        return _cancelled("请双击进入一个角色文件夹再点确定（现在选的是总目录）")
++    cid = os.path.basename(picked)
++    res = switch(cid)
++    if not res.get("ok"):
++        res["error"] = "选中的不是总目录里的角色文件夹：%s" % picked
++    return res
++
++
++# ------------------------------------------------------------------ 立绘
++def sprite_dir():
++    d = active_dir()
++    return os.path.join(d, "portrait") if d else ""
++
++
++def _read_index(path):
++    try:
++        with open(path, encoding="utf-8") as f:
++            d = json.load(f)
++        return d if isinstance(d, dict) else {}
++    except Exception:
++        return {}
++
++
++def sprite_index(assets_sprites):
++    """合并：自带 assets/sprites/index.json + 当前角色的 portrait/index.json（角色优先）
++
++    key 现在都是**衣服名（中文）**；老安装的自带索引还是数字编号，按 `code` 对齐，
++    保证同一套衣服不会同时出现「礼服」和「027」两条。
++    """
++    base = _read_index(os.path.join(assets_sprites, "index.json"))
++    own = _read_index(os.path.join(sprite_dir(), "index.json")) if sprite_dir() else {}
++    outfits = dict(base.get("outfits") or {})
++    code_key = {}
++    for k, o in outfits.items():
++        if not isinstance(o, dict):
++            continue
++        for c in ([o.get("code")] + list(o.get("codes") or [])):
++            if c:
++                code_key[str(c)] = k
++    for k, v in (own.get("outfits") or {}).items():
++        v = v if isinstance(v, dict) else {}
++        code = str(v.get("code") or "")
++        old = code_key.get(code) if code else None
++        merged = dict(outfits.get(old) or {}) if old and old != k else dict(outfits.get(k) or {})
++        if old and old != k:
++            outfits.pop(old, None)          # 角色这份用中文名，自带那份丢掉
++            code_key[code] = k
++        merged.update(v)
++        # 角色自己加的情绪映射要叠在自带上面，不能把自带的整套覆盖掉
++        emo = dict((outfits.get(k) or {}).get("emotions") or {})
++        emo.update(v.get("emotions") or {})
++        if emo:
++            merged["emotions"] = emo
++        merged.setdefault("code", code)
++        merged["label"] = v.get("label") or merged.get("label") or k
++        outfits[k] = merged
++    out = dict(base)
++    out["outfits"] = outfits
++    return out
++
++
++def sprite_file(assets_sprites, rel):
++    """按相对路径找立绘图：角色 portrait/ 优先，没有再用自带 assets/sprites/"""
++    rel = (rel or "").replace("\\", "/").strip("/")
++    if not rel or ".." in rel.split("/"):
++        return ""
++    own = os.path.join(sprite_dir(), *rel.split("/")) if sprite_dir() else ""
++    if own and os.path.isfile(own):
++        return own
++    base = os.path.join(assets_sprites, *rel.split("/"))
++    if os.path.isfile(base):
++        return base
++    return ""
+diff --git a/program/src/main.py b/program/src/main.py
+index 657dcab..d12d314 100644
+--- a/program/src/main.py
++++ b/program/src/main.py
+@@ -39,6 +39,7 @@ except Exception:
+     STORY = None
+ import special_cfg
+ import special_files
++import characters
+ import char_res
+ import persona_ctx
+ import persona_stage
+@@ -91,6 +92,12 @@ ASSETS_DIR = os.environ.get("WA2_ASSETS_DIR") or os.path.join(UI_DIR, "assets")
+ special_files.set_assets_dir(ASSETS_DIR)
+ # 场景背景图（assets/cg/index.json）也走同一个素材目录
+ scene_cg.set_assets_dir(ASSETS_DIR)
++# 多角色：总角色资源文件夹 characters/ + 当前角色（见 characters.py）
++# 自带 persona/ 与 worldbook.json 只当模板：角色文件夹空了就复制一份进去，
++# 之后程序只读角色文件夹（角色完全自包含）；第一次启动还会把老的 char/<kind>/ 搬过来。
++characters.set_seed_sources(persona_ctx.PERSONA_DIR, persona_ctx.WORLDBOOK_FILE)
++_CHAR_ID = characters.ensure()
++applog.log("当前角色: %s（%s）" % (_CHAR_ID, characters.active_dir()), "CHAR")
+ # 人设 / 世界书：各自一个文件夹（persona/、worldbook/），逻辑在 persona_ctx.py
+ EXE_DIR = (os.path.dirname(os.path.abspath(sys.executable))
+            if getattr(sys, "frozen", False) else BASE)
+@@ -775,6 +782,12 @@ class Handler(SimpleHTTPRequestHandler):
+             p = "/index.html"
+         elif p.startswith("/game/"):
+             p = p[len("/game"):]
++        elif p.startswith("/api/character/sprite/"):
++            # 立绘图：当前角色的 portrait/ 优先，没有再用自带 assets/sprites/
++            import urllib.parse as _up
++            rel = _up.unquote(p[len("/api/character/sprite/"):])
++            return (characters.sprite_file(os.path.join(ASSETS_DIR, "sprites"), rel)
++                    or os.path.join(UI_DIR, "__api__"))
+         elif p.startswith("/api/"):
+             return os.path.join(UI_DIR, "__api__")
+         import posixpath, urllib.parse
+@@ -917,7 +930,7 @@ class Handler(SimpleHTTPRequestHandler):
+             except Exception as e:
+                 return self._json({"ok": False, "error": str(e)})
+         if self.path == "/api/special/name":
+-            # 对话框左上角显示的名字（char/name.txt）
++            # 对话框左上角显示的名字（当前角色的 name.txt）
+             try:
+                 return self._json({"ok": True, "name": special_cfg.get_name()})
+             except Exception as e:
+@@ -928,6 +941,11 @@ class Handler(SimpleHTTPRequestHandler):
+                 return self._json({"ok": True, "files": char_res.status()})
+             except Exception as e:
+                 return self._json({"ok": False, "error": str(e)})
++        if self.path.startswith("/api/character"):
++            # 多角色：列表 / 立绘索引（立绘图片本身走 translate_path 的静态分支）
++            done = self._character_get()
++            if done is not None:
++                return done
+         if self.path.startswith("/api/scene/list"):
+             # 背景图目录（调试用；前端直接读 assets/cg/index.json，不依赖这个接口）
+             return self._json(scene_cg.catalog_public())
+@@ -1038,6 +1056,27 @@ class Handler(SimpleHTTPRequestHandler):
+             except Exception as e:
+                 return self._json({"ok": False, "error": "bad body: %s" % e}, 400)
+             return self._json(special_cfg.set_name((body or {}).get("name")))
++        if self.path == "/api/character/switch":
++            try:
++                body = self._body()
++            except Exception as e:
++                return self._json({"ok": False, "error": "bad body: %s" % e}, 400)
++            res = characters.switch((body or {}).get("id") or "")
++            return self._json(self._after_switch(res))
++        if self.path == "/api/character/pick":
++            # 弹系统的文件夹选择窗口，从总角色资源文件夹里挑一个角色
++            try:
++                res = characters.pick_folder()
++            except Exception as e:
++                res = {"ok": False, "error": str(e)}
++            return self._json(self._after_switch(res))
++        if self.path == "/api/character/new":
++            try:
++                body = self._body()
++            except Exception:
++                body = {}
++            res = characters.create((body or {}).get("name") or "")
++            return self._json(self._after_switch(res))
+         if self.path.startswith("/api/special/upload"):
+             # 特别模式的角色资源：原始字节流，文件名走 query（前端 encodeURIComponent）
+             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+@@ -1220,6 +1259,35 @@ class Handler(SimpleHTTPRequestHandler):
+         except Exception as e:
+             return self._json({"ok": False, "error": str(e)})
+ 
++    def _character_get(self):
++        """GET /api/character/…：角色列表 / 立绘索引。
++
++        立绘图片本身不走这里（返回 None，交给 translate_path 的静态分支）——
++        这样 Range / 缓存 / Content-Type 都复用现成的那套。
++        """
++        if self.path.startswith("/api/character/sprite/index.json"):
++            return self._json(characters.sprite_index(os.path.join(ASSETS_DIR, "sprites")))
++        if self.path.startswith("/api/character/list"):
++            return self._json({"ok": True,
++                               "active": characters.active_id(),
++                               "dir": characters.root(),
++                               "characters": characters.list_characters()})
++        return None
++
++    def _after_switch(self, res):
++        """切换 / 新建角色之后：关系阶段跟着换人重置，并把新名字带回去"""
++        if isinstance(res, dict) and res.get("ok"):
++            try:
++                persona_stage.reset()
++            except Exception:
++                pass
++            try:
++                res["name"] = special_cfg.get_name()
++                res["dir"] = characters.active_dir()
++            except Exception:
++                pass
++        return res
++
+     def _tts(self):
+         """合成语音，返回 wav
+ 
+@@ -1485,7 +1553,7 @@ class Handler(SimpleHTTPRequestHandler):
+         # 剧本检索: 找出和这句话相关的原作片段, 作为"想起来的事"而不是台词。
+         # 和世界书分开写：世界书是「设定」，这里是「原作里真的发生过什么」。
+         try:
+-            if STORY is not None and req.get("memory"):
++            if STORY is not None and req.get("memory") and STORY.enabled():
+                 last_user = ""
+                 for m in reversed(msgs):
+                     if m.get("role") == "user":
+@@ -1508,8 +1576,9 @@ class Handler(SimpleHTTPRequestHandler):
+             system = system + (
+                 "\n\n【语言】无论对方用什么语言说话，你都只用日语回答。"
+                 + scene_cg.prompt_hint() +
+-                "\n【服装】只有明确换了一套衣服时才输出 <outfit>编号</outfit>："
+-                "001(校服) 003(演出服) 008(常服) 022(常服2) 020(居家) 027(礼服) 029(睡衣) 036(和服)。"
++                "\n【服装】只有明确换了一套衣服时才输出 <outfit>衣服名</outfit>："
++                "高中·春秋JK制服（校服）、舞台演出服、coda·常服（眼镜）、coda·第二套常服、"
++                "婚后·居家服、礼服、和服（浴衣）、睡衣、高中·冬装、高中·夏季JK制服。"
+                 "平时绝对不要输出。"
+                 "\n【情绪】在回复最前面输出一个情绪标记，格式 <emotion>情绪</emotion>，"
+                 "只能从这些里选：calm(平静) soft(温柔) 毒舌 撒娇 哭腔 调侃吐槽 问句。"
+diff --git a/program/src/persona_ctx.py b/program/src/persona_ctx.py
+index bd0061c..f4d70a6 100644
+--- a/program/src/persona_ctx.py
++++ b/program/src/persona_ctx.py
+@@ -11,8 +11,8 @@
+ 
+ 阶段由 `persona_stage.py` 从最近对话判断，不调用模型；读档时重置。
+ 
+-特别模式导入的 `char/prompt`、`char/worldbook` 优先级更高（由 char_res 读），
+-这里只管"程序自带的那一份"。
++特别模式导入的提示词 / 世界书在**当前角色文件夹**里（characters/<角色>/prompt|worldbook/），
++优先级更高（由 char_res 读），这里只管"程序自带的那一份"。
+ 
+ 日志：main 启动时用 `set_logger()` 把它的 `log()` 注入进来，避免循环 import。
+ """
+@@ -20,6 +20,7 @@ import json
+ import os
+ 
+ import char_res
++import characters
+ import persona_stage
+ 
+ BASE = os.path.dirname(os.path.abspath(__file__))
+@@ -59,14 +60,49 @@ def _first_existing(*paths):
+     return paths[0] if paths else ""
+ 
+ 
++def prompt_dir():
++    """人设目录：当前角色文件夹的 prompt/（里面有东西就用它），否则程序自带的 persona/
++
++    两种情况都支持：base.txt + stageN.txt（分关系阶段），或整份的 persona_core/persona.txt。
++    """
++    try:
++        d = os.path.join(characters.active_dir(), "prompt")
++    except Exception:
++        d = ""
++    if d and os.path.isdir(d):
++        for name in ("base.txt", "persona_core.txt", "persona.txt", "stage1.txt"):
++            if os.path.isfile(os.path.join(d, name)):
++                return d
++    return PERSONA_DIR
++
++
++def worldbook_file():
++    """世界书文件：当前角色文件夹里的优先，没有再用程序自带的"""
++    try:
++        d = os.path.join(characters.active_dir(), "worldbook", "worldbook.json")
++        if os.path.isfile(d):
++            return d
++    except Exception:
++        pass
++    return _first_existing(WORLDBOOK_FILE, LEGACY_WORLDBOOK_FILE)
++
++
+ def default_paths():
+-    """程序默认读的（没导入时）人设 / 世界书路径，给「查看文件」和 status 用"""
++    """当前实际读的人设 / 世界书路径（给「查看文件」和 status 用）
++
++    自包含之后这两份都在角色文件夹里；角色文件夹是空的才回落到程序自带的。
++    """
++    pd = prompt_dir()
+     return {
+         # 人设拆成 base + stageN；「查看文件」打开共用那份，阶段文件在同一个文件夹里
+-        "prompt": _first_existing(PERSONA_BASE_FILE, PERSONA_CORE_FILE,
+-                                  LEGACY_PERSONA_CORE_FILE,
+-                                  PERSONA_FILE, LEGACY_PERSONA_FILE),
+-        "worldbook": _first_existing(WORLDBOOK_FILE, LEGACY_WORLDBOOK_FILE),
++        "prompt": _first_existing(
++            os.path.join(pd, "base.txt"),
++            os.path.join(pd, "persona_core.txt"),
++            os.path.join(pd, "persona.txt"),
++            PERSONA_BASE_FILE, PERSONA_CORE_FILE, LEGACY_PERSONA_CORE_FILE,
++            PERSONA_FILE, LEGACY_PERSONA_FILE,
++        ),
++        "worldbook": worldbook_file(),
+     }
+ 
+ 
+@@ -88,11 +124,11 @@ def _read(path):
+ 
+ 
+ def persona_text(messages=None):
+-    """人设：特别模式导入的提示词最优先（char/prompt/）。
++    """人设：特别模式导入的提示词最优先（当前角色文件夹的 prompt/）。
+ 
+-    没有导入时用 `persona/base.txt` + 当前阶段那一份（`stage1~4.txt`），
+-    阶段由 persona_stage 从最近对话判断——只注入命中的那一份，省 token。
+-    没有拆分文件时，回落到旧的一整份 persona_core / persona.txt。
++    否则用角色文件夹里的 `base.txt` + 当前阶段那一份（`stage1~4.txt`）——
++    角色文件夹是空的才回落到程序自带的 persona/。阶段由 persona_stage 从最近对话判断，
++    只注入命中的那一份，省 token。没有拆分文件时，用整份的 persona_core / persona.txt。
+     """
+     try:
+         imported = char_res.prompt_text()
+@@ -100,25 +136,29 @@ def persona_text(messages=None):
+         _log("读取导入提示词失败: %s" % e)
+         imported = ""
+     if imported:
+-        _note_persona_src("char/prompt")
++        _note_persona_src("角色文件夹的提示词")
+         return imported
+ 
+-    base = _read(PERSONA_BASE_FILE)
+-    if base:
++    for d in (prompt_dir(), PERSONA_DIR):
++        base = _read(os.path.join(d, "base.txt"))
++        if not base:
++            continue
+         try:
+             stage = persona_stage.current(messages or [])
+         except Exception as e:
+             _log("关系阶段判断失败（按 1 处理）: %s" % e)
+             stage = 1
+-        stage_txt = _read(os.path.join(PERSONA_DIR, "stage%d.txt" % stage))
++        stage_txt = _read(os.path.join(d, "stage%d.txt" % stage))
+         if stage_txt:
+-            _note_persona_src("persona/base+stage%d" % stage)
++            _note_persona_src("%s/base+stage%d" % (os.path.basename(os.path.dirname(d)), stage))
+             return base + "\n\n" + stage_txt
+-        _note_persona_src("persona/base")
++        _note_persona_src("%s/base" % os.path.basename(os.path.dirname(d)))
+         return base
+ 
+-    # 旧的一整份（兼容没拆分的安装）
+-    for f in (PERSONA_CORE_FILE, LEGACY_PERSONA_CORE_FILE,
++    # 整份的（兼容没拆分的安装 / 只放了一份提示词的角色）
++    pd = prompt_dir()
++    for f in (os.path.join(pd, "persona_core.txt"), os.path.join(pd, "persona.txt"),
++              PERSONA_CORE_FILE, LEGACY_PERSONA_CORE_FILE,
+               PERSONA_FILE, LEGACY_PERSONA_FILE):
+         t = _read(f)
+         if t:
+@@ -129,15 +169,15 @@ def persona_text(messages=None):
+ 
+ 
+ def load_worldbook():
+-    """世界书：特别模式导入的 json 优先（char/worldbook/），没有再用 worldbook/ 里的
+-    worldbook.json（旧安装还在根目录的也认）。char_res 按 mtime 缓存，导入后立刻生效。"""
++    """世界书：当前角色文件夹的 worldbook/ 优先，没有再用程序自带的 worldbook/
++    （旧安装还在根目录的也认）。char_res 按 mtime 缓存，导入后立刻生效。"""
+     try:
+         wb = char_res.worldbook()
+         if wb:
+             return wb
+     except Exception as e:
+         _log("读取导入世界书失败: %s" % e)
+-    for f in (WORLDBOOK_FILE, LEGACY_WORLDBOOK_FILE):
++    for f in (worldbook_file(), WORLDBOOK_FILE, LEGACY_WORLDBOOK_FILE):
+         try:
+             return json.load(open(f, encoding="utf-8"))
+         except Exception:
+diff --git a/program/src/special_cfg.py b/program/src/special_cfg.py
+index 05be5fc..db9feec 100644
+--- a/program/src/special_cfg.py
++++ b/program/src/special_cfg.py
+@@ -14,14 +14,18 @@ memory.py 的参数本来就可以用 `memory.json` 覆盖（见 memory.cfg()）
+ import json
+ import os
+ 
++import characters
+ import memory
+-import special_files
+ 
+ # 上下文滑条的上限：memory.DEFAULTS 里云端那一档，界面按百分比显示
+ CTX_MAX = 32000
+ 
+ DEFAULT_NAME = "和纱"
+-NAME_FILE = os.path.join(special_files.CHAR_DIR, "name.txt")
++
++
++def name_file():
++    """角色名写在当前角色的文件夹里（characters/<角色>/name.txt）"""
++    return characters.name_file()
+ 
+ KEYS = ("cloud_ctx", "trigger_ratio", "recent_ratio", "entries_ratio")
+ 
+@@ -96,12 +100,11 @@ def _write(data):
+ 
+ # ------------------------------------------------------------------ 角色名
+ def get_name():
+-    """对话框左上角显示的名字：char/name.txt，没有就用默认的「和纱」"""
++    """对话框左上角显示的名字：当前角色的 name.txt，没有就用文件夹名 / 默认「和纱」"""
+     try:
+-        with open(NAME_FILE, encoding="utf-8") as f:
+-            name = f.read().strip()
+-        if name:
+-            return name
++        n = characters.display_name()
++        if n:
++            return n
+     except Exception:
+         pass
+     return DEFAULT_NAME
+@@ -113,12 +116,15 @@ def set_name(name):
+         return {"ok": False, "error": "名字不能为空"}
+     if len(name) > 12:
+         return {"ok": False, "error": "名字最长 12 个字"}
++    path = name_file()
++    if not path:
++        return {"ok": False, "error": "没有当前角色文件夹"}
+     try:
+-        os.makedirs(os.path.dirname(NAME_FILE), exist_ok=True)
+-        tmp = NAME_FILE + ".tmp"
++        os.makedirs(os.path.dirname(path), exist_ok=True)
++        tmp = path + ".tmp"
+         with open(tmp, "w", encoding="utf-8") as f:
+             f.write(name)
+-        os.replace(tmp, NAME_FILE)
++        os.replace(tmp, path)
+     except Exception as e:
+         return {"ok": False, "error": "写入失败: %s" % e}
+     return {"ok": True, "name": name}
+diff --git a/program/src/special_files.py b/program/src/special_files.py
+index 037a294..3e53277 100644
+--- a/program/src/special_files.py
++++ b/program/src/special_files.py
+@@ -3,16 +3,19 @@
+ 
+ 界面上有 5 个底框按钮，每个对应一种资源：
+ 
+-    portrait   角色立绘        图片 → 直接进游戏的立绘目录 assets/sprites/<衣服编号>/
+-    prompt     提示词          文本 → char/prompt/
+-    worldbook  世界书          文本 → char/worldbook/
+-    memory     记忆书          文本 → char/memory/
+-    voice      参考音频        音频 → char/voice/
++    portrait   角色立绘        图片 → characters/<角色>/portrait/
++    prompt     提示词          文本 → characters/<角色>/prompt/
++    worldbook  世界书          文本 → characters/<角色>/worldbook/
++    memory     记忆书          文本 → characters/<角色>/memory/
++    voice      参考音频        音频 → characters/<角色>/voice/
++
++（角色文件夹由 characters.py 管理；老版本的 `char/<kind>/` 会被自动搬过去。）
+ 
+ 立绘为什么单独处理：
+-    对话框换立绘用的是 assets/sprites/<衣服>/<文件>.png + index.json，
+-    所以立绘必须放到那套目录里才能真的用上。按文件名自动归类：
+-        kaz + 衣服编号(3位) + 变化编号(3位) + 扩展名   例：kaz001101.png → sprites/001/
++    对话框换立绘用的是「衣服目录 + index.json」，所以立绘必须按同样的结构摆：
++    文件名 kaz<衣服编号3位><变化编号3位>.png（老编号，导入时用来反查衣服和表情），
++    落盘会变成 characters/<角色>/portrait/<衣服名>/<表情名>.png，
++    同名表情自动加序号（认真.png / 认真2.png）；index.json 里保留 code 和 variant。
+     文件名对不上就拒绝（不做内容识别）。
+ 
+ 其余四类只保留最新一份（它们本来就是一个配置）。
+@@ -24,12 +27,26 @@ import re
+ import subprocess
+ import sys
+ 
+-ROOT_NAME = "char"
++import characters
++
+ MAX_BYTES = 25 * 1024 * 1024
+ 
+-# 立绘文件名：kaz + 衣服 3 位 + 变化 3 位
++# 立绘文件名：kaz + 衣服 3 位 + 变化 3 位（导入时用；落盘会改成中文衣服名 / 表情名）
+ SPRITE_RE = re.compile(r"^kaz(\d{3})(\d{3})\.(png|jpg|jpeg|webp|bmp|gif)$", re.I)
+-SPRITE_HINT = "文件名要像 kaz001101.png（kaz + 衣服编号3位 + 变化编号3位）"
++SPRITE_HINT = ("文件名要像 kaz001101.png（kaz + 衣服编号3位 + 变化编号3位）；"
++               "导入后会存成「衣服名/表情名.png」")
++
++# 表情（内部英文键）→ 中文文件名
++EMOTION_CN = {
++    "serious": "认真",
++    "cold": "冷淡",
++    "smile": "微笑",
++    "angry": "生气",
++    "sad": "难过",
++    "surprise": "惊讶",
++    "shy": "害羞",
++}
++SPRITE_OTHER = "其他"
+ 
+ # 「变化编号 → 表情」：从现有 index.json 的 emotions 里统计出来的一致规律
+ # （同一个尾号在不同衣服上都指向同一种表情）。导入新立绘时按尾号自动补映射，
+@@ -66,17 +83,15 @@ KINDS = {
+ IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
+ 
+ 
+-def _user_dir():
+-    """用户数据目录（char/ 在这里）。WA2_USER_DIR 可以改，自测时指到临时目录用。"""
+-    env = os.environ.get("WA2_USER_DIR")
+-    if env:
+-        return env
+-    if getattr(sys, "_MEIPASS", None):
+-        return os.path.dirname(os.path.abspath(sys.executable))
+-    return os.path.dirname(os.path.abspath(__file__))
++# 兼容：自测脚本可以直接改这个常量把资源目录指到临时位置；平时留空，
++# 走当前角色文件夹（characters/<角色>/）。
++CHAR_DIR = ""
+ 
+ 
+-CHAR_DIR = os.path.join(_user_dir(), ROOT_NAME)
++def char_dir():
++    """当前角色的资源根目录（prompt/worldbook/memory/voice/portrait 都在它下面）"""
++    return CHAR_DIR or characters.active_dir()
++
+ 
+ # 素材根目录由 main.py 起服务时注进来（开发时是 program/res/assets，打包版是 ui2/assets）
+ ASSETS_DIR = None
+@@ -123,7 +138,7 @@ def save_upload(kind, filename, data):
+     if ext not in spec["exts"]:
+         return {"ok": False, "error": spec["hint"]}
+ 
+-    folder = os.path.join(CHAR_DIR, spec["dir"])
++    folder = kind_dir(kind)
+     try:
+         os.makedirs(folder, exist_ok=True)
+         target = os.path.join(folder, name)
+@@ -156,9 +171,16 @@ def set_default_paths(prompt="", worldbook="", memory="", voice=""):
+ 
+ 
+ def kind_dir(kind):
+-    """这一类资源的导入目录（char/<kind>/）"""
++    """这一类资源在当前角色文件夹里的目录（characters/<角色>/<kind>/）"""
+     spec = KINDS.get(kind)
+-    return os.path.join(CHAR_DIR, spec["dir"]) if spec else ""
++    root = char_dir()
++    return os.path.join(root, spec["dir"]) if (spec and root) else ""
++
++
++def portrait_dir():
++    """当前角色的立绘目录（characters/<角色>/portrait/）"""
++    root = char_dir()
++    return os.path.join(root, "portrait") if root else ""
+ 
+ 
+ def char_file(kind, exts=None):
+@@ -186,29 +208,38 @@ def char_file(kind, exts=None):
+ 
+ 
+ def open_target(kind):
+-    """「查看文件」到底该打开哪儿：优先指到导入的那份，没导入就指到程序实际用的默认。
++    """「查看文件」打开哪儿：一律是当前角色文件夹里的这一类（自包含）。
+ 
+-    返回 {folder, select, source}；source ∈ imported / default / empty / assets
++    这一类有文件 → 打开目录并选中它；没有 → 打开空目录，方便往里面放。
++    只有连角色文件夹都拿不到时（老安装 / 自测把 CHAR_DIR 清掉），才回落到程序默认位置。
++
++    返回 {folder, select, source}；source ∈ imported / empty / default / assets
+     """
+     if kind == "portrait":
++        d = portrait_dir()
++        if d:
++            return {"folder": d, "select": "", "source": "imported"}
+         return {"folder": os.path.join(_assets(), "sprites"), "select": "", "source": "assets"}
+     if kind not in KINDS:
+         return None
+     p = char_file(kind)
++    d = kind_dir(kind)
++    if d:
++        return {"folder": d, "select": p or "", "source": "imported" if p else "empty"}
+     if p:
+         return {"folder": os.path.dirname(p), "select": p, "source": "imported"}
+-    d = DEFAULT_PATHS.get(kind) or ""
+-    if d and os.path.isfile(d):
+-        return {"folder": os.path.dirname(d), "select": d, "source": "default"}
+-    if d and os.path.isdir(d):
+-        return {"folder": d, "select": "", "source": "default"}
+-    return {"folder": kind_dir(kind), "select": "", "source": "empty"}
++    dd = DEFAULT_PATHS.get(kind) or ""
++    if dd and os.path.isfile(dd):
++        return {"folder": os.path.dirname(dd), "select": dd, "source": "default"}
++    if dd and os.path.isdir(dd):
++        return {"folder": dd, "select": "", "source": "default"}
++    return {"folder": "", "select": "", "source": "empty"}
+ 
+ 
+ def open_folder(kind):
+     """在系统文件管理器里打开这一类资源**实际被读取**的位置。
+ 
+-    · 导入过 → 打开 char/<kind>/ 并选中那个文件
++    · 导入过 → 打开 characters/<角色>/<kind>/ 并选中那个文件
+     · 没导入 → 打开程序真正在用的默认文件/目录（persona_core.txt、worldbook.json、
+       sessions/、tts/refs_touma），而不是一个空目录
+     只认这 5 种 kind，路径全部由常量拼出来，不接受外部路径。
+@@ -244,8 +275,46 @@ def open_folder(kind):
+ 
+ 
+ # ------------------------------------------------------------------ 立绘
++def _portrait_index():
++    """当前角色的立绘索引（没有就是空表）"""
++    pdir = portrait_dir()
++    path = os.path.join(pdir, "index.json") if pdir else ""
++    if path and os.path.isfile(path):
++        try:
++            with open(path, encoding="utf-8") as f:
++                d = json.load(f)
++            if isinstance(d, dict):
++                d.setdefault("outfits", {})
++                return d
++        except Exception:
++            pass
++    return {"outfits": {}}
++
++
++def _outfit_name_of(outfits, code):
++    """旧编号 → 字典里的衣服名（立绘目录现在用中文衣服名；合并过的衣服有多个编号）"""
++    for name, o in outfits.items():
++        if not isinstance(o, dict):
++            continue
++        if str(o.get("code") or "") == code:
++            return name
++        if code in [str(c) for c in (o.get("codes") or [])]:
++            return name
++    return ""
++
++
++def _unique_file(folder, base, ext):
++    """同一套衣服里同名就加序号：认真.png / 认真2.png"""
++    n = base
++    i = 2
++    while os.path.exists(os.path.join(folder, n + ext)):
++        n = "%s%d" % (base, i)
++        i += 1
++    return n + ext
++
++
+ def save_portrait(filename, data):
+-    """立绘：按 kaz<衣服3><变化3>.png 归类进 assets/sprites/<衣服>/"""
++    """立绘：kaz<衣服3><变化3>.png → 当前角色 portrait/<中文衣服名>/<中文表情名>.png"""
+     if not data:
+         return {"ok": False, "error": "文件是空的"}
+     if len(data) > MAX_BYTES:
+@@ -254,51 +323,80 @@ def save_portrait(filename, data):
+     m = SPRITE_RE.match(name)
+     if not m:
+         return {"ok": False, "error": SPRITE_HINT}
+-    outfit, variant = m.group(1), m.group(2)
++    code, variant = m.group(1), m.group(2)
+     ext = os.path.splitext(name)[1].lower()
+     if ext not in IMAGE_EXTS:
+         return {"ok": False, "error": "只能放图片文件"}
+ 
+-    folder = os.path.join(_assets(), "sprites", outfit)
++    pdir = portrait_dir()
++    if not pdir:
++        return {"ok": False, "error": "没有当前角色文件夹"}
++    idx = _portrait_index()
++    outfits = idx.setdefault("outfits", {})
++    oname = _outfit_name_of(outfits, code)
++    if not oname:
++        # 角色索引里还没有这个编号：去合并后的索引（自带 + 角色）里找对应的衣服名
++        try:
++            import characters as _chars
++            merged = _chars.sprite_index(os.path.join(_assets(), "sprites"))
++            for nm, o in (merged.get("outfits") or {}).items():
++                if isinstance(o, dict) and str(o.get("code") or "") == code:
++                    oname = nm
++                    break
++        except Exception:
++            oname = ""
++    oname = oname or ("衣服" + code)
++    emo = VARIANT_EMOTION.get(variant, "")
++    base = EMOTION_CN.get(emo, "") or SPRITE_OTHER
++
++    folder = os.path.join(pdir, oname)
+     try:
+         os.makedirs(folder, exist_ok=True)
+-        target = os.path.join(folder, name)
++        fname = _unique_file(folder, base, ext)
++        target = os.path.join(folder, fname)
+         with open(target, "wb") as f:
+             f.write(data)
+     except Exception as e:
+         return {"ok": False, "error": "写入失败: %s" % e}
+ 
+-    _register_sprite(outfit, variant, name)
+-    emo = VARIANT_EMOTION.get(variant, "")
+-    return {"ok": True, "kind": "portrait", "name": name, "outfit": outfit,
+-            "variant": variant, "emotion": emo, "size": len(data), "path": target}
++    _register_sprite(idx, oname, code, variant, fname, emo)
++    return {"ok": True, "kind": "portrait", "name": fname, "outfit": oname,
++            "code": code, "variant": variant, "emotion": emo,
++            "size": len(data), "path": target}
+ 
+ 
+-def _register_sprite(outfit, variant, filename):
+-    """把新立绘写进 sprites/index.json（没有这套衣服就新建一条），保留其它内容"""
+-    idx_path = os.path.join(_assets(), "sprites", "index.json")
++def _register_sprite(idx, outfit_name, code, variant, filename, emotion):
++    """把新立绘写进**角色自己的** portrait/index.json。
++
++    结构：outfits[<中文衣服名>] = {code, label, default, emotions{英文情绪: 文件}, variants[]}
++    自带 assets/sprites/index.json 不动：读取时由 characters.sprite_index() 合并（角色优先）。
++    """
++    pdir = portrait_dir()
++    if not pdir:
++        return False
++    idx_path = os.path.join(pdir, "index.json")
+     try:
+-        with open(idx_path, encoding="utf-8") as f:
+-            data = json.load(f)
+-        if not isinstance(data, dict):
+-            return False
+-        outfits = data.setdefault("outfits", {})
+-        o = outfits.get(outfit)
++        outfits = idx.setdefault("outfits", {})
++        o = outfits.get(outfit_name)
+         if not isinstance(o, dict):
+-            o = {"label": "自定义 " + outfit, "default": filename, "variants": []}
+-            outfits[outfit] = o
++            o = {"code": code, "label": outfit_name, "default": filename, "variants": []}
++            outfits[outfit_name] = o
++        o.setdefault("code", code)
++        o.setdefault("label", outfit_name)
+         if not o.get("default"):
+             o["default"] = filename
+         variants = o.setdefault("variants", [])
+         if not any((v or {}).get("file") == filename for v in variants):
+-            variants.append({"variant": variant, "file": filename})
+-        # 变化编号 → 表情：补上 emotions，对话换表情时才会选中这张图
+-        emo = VARIANT_EMOTION.get(variant)
+-        if emo:
+-            o.setdefault("emotions", {})[emo] = filename
++            item = {"variant": variant, "file": filename}
++            if emotion:
++                item["emotion"] = emotion
++            variants.append(item)
++        # 表情键：对话换表情时才会选中这张图
++        if emotion:
++            o.setdefault("emotions", {})[emotion] = filename
+         tmp = idx_path + ".tmp"
+         with open(tmp, "w", encoding="utf-8") as f:
+-            json.dump(data, f, ensure_ascii=False, indent=1)
++            json.dump(idx, f, ensure_ascii=False, indent=1)
+         os.replace(tmp, idx_path)
+         return True
+     except Exception:
+diff --git a/program/src/story_rag.py b/program/src/story_rag.py
+index 0e6ef6a..6dd5d3e 100644
+--- a/program/src/story_rag.py
++++ b/program/src/story_rag.py
+@@ -121,10 +121,63 @@ class StoryIndex:
+ _CACHE = {}
+ _BUILD_LOCK = threading.Lock()
+ 
++GLOBAL_INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "story_index.json")
++
++
++def _char_dir():
++    """当前角色的文件夹（没有就空串）"""
++    try:
++        import characters
++        return characters.active_dir() or ""
++    except Exception:
++        return ""
++
++
++def _char_cfg():
++    """角色自己的剧情检索配置：characters/<角色>/story.json
++
++        没有这个文件      → 沿用旧行为（用全局索引）
++        {"enabled": false} → 这个角色不做剧情检索
++        {"index": "xx.gz"} → 用角色文件夹里的这份索引（相对角色文件夹）
++    """
++    d = _char_dir()
++    if not d:
++        return {}
++    p = os.path.join(d, "story.json")
++    try:
++        with open(p, encoding="utf-8") as f:
++            v = json.load(f)
++        return v if isinstance(v, dict) else {}
++    except Exception:
++        return {}
++
++
++def enabled():
++    """这个角色要不要做剧情检索（新角色默认关，避免捞到别人的剧情）"""
++    return _char_cfg().get("enabled", True) is not False
++
++
++def active_index():
++    """当前角色实际用的索引文件：角色自带优先，否则全局那份（和纱的）"""
++    d = _char_dir()
++    if d:
++        cfg = _char_cfg()
++        rel = (cfg.get("index") or "").strip()
++        if rel:
++            p = rel if os.path.isabs(rel) else os.path.join(d, rel)
++            if os.path.exists(p):
++                return p
++            if os.path.exists(p + ".gz"):
++                return p + ".gz"
++        own = os.path.join(d, "story_index.json.gz")
++        if os.path.exists(own):
++            return own
++    return GLOBAL_INDEX
++
+ 
+ def get_index(path=None):
+     if path is None:
+-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "story_index.json")
++        path = active_index()
+     # 有 .gz 就用 .gz
+     gz = path + ".gz"
+     if os.path.exists(gz):
+@@ -143,6 +196,8 @@ def get_index(path=None):
+ def preload():
+     """启动时后台预热（main.py 调用），别让第一句相关的话等 1 秒多"""
+     try:
++        if not enabled():
++            return False
+         return get_index() is not None
+     except Exception:
+         return False
+diff --git a/program/src/tts_client.py b/program/src/tts_client.py
+index eea5516..4e96265 100644
+--- a/program/src/tts_client.py
++++ b/program/src/tts_client.py
+@@ -46,23 +46,14 @@ T_PY = os.path.join(os.path.dirname(GSV), "翻译服务.py")
+ _tproc = None
+ URL = "http://%s:%d" % (HOST, PORT)
+ 
+-# 本地 TTS 权重（由使用者自行准备并放入对应目录））
++# 本地 TTS 权重（由使用者自行准备并放入对应目录）
+ GPT_W = os.path.join(GSV, "GPT_weights_v4", "Touma_Kazusa-e15.ckpt")
+ SOVITS_W = os.path.join(GSV, "SoVITS_weights_v4", "Touma_Kazusa_e8_s33072_l32.pth")
+-_WAV_DIR = os.path.join(os.path.dirname(GSV), "..", "语音训练集", "wav")
+-_TOUMA_REF = os.path.join(os.path.dirname(GSV), "refs_touma", "1005_0427_01.wav")
+-_TOUMA_TXT = "その程度のニュアンスの違い、成績優秀な委員長様なら正しく理解できるんじゃない?"
+-
+-# 按情绪准备参考音频: 语气由参考决定, 音色由模型决定
+-# 该模型自带配套参考音频，所有情绪统一用它，保证音色一致
+-REFS = {
+-    "neutral": (_TOUMA_REF, _TOUMA_TXT),
+-    "angry":   (_TOUMA_REF, _TOUMA_TXT),
+-    "sad":     (_TOUMA_REF, _TOUMA_TXT),
+-    "warm":    (_TOUMA_REF, _TOUMA_TXT),
+-}
+-REF_WAV = REFS["neutral"][0]
+-REF_TEXT = REFS["neutral"][1]
++
++# 参考音频：按情绪准备（语气由参考决定，音色由模型决定）
++# 现在放在当前角色文件夹的 voice/<情绪>/ 下；老版本的 refs_touma 只当兜底
++LEGACY_REFS_DIR = os.path.join(os.path.dirname(GSV), "refs_touma")
++_REFS_OVERRIDE = ""      # 自测用：把参考音频目录指到临时位置
+ 
+ _proc = None
+ _ready = False
+@@ -111,27 +102,55 @@ EMOTION_ALIAS = {
+     "疑问": "问句", "疑惑": "问句",
+ }
+ 
+-_REFS_DIR = os.path.join(os.path.dirname(GSV), "refs_touma")
++def refs_dir():
++    """参考音频根目录：当前角色 voice/ 里有情绪子目录就用它，否则回落到自带的 refs_touma。
++
++    「查看文件」也打开这里，所以两边是同一个地方。自测可以用 `_REFS_OVERRIDE` 指到临时目录。
++    """
++    if _REFS_OVERRIDE:
++        return _REFS_OVERRIDE
++    try:
++        d = char_res.voice_dir()
++    except Exception:
++        d = ""
++    if d and os.path.isdir(d):
++        try:
++            if any(os.path.isdir(os.path.join(d, n)) for n in os.listdir(d)):
++                return d
++        except OSError:
++            pass
++    return LEGACY_REFS_DIR
++
++
++def _has_refs():
++    """参考音频根目录里有没有 wav（递归，情绪子目录也算）"""
++    for _dp, _dn, files in os.walk(refs_dir()):
++        for f in files:
++            if f.lower().endswith(".wav"):
++                return True
++    return False
+ 
+ 
+-def refs_dir():
+-    """程序实际用的参考音频目录（特别模式的「查看文件」要打开它）"""
+-    return _REFS_DIR
+ _ref_cache = {}
+-# 特别模式导入的参考音频（char/voice）：优先于 refs_touma
++# 特别模式导入的参考音频（角色 voice/ 顶层的散装 wav）：优先于按情绪分组的
+ _IMPORTED = {"global": [], "by_emo": {}}
+ _refs_sig = ""
+ 
+ 
+ def _char_voice_sig():
+-    """参考音频目录的 mtime 签名：导入/删除了文件就换签名，缓存跟着失效"""
++    """参考音频目录的 mtime 签名：导入/删除了文件、或者换了角色，缓存都跟着失效"""
+     sig = []
+-    for d in (_REFS_DIR, char_res.voice_dir()):
++    for d in (refs_dir(), char_res.voice_dir()):
+         try:
+             sig.append(os.path.getmtime(d) if d and os.path.isdir(d) else 0)
+         except Exception:
+             sig.append(0)
+-    return "%.0f/%.0f" % (sig[0], sig[1])
++    try:
++        import characters
++        cid = characters.active_id()
++    except Exception:
++        cid = ""
++    return "%s|%.0f/%.0f" % (cid, sig[0], sig[1])
+ 
+ 
+ def _emo_from_filename(path):
+@@ -171,11 +190,12 @@ def load_refs():
+     """
+     global _ref_cache, _IMPORTED, _refs_sig
+     out = {}
++    root = refs_dir()
+     try:
+-        if not os.path.isdir(_REFS_DIR):
++        if not os.path.isdir(root):
+             return out
+-        for name in os.listdir(_REFS_DIR):
+-            p = os.path.join(_REFS_DIR, name)
++        for name in os.listdir(root):
++            p = os.path.join(root, name)
+             if os.path.isdir(p):
+                 emo = name.lower()
+                 items = []
+@@ -194,7 +214,7 @@ def load_refs():
+                     out[emo] = items
+             elif name.lower().endswith(".wav"):
+                 base = os.path.splitext(name)[0]
+-                tpath = os.path.join(_REFS_DIR, base + ".txt")
++                tpath = os.path.join(root, base + ".txt")
+                 txt = ""
+                 if os.path.exists(tpath):
+                     try:
+@@ -234,14 +254,10 @@ def pick_ref(emo="neutral"):
+ 
+ 
+ def available():
+-    """依赖是否齐全。
+-
+-    参考音频这里放宽：特别模式导入过 char/voice 的，就不再要求自带
+-    的 refs_touma 那条必须在（否则导入自己的参考音频反而起不来）。
+-    """
++    """依赖是否齐全：权重 / 运行时 / 参考音频（角色 voice/ 里按情绪分组的那些）。"""
+     if not all(os.path.exists(p) for p in (API_PY, PY, GPT_W, SOVITS_W)):
+         return False
+-    if os.path.exists(REF_WAV):
++    if _has_refs():
+         return True
+     try:
+         return bool(char_res.voice_refs())
+@@ -429,15 +445,10 @@ def synthesize(text, lang="zh", timeout=60, emo="neutral"):
+                         return _f.read()
+             except Exception:
+                 pass
+-        # 按情绪挑参考音频；参数也跟着情绪走
++        # 按情绪挑参考音频；参数也跟着情绪走（一条都没有就别合成，交给上层回报）
+         ref_path, ref_text = pick_ref(emo)
+         if not ref_path:
+-            try:
+-                rw, rt = REFS.get(emo, REFS["neutral"])
+-                ref_path = os.path.join(_WAV_DIR, rw)
+-                ref_text = rt
+-            except Exception:
+-                ref_path, ref_text = "", ""
++            return None
+         prm = EMOTION_PARAMS.get(EMOTION_ALIAS.get(emo, emo)) or EMOTION_PARAMS["neutral"]
+         q = urllib.parse.urlencode({
+             "text": text,
+diff --git a/program/src/ui/game.js b/program/src/ui/game.js
+index facc93a..4e29320 100644
+--- a/program/src/ui/game.js
++++ b/program/src/ui/game.js
+@@ -441,32 +441,77 @@ function setBg(name) {
+ let currentSprite = null;
+ 
+ 
+-/* ---------- 立绘：按服装编号（用户提供的对应关系） ---------- */
+-// 场景 → 服装编号
++/* ---------- 立绘：衣服名（中文）+ 表情 ----------
++   目录和文件都用中文：characters/<角色>/portrait/<衣服名>/<表情名>.png，
++   索引是同一层的 index.json（自带素材里也有一份，读取时合并）。
++   <outfit> 标签用衣服名；模型偶尔给旧编号（001/027…）也认，靠 index 里的 code 兜底。 */
+ const OUTFIT_BY_SCENE = {
+-  classroom: "001",   // 高中·春秋JK
+-  corridor:  "001",
+-  music:     "003",   // 舞台演出服（练琴/演奏）
+-  street:    "008",   // coda 常服（眼镜）
+-  cafe:      "022",   // coda 第二套常服
+-  home:      "020",   // 婚后居家服
+-  night:     "029",   // 睡衣
+-  stage:     "003",
+-  dress:     "027",   // 礼服
+-  yukata:    "036",   // 和服
+-  winter:    "004",   // 高中冬装
+-  summer:    "007"    // 高中夏季JK
++  classroom: "高中·春秋JK制服",
++  corridor:  "高中·春秋JK制服",
++  music:     "舞台演出服",       // 练琴 / 演奏
++  stage:     "舞台演出服",
++  street:    "coda·常服（眼镜）",
++  cafe:      "coda·第二套常服",
++  home:      "婚后·居家服",
++  night:     "睡衣",
++  dress:     "礼服",
++  yukata:    "和服（浴衣）",
++  winter:    "高中·冬装",
++  summer:    "高中·夏季JK制服"
+ };
+-const SPRITE_INDEX = {};      // outfit -> {label, default, variants}
+-let currentOutfit = "001";
++const SPRITE_INDEX = {};      // 衣服名 -> {code, label, default, emotions, variants}
++let currentOutfit = "";       // 空 = 按场景表推
+ 
+-fetch("assets/sprites/index.json")
++fetch("/api/character/sprite/index.json")
+   .then(function (r) { return r.json(); })
+   .then(function (d) { Object.assign(SPRITE_INDEX, d.outfits || {}); })
+   .catch(function () {});
+ 
++/* 切换 / 新建角色之后重拉立绘索引（服务端已经把角色自己的 portrait/index.json
++   和自带的 assets/sprites/index.json 合并好），再强制重画一次当前立绘 */
++window.__reloadSprites = function () {
++  fetch("/api/character/sprite/index.json", { cache: "no-store" })
++    .then(function (r) { return r.json(); })
++    .then(function (d) {
++      Object.keys(SPRITE_INDEX).forEach(function (k) { delete SPRITE_INDEX[k]; });
++      Object.assign(SPRITE_INDEX, (d && d.outfits) || {});
++      currentSprite = "";
++      try { setSpriteByScene(currentBg || "classroom", window.__lastEmo || "", true); } catch (e) {}
++    })
++    .catch(function () {});
++};
++
++/* 给配置角色界面显示：一共几套衣服、几张图 */
++window.__spriteSummary = function () {
++  var outfits = 0, files = 0;
++  for (var k in SPRITE_INDEX) {
++    outfits++;
++    var vs = (SPRITE_INDEX[k] || {}).variants || [];
++    files += vs.length;
++  }
++  return outfits ? (outfits + " 套衣服 · " + files + " 张") : "";
++};
++
++/* 名字 / 旧编号 / label → index 里的衣服名（合并过的衣服有多个编号，都在 codes 里） */
++function resolveOutfit(v) {
++  v = (v || "").trim();
++  if (!v) return "";
++  if (SPRITE_INDEX[v]) return v;
++  for (const k in SPRITE_INDEX) {
++    const o = SPRITE_INDEX[k] || {};
++    if (o.code === v || o.label === v) return k;
++    if (o.codes && o.codes.indexOf(v) >= 0) return k;
++  }
++  return "";
++}
++
+ function outfitOf(scene) {
+-  return OUTFIT_BY_SCENE[scene] || "001";
++  const name = OUTFIT_BY_SCENE[scene];
++  if (name && SPRITE_INDEX[name]) return name;
++  /* 场景表没命中（或这套衣服没有立绘）：优先校服，再退到索引里的第一套 */
++  if (SPRITE_INDEX["高中·春秋JK制服"]) return "高中·春秋JK制服";
++  const keys = Object.keys(SPRITE_INDEX);
++  return keys.length ? keys[0] : "";
+ }
+ 
+ // 程序情绪 → 立绘情绪（warm 用微笑）
+@@ -479,20 +524,20 @@ function spritePath(outfit, emotion) {
+   const o = SPRITE_INDEX[outfit];
+   if (!o) return "assets/kaz_cold.png";
+   const emo = emotion ? (MOOD_TO_EMO[emotion] || emotion) : "";
+-  if (emo && o.emotions && o.emotions[emo]) {
+-    return "assets/sprites/" + outfit + "/" + o.emotions[emo];
+-  }
++  /* 衣服名 / 文件名都是中文，拼 URL 时按段转义 */
++  const u = function (name) {
++    return "/api/character/sprite/" + encodeURIComponent(outfit) + "/" + encodeURIComponent(name);
++  };
++  if (emo && o.emotions && o.emotions[emo]) return u(o.emotions[emo]);
+   // 该套衣服没有这个情绪 → 退到「认真」，再退到默认
+-  if (o.emotions && o.emotions.serious) {
+-    return "assets/sprites/" + outfit + "/" + o.emotions.serious;
+-  }
+-  return "assets/sprites/" + outfit + "/" + o.default;
++  if (o.emotions && o.emotions.serious) return u(o.emotions.serious);
++  return u(o.default);
+ }
+ 
+ /** 按场景切换服装 */
+ function setSpriteByScene(scene, mood, force, wantOutfit) {
+   // 服装以 currentOutfit 为准；只有对话明确换衣服（wantOutfit）才改
+-  const outfit = wantOutfit || currentOutfit || outfitOf(scene);
++  const outfit = resolveOutfit(wantOutfit) || currentOutfit || outfitOf(scene) || "";
+   const key = outfit + "|" + (mood || "");
+   if (currentSprite === key && !force) return;
+   currentOutfit = outfit;
+@@ -669,21 +714,63 @@ function splitPages(text) {
+ function renderPage() {
+   const box = $("msgText");
+   const txt = pageTexts[pageIndex] || "";
++  hidePageCursor();                /* 换页先收起来，打完再出 */
+   if (gdiRenderMsg && window.__gdiOK !== false) {
+     gdiRenderMsg(txt, box, 56, 1200, 1).then((ok) => {
+       if (ok) { box.classList.add("gdi"); startReveal(box, txt); }
+       else { window.__gdiOK = false; legacyTypewriter(txt); }
+-      updateMoreHint();
++      updatePageCursor();
+     });
+   } else {
+     legacyTypewriter(txt);
+   }
+ }
+ 
+-function updateMoreHint() {
+-  const hint = $("moreHint");
+-  if (!hint) return;
+-  hint.style.display = (pageIndex < pageTexts.length - 1) ? "block" : "none";
++/* ---------- 翻页提示：文字末尾的页面图标 ----------
++   和原版一样：一段话打完、后面还有下一页时，在最后一个字后面闪动页面图标。
++   文字是 /api/text 出的整段图（每字 28×32 的固定格子，见 sub_render.py），
++   所以最后一字的位置可以直接由字数算出来，不用测量排版。 */
++function pageCursorEl() {
++  const box = $("msgText");
++  if (!box) return null;
++  let cur = document.getElementById("pageCursor");
++  if (!cur) {
++    cur = document.createElement("div");
++    cur.id = "pageCursor";
++    box.appendChild(cur);
++  } else if (cur.parentNode !== box) {
++    box.appendChild(cur);          /* 每次重渲染 msgText 都会被清空，补回来 */
++  }
++  return cur;
++}
++
++function hidePageCursor() {
++  const cur = document.getElementById("pageCursor");
++  if (cur) cur.style.display = "none";
++}
++
++function updatePageCursor() {
++  const cur = pageCursorEl();
++  if (!cur) return;
++  const text = pageTexts[pageIndex] || "";
++  /* 只有「这一段还没打完 → 不能显示」和「还有下一页」两个条件同时不满足才显示 */
++  if (typing || !text || pageIndex >= pageTexts.length - 1) {
++    cur.style.display = "none";
++    return;
++  }
++  const img = $("msgText") && $("msgText").querySelector("img");
++  if (!img || !img.naturalWidth || !img.clientWidth) {
++    hidePageCursor();              /* 兜底打字机走文字：没有格子可对，先不显示 */
++    return;
++  }
++  const scale = img.clientWidth / img.naturalWidth;
++  const n = text.length;                       /* 1 起算的最后一个字 */
++  const line = Math.floor((n - 1) / PER_LINE);
++  const col = ((n - 1) % PER_LINE) + 1;
++  cur.style.left = Math.round(col * CHAR_ADV * scale) + "px";
++  cur.style.top = Math.round((line * LINE_H + 2) * scale) + "px";
++  cur.style.transform = "scale(" + scale + ")";
++  cur.style.display = "block";
+ }
+ 
+ function showReply(text) {
+@@ -763,7 +850,7 @@ function startReveal(el, text) {
+   text = text || "";
+   if (!el || !text) return;
+   const sp = textSpeed();
+-  if (sp === 0) return;                     /* 瞬间显示：整段直接出来 */
++  if (sp === 0) { updatePageCursor(); return; }   /* 瞬间显示：整段直接出来 */
+   const img = el.querySelector("img");
+   if (!img) return;
+   if (!img.complete || !img.naturalWidth) {
+@@ -779,7 +866,7 @@ function startReveal(el, text) {
+     if (revealEl !== el) return;
+     i++;
+     if (!revealTo(el, text, i)) { stopReveal(); return; }
+-    if (i >= text.length) { stopReveal(); return; }
++    if (i >= text.length) { stopReveal(); updatePageCursor(); return; }
+     const ch = text.charAt(i - 1);
+     const d = SPEED_MS[sp] * (/[，。！？…、,\.!?]/.test(ch) ? 3 : 1);
+     revealTimer = setTimeout(step, d);
+@@ -814,10 +901,10 @@ function legacyTypewriter(text, done) {
+   fullText = text; el.textContent = ""; typing = true;
+   let i = 0;
+   const base = SPEED_MS[textSpeed()];
+-  if (base === 0) { el.textContent = text; typing = false; done && done(); return; }
++  if (base === 0) { el.textContent = text; typing = false; done && done(); hidePageCursor(); return; }
+   const tick = () => {
+-    if (!typing) { el.textContent = fullText; typing = false; done && done(); return; }
+-    if (i >= text.length) { typing = false; done && done(); return; }
++    if (!typing) { el.textContent = fullText; typing = false; done && done(); hidePageCursor(); return; }
++    if (i >= text.length) { typing = false; done && done(); hidePageCursor(); return; }
+     const ch = text[i++];
+     el.textContent += ch;
+     setTimeout(tick, "，。！？…、".includes(ch) ? base * 3 : base);
+@@ -1013,6 +1100,7 @@ async function send() {
+   } else {
+     $("msgText").textContent = "「……」";
+   }
++  hidePageCursor();
+ 
+   try {
+     const r = await fetch("/api/chat", {
+@@ -1047,8 +1135,8 @@ async function send() {
+   renderThinking();
+     history.push({ role: "assistant", content: reply });
+     window.__history = history;
+-    window.__lastReply = reply;
+-    window.__lastReplyZh = replyZh;
++    history.push({ role: "assistant", content: reply });
++    window.__history = history;
+     // 对话框显示中文（有译文用译文），历史记录也显示中文
+     const shown = replyZh ? ("「" + replyZh.replace(/^「|」$/g, "") + "」") : reply;
+     window.__speakJa = replyZh ? reply.replace(/^「|」$/g, "") : "";
+@@ -1171,7 +1259,7 @@ document.addEventListener("keydown", (e) => {
+ });
+ 
+ ($("msgBox")||{addEventListener:function(){}}).addEventListener("click", () => {
+-  if (typing) { stopReveal(); return; }   // 打字途中点一下 = 立刻显示整句
++  if (typing) { stopReveal(); updatePageCursor(); return; }   // 打字途中点一下 = 立刻显示整句
+   nextPage();          // 还有下一页就翻页
+ });
+ 
+@@ -1395,6 +1483,21 @@ function syncHistThumb() {
+   setInterval(attach, 1500);
+ })();
+ 
++/* 回想：已经翻到最底部时继续往下滚 = 直接退出回想（原版手感） */
++(function () {
++  var panel = document.getElementById("historyPanel");
++  if (!panel) return;
++  panel.addEventListener("wheel", function (e) {
++    if (!backlogOpen || e.deltaY <= 0) return;
++    var list = document.getElementById("historyList");
++    if (!list) return;
++    /* 还差 1px 以内都算到底（子像素滚动会差一点点） */
++    if (list.scrollTop + list.clientHeight < list.scrollHeight - 1) return;
++    toggleBacklog(false);
++    e.preventDefault();
++  }, { passive: false });
++})();
++
+ /* ---------- 音量总控：BGM / 语音 / 音效都乘上主音量 ----------
+    注意这里必须用模块内的 bgmAudio / ttsAudio：
+    之前写的是 window.__bgmAudio / window.__voiceAudio，那两个变量从来没被赋值过，
+@@ -1408,7 +1511,6 @@ window.__applyVolumes = function () {
+   window.__volBgm = bv;
+   window.__volVoice = vv;
+ };
+-window.__applyVolumesV2 = true;
+ document.addEventListener("DOMContentLoaded", function () {
+   try { window.__applyVolumes(); } catch (e) {}
+ });
+@@ -1467,7 +1569,9 @@ window.__setWinMode = function (mode) {
+    总时长默认 390ms（与翻页音 SE_9213 等长） */
+ 
+ /* ---------- 滑鼠右键功能（OPTION 2 设置项） ----------
+-   三种模式：hide = 隐藏所有界面只留 CG/立绘；options = 打开设置；save = 打开存档 */
++   三种模式：hide = 隐藏所有界面只留 CG/立绘；options = 打开设置；save = 打开存档
++   只在「对话界面」生效：浮层（设置 / 存读档 / 回想 / 特别模式）开着时，右键 = 关掉当前这一层，
++   不再顺带触发下面的隐藏窗口，否则两个界面会同时响应同一个右键。 */
+ document.addEventListener("contextmenu", function (e) {
+   // 输入框上仍然保留浏览器默认（方便复制粘贴）
+   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+@@ -1478,6 +1582,17 @@ document.addEventListener("contextmenu", function (e) {
+     return;
+   }
+ 
++  /* 浮层开着：右键只负责退出这一层（等同右下角 EXIT） */
++  if (window.__closeTopScreen && window.__closeTopScreen()) {
++    if (window.__dbg) window.__dbg("RMB", "close-screen");
++    return;
++  }
++  /* 回想面板不是 .uiScreen，单独收一下 */
++  if (backlogOpen) {
++    toggleBacklog(false);
++    return;
++  }
++
+   var mode = "save";
+   try {
+     var P = (window.App && window.App.getPrefs) ? window.App.getPrefs() : {};
+@@ -1497,6 +1612,22 @@ document.addEventListener("contextmenu", function (e) {
+   try { if (window.__openScreen) window.__openScreen("save", "save"); } catch (err) {}
+ });
+ 
++/* ---------- 滚轮上滑：对话界面直接打开回想 ----------
++   只在对话界面响应（和右键一样）：标题画面、隐藏窗口、任意浮层（设置 / 存读档 / 回想 /
++   特别模式）开着的时候都不抢；回想已经开着时滚轮交给面板自己翻。 */
++document.addEventListener("wheel", function (e) {
++  if (!(e.deltaY < 0)) return;                                      /* 只认上滑 */
++  if (backlogOpen) return;
++  if (document.body.classList.contains("uiHidden")) return;
++  /* 调试面板里滚日志不该弹回想 */
++  if (e.target && e.target.closest && e.target.closest("#dbgPanel")) return;
++  var gs = $("gameScreen");
++  if (!gs || !gs.classList.contains("active")) return;              /* 只在对话界面 */
++  if (window.__isScreenOpen && window.__isScreenOpen()) return;     /* 浮层开着不抢 */
++  toggleBacklog(true);
++  e.preventDefault();
++}, { passive: false });
++
+ /* ---------- 右下角：本条 / 累计 token 与花费 ----------
+    文案与 0~9 都是烤好的字模（tools/bake_cost_ui.py），这里只负责拼图，
+    不再请求 /api/text —— 那个渲染器是中文网格，拉丁字母会被撑开。 */
+diff --git a/program/src/ui/game450.css b/program/src/ui/game450.css
+index 1ae9e46..8e7740a 100644
+--- a/program/src/ui/game450.css
++++ b/program/src/ui/game450.css
+@@ -320,18 +320,26 @@ html, body {
+   border:1px solid rgba(150,230,255,.6); border-radius:2px; color:#fff;
+   font-family: inherit !important; font-size:14px; letter-spacing:2px; cursor:pointer; }
+ 
+-/* 翻页提示（旧版）：尺寸/字色保留，显隐由下面那条 !important 控制 */
+-#moreHint {
++/* ---------- 翻页提示：对话框文字末尾的页面图标 ----------
++   原版 page_02 的 120 帧精灵（tools/bake_page_cursor.py 烤成一条横向图）：
++   60fps、2 秒一轮。位置和缩放由 game.js 按文字图的格子算（每字 28×32）。 */
++#pageCursor {
+   position: absolute;
+-  right: 9%;
+-  bottom: 8%;
+-  color: #cfefff;
+-  font-size: 14px;
+-  text-shadow: 0 0 4px #0a2a44, 0 1px 0 #000;
+-  animation: moreBlink 1.1s ease-in-out infinite;
++  left: 0; top: 0;
++  width: 28px; height: 28px;
++  background-image: url("assets/ui/text/page_cursor.png");
++  background-repeat: no-repeat;
++  background-size: 3360px 28px;
++  transform-origin: top left;
++  display: none;
+   pointer-events: none;
++  z-index: 2;
++  animation: pageCursorRun 2s steps(120) infinite;
++}
++@keyframes pageCursorRun {
++  from { background-position: 0 0; }
++  to   { background-position: -3360px 0; }
+ }
+-@keyframes moreBlink { 0%,100%{opacity:.25} 50%{opacity:1} }
+ 
+ 
+ /* ===== 思维文字: 左上区域, 不进对话框 ===== */
+@@ -360,10 +368,6 @@ html, body {
+ #thinkBox.hidden { display: none !important; }
+ 
+ 
+-/* 旧的 ▼ 提示由游戏原版翻页图标取代（JS 会把 display 改成 block，这里必须 !important） */
+-#moreHint { display: none !important; }
+-
+-
+ 
+ 
+ 
+diff --git a/program/src/ui/index.html b/program/src/ui/index.html
+index 74baae9..8a8c84e 100644
+--- a/program/src/ui/index.html
++++ b/program/src/ui/index.html
+@@ -4,14 +4,14 @@
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>AI 聊天界面架构</title>
+-<link rel="stylesheet" href="screens-base.css?v=11021545">
+-<link rel="stylesheet" href="opt-screen.css?v=11021545">
+-<link rel="stylesheet" href="save-screen.css?v=11021545">
+-<link rel="stylesheet" href="game450.css?v=11021545">
+-<link rel="stylesheet" href="unifont.css?v=11021545">
+-<link rel="stylesheet" href="opt.css?v=11021545">
+-  <link rel="stylesheet" href="menubar.css?v=11021545">
+-<link rel="stylesheet" href="special.css?v=11021545">
++<link rel="stylesheet" href="screens-base.css?v=11022135">
++<link rel="stylesheet" href="opt-screen.css?v=11022135">
++<link rel="stylesheet" href="save-screen.css?v=11022135">
++<link rel="stylesheet" href="game450.css?v=11022135">
++<link rel="stylesheet" href="unifont.css?v=11022135">
++<link rel="stylesheet" href="opt.css?v=11022135">
++  <link rel="stylesheet" href="menubar.css?v=11022135">
++<link rel="stylesheet" href="special.css?v=11022135">
+ </head>
+ <body>
+ <div id="stage">
+@@ -121,7 +121,13 @@
+ 
+     <!-- 右栏：角色配置（底框就是每一项的底，文字压在框上） -->
+     <div class="spCol spRight">
+-      <div class="spTitle"><img src="assets/ui/text/sp_title_char.png" alt=""></div>
++      <div class="spTitleRow">
++        <div class="spTitle"><img src="assets/ui/text/sp_title_char.png" alt=""></div>
++        <div class="spRoleBtns">
++          <button class="spRoleBtn" id="spSwitch" type="button" title="从总角色资源文件夹里选一个角色"><img src="assets/ui/text/sp_btn_switch.png" alt=""></button>
++          <button class="spRoleBtn" id="spNew" type="button" title="在总角色资源文件夹里新建一个角色"><img src="assets/ui/text/sp_btn_new.png" alt=""></button>
++        </div>
++      </div>
+ 
+       <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_name_label.png" alt=""></span></div>
+       <div class="spNameRow">
+@@ -215,7 +221,6 @@
+ 
+   <div id="msgWrap">
+     <div id="msgBox">
+-  <div id="moreHint">▼</div>
+       <div class="fill"></div>
+       <div id="namePlate">和纱</div>
+       <div id="msgText"></div>
+@@ -253,19 +258,19 @@
+ </div>
+ 
+ <script>function fitStage(){var st=document.getElementById("stage");if(!st)return;var sx=innerWidth/800, sy=innerHeight/450;st.style.transform="translate(-50%,-50%) scale("+sx+","+sy+")";}window.fitStage=fitStage;addEventListener("resize",fitStage);fitStage();</script>
+-<script src="config.js?v=11021545"></script>
+-<script src="opt.js?v=11021545"></script>
+-  <script src="savetabs4.js?v=11021545"></script>
+-  <script src="savepages.js?v=11021545"></script>
+-  <script src="screens.js?v=11021545"></script>
+-  <script src="special.js?v=11021545"></script>
+-<script src="game.js?v=11021545"></script>
+-<script src="sound.js?v=11021545"></script>
+-<script src="zoom.js?v=11021545"></script>
+-<script src="debug.js?v=11021545"></script>
+-<script src="scale.js?v=11021545"></script>
+-<script src="menubar.js?v=11021545"></script>
+-<script src="uitext.js?v=11021545"></script>
++<script src="config.js?v=11022135"></script>
++<script src="opt.js?v=11022135"></script>
++  <script src="savetabs4.js?v=11022135"></script>
++  <script src="savepages.js?v=11022135"></script>
++  <script src="screens.js?v=11022135"></script>
++  <script src="special.js?v=11022135"></script>
++<script src="game.js?v=11022135"></script>
++<script src="sound.js?v=11022135"></script>
++<script src="zoom.js?v=11022135"></script>
++<script src="debug.js?v=11022135"></script>
++<script src="scale.js?v=11022135"></script>
++<script src="menubar.js?v=11022135"></script>
++<script src="uitext.js?v=11022135"></script>
+ <script>
+ /* __hashRoute: 用 #opt / #save / #blog / #special 直接打开界面(调试/对比用) */
+ window.addEventListener("load", function () {
+diff --git a/program/src/ui/opt.css b/program/src/ui/opt.css
+index 6865b66..458af75 100644
+--- a/program/src/ui/opt.css
++++ b/program/src/ui/opt.css
+@@ -69,7 +69,7 @@
+   position: absolute;
+   left: 79.12px; top: 68.57px;
+   width: 645.27px; height: 292.45px;
+-  pointer-events: none;
++  pointer-events: auto;      /* 内容区要能点（原来分两条写，合并了） */
+ }#optScreen .optContent .optLayer { width: 100%; height: 100%; display: none; }#optScreen .optContent .optLayer.on { display: block; }/* PAGE / OPTION 下的黑色渐变底框：素材 gh/gcn_unpack/sys_03010.tga（取行 0~47）
+    截图里铺满 x 1360~2730, y 150~232 → 舞台 398.5, 44.0, 401.5x24.0
+    z 序在标签和 PAGE 之下 */
+@@ -80,7 +80,7 @@
+   pointer-events: none;
+ }#optScreen .optPageBar img { width: 100%; height: 100%; display: block; }/* ===== OPTION 1 内容区交互 =====
+    每个控件的悬停/选中图按素材矩形精确裁好，和热区同尺寸同位贴上去 */
+-#optScreen .optContent { pointer-events: auto; }#optScreen .optLayer {
++#optScreen .optLayer {
+   position: absolute; left: 0; top: 0;
+   width: 100%; height: 100%;
+   display: none;
+@@ -160,16 +160,7 @@
+   font-size: 0;              /* 原生文字不显示，改用字模图 */
+   color: transparent;
+   outline: none;
+-}#optScreen .o3conn:hover { background-position: 0 50%; }#optScreen .o3conn:active { background-image: url("assets/ui/opt/conn3.png"); }#optScreen .o3conn.on { background-image: url("assets/ui/opt/conn3.png"); }#optScreen .o3conn.fail { background-image: url("assets/ui/opt/conn1.png"); filter: hue-rotate(-40deg); }#optScreen .o3conn img { height: 12px; width: auto; pointer-events: none; }/* 字段：固定宽度的块级容器，提交后只留字模图 */
+-#optScreen .o3field {
+-  display: inline-block;
+-  position: relative;
+-  width: 330px;
+-  height: 17px;
+-  line-height: 17px;
+-  vertical-align: middle;
+-  overflow: hidden;
+-}#optScreen .o3field .o3input { width: 100%; }
++}#optScreen .o3conn:hover { background-position: 0 50%; }#optScreen .o3conn:active { background-image: url("assets/ui/opt/conn3.png"); }#optScreen .o3conn.on { background-image: url("assets/ui/opt/conn3.png"); }#optScreen .o3conn.fail { background-image: url("assets/ui/opt/conn1.png"); filter: hue-rotate(-40deg); }#optScreen .o3conn img { height: 12px; width: auto; pointer-events: none; }
+ 
+ /* ===== OPTION 3 字段 =====
+    编辑态：原生 input（可见）
+diff --git a/program/src/ui/save-screen.css b/program/src/ui/save-screen.css
+index 7fb7a5c..eb67a1a 100644
+--- a/program/src/ui/save-screen.css
++++ b/program/src/ui/save-screen.css
+@@ -6,14 +6,6 @@
+ 
+ 
+ 
+-/* 开场画面：静态背景（不再加载 38MB 视频） */
+-#introStill {
+-  position: absolute;
+-  inset: 0;
+-  background: url("assets/title.png") center / cover no-repeat;
+-  filter: brightness(.85);
+-}
+-
+ /* ===== 存档界面：PAGE 行 =====
+    PAGE + 白线 = 一张合成图（右侧已在图片里延伸，无接缝）
+    黑框 = 单独一层 */
+@@ -275,10 +267,10 @@
+ .uiExit:hover img.s2 { opacity: 1; }
+ .uiExit:active img.s2 { opacity: 0; }
+ .uiExit:active img.s3 { opacity: 1; }
+-
+-/* 字模图片：按 18px 行高显示，保持原始比例，不被容器拉伸 */
+-#saveScreen .dlgToast .txt img { height: 15.5px !important; width: auto !important; display: inline-block; vertical-align: middle; }
+-
+-/* 确认框字模：与 15px 正文等高 */
+-#saveScreen .dlgConfirm .txt img { height: 15.5px !important; width: auto !important; display: inline-block; vertical-align: middle; }
+-#saveScreen .dlgConfirm .t2 button img { height: 12.5px !important; width: auto !important; }
++
++/* 字模图片：按 18px 行高显示，保持原始比例，不被容器拉伸 */
++#saveScreen .dlgToast .txt img { height: 15.5px !important; width: auto !important; display: inline-block; vertical-align: middle; }
++
++/* 确认框字模：与 15px 正文等高 */
++#saveScreen .dlgConfirm .txt img { height: 15.5px !important; width: auto !important; display: inline-block; vertical-align: middle; }
++#saveScreen .dlgConfirm .t2 button img { height: 12.5px !important; width: auto !important; }
+diff --git a/program/src/ui/screens.js b/program/src/ui/screens.js
+index ea80d8b..8297b24 100644
+--- a/program/src/ui/screens.js
++++ b/program/src/ui/screens.js
+@@ -1,12 +1,6 @@
+ // 存读档 / 设置 / 回想 三个界面
+ (function () {
+   const $ = (id) => document.getElementById(id);
+-  /* 统一音效：翻页/切页 —— 页签、EXIT、OPTION 标签、回想滚轮都用它 */
+-  function playPageSE() {
+-    try { if (window.playSE) window.playSE("page"); } catch (e) {}
+-  }
+-  window.__pageSE = playPageSE;
+-
+ 
+   /* ---------- 存读档 ---------- */
+   let saveMode = "load";           // load | save
+@@ -105,7 +99,6 @@
+           /* 存档 / 读档是同一套界面，靠这个类区分点击行为与光标 */
+           sc.classList.toggle("mode-save", saveMode === "save");
+           sc.classList.toggle("mode-load", saveMode !== "save");
+-          window.__saveMode = saveMode;
+           fadeIn(sc);
+         }
+       }
+@@ -130,19 +123,42 @@
+     });
+   });
+ 
+-  /* 右下角 EXIT：统一走 hideScreen（模型界面由它自己的关闭逻辑收尾） */
++  /* 关一层浮层，顺带收拾存读档的确认框 / 提示框。
++     EXIT 键、右键退出共用这一份（别在别处再写一遍）。 */
++  function closeScreen(el) {
++    if (!el) return;
++    hideScreen(el);
++    /* 设置页有自己的开关标志（__optOpen），走它的关闭函数收尾 */
++    if (el.id === "optScreen") {
++      try { if (window.__closeOptions) window.__closeOptions(); } catch (e) {}
++    }
++    var dlg = document.getElementById("dlgConfirm");
++    if (dlg) dlg.classList.remove("on");
++    var tst = document.getElementById("dlgToast");
++    if (tst) tst.classList.remove("on");
++  }
++  window.__closeScreen = closeScreen;
++
++  /* 关掉「当前最上面那一层」：存读档的确认框 → 开着的浮层。
++     右键退出先看这里；没有可关的就返回 false（交给对话界面自己的右键功能）。 */
++  window.__closeTopScreen = function () {
++    var dlg = document.getElementById("dlgConfirm");
++    if (dlg && dlg.classList.contains("on")) {
++      dlg.classList.remove("on");
++      return true;
++    }
++    var open = allScreens().filter(function (el) { return el.classList.contains("show"); });
++    if (!open.length) return false;
++    closeScreen(open[open.length - 1]);
++    return true;
++  };
++
++  /* 右下角 EXIT：统一走 closeScreen（模型界面由它自己的关闭逻辑收尾） */
+   function wireExit() {
+     document.querySelectorAll(".uiExit").forEach(function (btn) {
+       btn.addEventListener("click", function (e) {
+         e.stopPropagation();
+-        var sc = btn.closest(".uiScreen");
+-        if (!sc) return;
+-        hideScreen(sc);
+-        /* 存读档的提示框跟着关掉 */
+-        var dlg = document.getElementById("dlgConfirm");
+-        if (dlg) dlg.classList.remove("on");
+-        var tst = document.getElementById("dlgToast");
+-        if (tst) tst.classList.remove("on");
++        closeScreen(btn.closest(".uiScreen"));
+       });
+     });
+   }
+diff --git a/program/src/ui/special.css b/program/src/ui/special.css
+index 37afd2e..37660ed 100644
+--- a/program/src/ui/special.css
++++ b/program/src/ui/special.css
+@@ -67,6 +67,10 @@
+   position: absolute;
+   right: 0;
+   top: 0;
++  display: flex;
++  align-items: center;
++  justify-content: flex-end;
++  height: 13px;
+   font-size: 12px;
+   color: #ffffff;
+   white-space: nowrap;
+@@ -166,11 +170,12 @@
+   background-position: 0 100%;
+ }
+ 
+-/* 已保存提示：绝对定位在右栏标题行右侧，出现时不挤压下面的控件 */
++/* 已保存 / 换角色提示：绝对定位在标题行和「角色名称」之间的空档里，
++   出现时不挤压下面的控件，也不压在「切换角色 / 新建角色」两个按钮上 */
+ #specialScreen .spSaved {
+   position: absolute;
+   right: 0;
+-  top: 1px;
++  top: 18px;
+   font-size: 11px;
+   opacity: 0;
+   transition: opacity .18s ease;
+@@ -317,6 +322,56 @@
+   width: auto;
+   display: block;
+ }
++
++/* ---------- 「配置角色」标题右边：切换角色 / 新建角色 ----------
++   底板直接用对话界面发送按钮的三态图（btn_3state.png，100% 300%） */
++#specialScreen .spTitleRow {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  margin: 0 0 16px 0;
++}
++#specialScreen .spTitleRow .spTitle {
++  margin: 0;
++}
++#specialScreen .spRoleBtns {
++  display: flex;
++  gap: 5px;
++}
++#specialScreen .spRoleBtn {
++  position: relative;
++  width: 62px;
++  height: 15px;
++  padding: 0;
++  border: 0;
++  background: none;
++  cursor: pointer;
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  isolation: isolate;
++}
++#specialScreen .spRoleBtn::before {
++  content: "";
++  position: absolute;
++  inset: 0;
++  z-index: -1;
++  background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
++  opacity: var(--ui-alpha, 1);
++  pointer-events: none;
++}
++#specialScreen .spRoleBtn:active::before {
++  background-position: 0 50%;
++}
++#specialScreen .spRoleBtn:hover {
++  filter: brightness(1.18);
++}
++#specialScreen .spRoleBtn img {
++  height: 8.5px;
++  width: auto;
++  display: block;
++  pointer-events: none;
++}
+ #specialScreen .spLabel img,
+ #specialScreen .spVal img,
+ #specialScreen .spItemLabel img,
+@@ -344,13 +399,7 @@
+ }
+ /* ---------- 读数：数字用 cost_* 素材，符号是 sp_* ----------
+    cost_* 的字身只占画布的 62.5%，sp_* 占 87.5%，所以数字要放得比符号大一点，
+-   两者看起来才一样高 */
+-#specialScreen .spVal {
+-  display: flex;
+-  align-items: center;
+-  justify-content: flex-end;
+-  height: 13px;
+-}
++   两者看起来才一样高（布局那几条已经并进上面 .spVal 的规则里） */
+ #specialScreen .spVal img {
+   height: 16px;
+   width: auto;
+diff --git a/program/src/ui/special.js b/program/src/ui/special.js
+index 0cfe1bd..6bb488b 100644
+--- a/program/src/ui/special.js
++++ b/program/src/ui/special.js
+@@ -292,6 +292,74 @@
+     savedTimer = setTimeout(function () { el.classList.remove("on"); }, 1600);
+   }
+ 
++  /* ---------- 切换角色 / 新建角色 ----------
++     · 切换：后端弹系统的文件夹选择窗口，从「总角色资源文件夹」里挑一个
++     · 新建：后端在那个总目录里新建一个角色文件夹，建完直接切过去
++     成功后：名字、五项资源的「当前：xxx」、立绘索引全部刷新（下一条消息就生效） */
++  function afterCharacter(res) {
++    nameValue = res.name || nameValue;
++    renderNameView();
++    if (window.__setCharName && res.name) window.__setCharName(res.name);
++    try { if (window.__reloadSprites) window.__reloadSprites(); } catch (e) {}
++    refreshStatus();
++    loadName();
++  }
++
++  function postCharacter(url, body) {
++    return fetch(url, {
++      method: "POST",
++      headers: { "Content-Type": "application/json" },
++      body: JSON.stringify(body || {})
++    }).then(function (r) { return r.json(); });
++  }
++
++  var charBusy = false;
++
++  function switchCharacter() {
++    if (charBusy) return;
++    charBusy = true;
++    flash("正在选择角色文件夹…");
++    postCharacter("/api/character/pick")
++      .then(function (d) {
++        charBusy = false;
++        if (d && d.ok) { afterCharacter(d); flash("已切换到 " + (d.name || d.id)); return; }
++        /* 取消 / 选错：也从后端重读一次名字和状态，
++           让「角色名称」永远显示真正生效的那个角色，而不是上一屏残留 */
++        loadName();
++        refreshStatus();
++        if (d && d.error) flash(d.error);
++        else if (d && d.cancelled) flash("已取消，当前角色：" + (d.name || d.active || ""));
++      })
++      .catch(function () {
++        charBusy = false;
++        loadName();
++        refreshStatus();
++        flash("切换失败");
++      });
++  }
++
++  function newCharacter() {
++    if (charBusy) return;
++    charBusy = true;
++    postCharacter("/api/character/new")
++      .then(function (d) {
++        charBusy = false;
++        if (d && d.ok) { afterCharacter(d); flash("已新建 " + (d.name || d.id)); }
++        else flash((d && d.error) || "新建失败");
++      })
++      .catch(function () { charBusy = false; flash("新建失败"); });
++  }
++
++  var charsBound = false;
++  function bindCharacters() {
++    if (charsBound) return;
++    charsBound = true;
++    var sw = $("spSwitch");
++    var nw = $("spNew");
++    if (sw) sw.addEventListener("click", function (e) { e.stopPropagation(); switchCharacter(); });
++    if (nw) nw.addEventListener("click", function (e) { e.stopPropagation(); newCharacter(); });
++  }
++
+   function bindSave() {
+     var btn = $("spSave");
+     var inp = $("spName");
+@@ -491,7 +559,8 @@
+       var el = item.querySelector(".spPanelNow");
+       if (!el) continue;
+       if (kind === "portrait") {
+-        setGlyph(el, "当前：assets/sprites（按变化的文件名归类）");
++        var sum = window.__spriteSummary ? window.__spriteSummary() : "";
++        setGlyph(el, sum ? ("当前：" + sum + "（角色文件夹的 portrait/）") : "当前：还没设置");
+         continue;
+       }
+       var f = files && files[kind];
+@@ -499,9 +568,15 @@
+         setGlyph(el, "当前：还没设置");
+         continue;
+       }
++      /* 参考音频是按情绪分组的，显示条数比显示目录名有用 */
++      if (f.count) {
++        setGlyph(el, "当前：" + f.count + " 条参考音频（按情绪分组）");
++        continue;
++      }
+       var name = f.file || ((f.path || "").split(/[\\/]/).pop() + "/");
+-      setGlyph(el, "当前：" + shortName(name, 22) +
+-                   (f.source === "imported" ? "（已导入）" : "（默认）"));
++      var tag = f.source === "character" ? "（角色文件夹）"
++              : (f.source === "imported" ? "（已导入）" : "（默认）");
++      setGlyph(el, "当前：" + shortName(name, 22) + tag);
+     }
+   }
+ 
+@@ -612,6 +687,7 @@
+       });
+       bindSave();
+       bindFrames();
++      bindCharacters();
+       var rb = $("spReset");
+       if (rb) rb.addEventListener("click", resetDefaults);
+     }
+diff --git a/program/tools/README.md b/program/tools/README.md
+index d54af46..b6ee377 100644
+--- a/program/tools/README.md
++++ b/program/tools/README.md
+@@ -17,6 +17,8 @@
+ | `build_story_index_v2.py` | 从 `other/dev/dataset/L2_scene.jsonl` 重建 `src/story_index.json.gz` | 换了剧本数据 |
+ | `bake_ui_text.py` | 固定文案 → `res/assets/ui/text/*.png` | 改界面文案 |
+ | `bake_cost_ui.py` | 花费栏字模（数字/字母单独排版） | 改花费栏 |
++| `bake_page_cursor.py` | 对话框末尾的翻页图标（原版 page_02 的 120 帧 → 横向精灵图） | 换图标 / 重新烤素材 |
++| `rename_sprites.py` | 立绘改名：编号目录 / kaz 文件名 → 中文衣服名 / 表情名，并重写 index.json | 整理立绘命名 |
+ | `make_special_ui.py` | 生成特别模式用图：滑条/恢复按钮/配置项底框与箭头 | 换素材 / 缺图 |
+ | `check_assets.py` | 素材自检（缺什么、该放哪） | 换机器 / 缺素材 |
+ | `preview_assets.py` | 预览 tga/bmp 素材与坐标 | 调界面坐标 |
+diff --git a/program/tools/bake_page_cursor.py b/program/tools/bake_page_cursor.py
+new file mode 100644
+index 0000000..857bf7b
+--- /dev/null
++++ b/program/tools/bake_page_cursor.py
+@@ -0,0 +1,72 @@
++# -*- coding: utf-8 -*-
++"""烤「翻页提示」图标：对话文字打完、还有下一页时在末尾闪动的页面图标。
++
++素材来源（本地，不进仓库）：原版 `page_02` 精灵动画。
++    .ani 描述 120 帧、60fps；每帧 28×28，在 256×512 的图集里按 30px 网格排布
++    （从 (1,1) 开始，8 列 × 15 行）。帧画面是页面里的「文字行」在流动/明暗变化。
++
++输出：`res/assets/ui/text/page_cursor.png` —— 120 帧横向排成一条 3360×28 的图，
++      前端用 `background-position` + `steps(120)` 播；2 秒一轮（60fps）。
++
++用法：
++    python tools/bake_page_cursor.py
++    python tools/bake_page_cursor.py --src <page_02.tga 所在目录或文件>
++"""
++import argparse
++import os
++import sys
++
++from PIL import Image
++
++BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++OUT = os.path.join(BASE, "res", "assets", "ui", "text", "page_cursor.png")
++
++# 默认读本机解包出来的原版素材
++DEFAULT_SRC = os.path.join(os.path.dirname(BASE), "other", "dev", "game_pak",
++                           "gh", "gcn_unpack", "page_02.tga")
++
++FRAMES = 120
++CELL = 30          # 图集里每格的步进
++ICON = 28          # 每帧实际像素
++ORIGIN = (1, 1)    # 第一帧的左上角
++COLS = 8
++
++
++def load_frames(src):
++    im = Image.open(src).convert("RGBA")
++    frames = []
++    for i in range(FRAMES):
++        r, c = divmod(i, COLS)
++        x = ORIGIN[0] + c * CELL
++        y = ORIGIN[1] + r * CELL
++        if x + ICON > im.width or y + ICON > im.height:
++            raise SystemExit("图集尺寸不够：%dx%d，第 %d 帧越界" % (im.width, im.height, i))
++        frames.append(im.crop((x, y, x + ICON, y + ICON)))
++    return frames
++
++
++def main():
++    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
++    ap = argparse.ArgumentParser(description="烤翻页提示图标")
++    ap.add_argument("--src", default=os.environ.get("WA2_PAGE_SRC") or DEFAULT_SRC)
++    args = ap.parse_args()
++
++    if not os.path.exists(args.src):
++        print("找不到素材：%s" % args.src)
++        print("（本地解包的原版素材，仓库里没有；给出 --src 指定 page_02.tga）")
++        return 1
++
++    frames = load_frames(args.src)
++    strip = Image.new("RGBA", (ICON * len(frames), ICON), (0, 0, 0, 0))
++    for i, f in enumerate(frames):
++        strip.alpha_composite(f, (i * ICON, 0))
++    os.makedirs(os.path.dirname(OUT), exist_ok=True)
++    strip.save(OUT, optimize=True)
++    print("帧数 %d，尺寸 %dx%d → %s（%.1f KB）" % (
++        len(frames), strip.width, strip.height, OUT,
++        os.path.getsize(OUT) / 1024.0))
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/program/tools/bake_ui_text.py b/program/tools/bake_ui_text.py
+index bec030f..c43d67d 100644
+--- a/program/tools/bake_ui_text.py
++++ b/program/tools/bake_ui_text.py
+@@ -71,6 +71,9 @@ ITEMS = {
+     # 配置项下拉出来的两个按钮（宽 106、高 20，字 10px 刚好）
+     "sp_btn_import":    ("导入文件", 10, False, None),
+     "sp_btn_open":      ("查看文件", 10, False, None),
++    # 「配置角色」标题右边的两个按钮（切换角色 / 新建角色，底板用发送按钮的三态图）
++    "sp_btn_switch":    ("切换角色", 9, False, None),
++    "sp_btn_new":       ("新建角色", 9, False, None),
+     "sp_pct":           ("%", 12, False, None),
+     "sp_eq":            ("=", 12, False, None),
+     "sp_approx":        ("≈", 12, False, None),
+diff --git a/program/tools/build_portable.py b/program/tools/build_portable.py
+index 0d89d5f..d7d2d0c 100644
+--- a/program/tools/build_portable.py
++++ b/program/tools/build_portable.py
+@@ -103,7 +103,7 @@ def _copy_into(src, name):
+ # 用户数据：fewshot / 界面偏好 / 上下文设置 / 导入的角色资源（不复制存档、缓存、日志）
+ for f in ("fewshot.json", "prefs.json", "memory.json"):
+     _copy_into(os.path.join(APP, f), f)
+-_copy_into(os.path.join(APP, "char"), "char")
++_copy_into(os.path.join(APP, "characters"), "characters")
+ # 空配置模板（不含密钥）
+ cfg = os.path.join(OUTDIR, "config.example.json")
+ if not os.path.exists(cfg):
+diff --git a/program/tools/check_assets.py b/program/tools/check_assets.py
+index 5b4022f..ed7cb62 100644
+--- a/program/tools/check_assets.py
++++ b/program/tools/check_assets.py
+@@ -29,7 +29,7 @@ ITEMS = [
+     ("res/assets/menu", "dir", True, "主菜单五项的两态图"),
+     ("res/assets/tb", "dir", True, "工具栏按钮"),
+     ("res/assets/tb2", "dir", True, "工具栏按钮（第二套）"),
+-    ("res/assets/sprites", "dir", True, "立绘（assets/sprites/<衣服>/ 由特别模式导入）"),
++    ("res/assets/sprites", "dir", False, "立绘兜底目录（自带素材；现在立绘在角色的 portrait/ 里）"),
+     ("res/assets/title.png", "file", True, "标题画面背景"),
+     ("res/assets/ui_logo.png", "file", True, "WHITE ALBUM 2 标志"),
+     ("res/assets/cg", "dir", False, "场景背景 CG（tools/import_cg.py 生成）"),
+@@ -50,7 +50,7 @@ ITEMS = [
+ 
+     # ---- 运行时可选项 ----
+     ("build_env/config.json", "file", False, "云端 API 配置（复制 config.example.json 再填 key）"),
+-    ("build_env/char", "dir", False, "特别模式导入的角色资源"),
++    ("build_env/characters", "dir", False, "总角色资源文件夹（每个角色一个子文件夹）"),
+     ("other/dev/tts/GPT-SoVITS", "dir", False, "本地语音依赖（没有就只有文字）"),
+     ("other/dev/dataset/L2_scene.jsonl", "file", False, "剧本场景（重建检索索引用）"),
+ ]
+diff --git a/program/tools/rename_sprites.py b/program/tools/rename_sprites.py
+new file mode 100644
+index 0000000..03ab252
+--- /dev/null
++++ b/program/tools/rename_sprites.py
+@@ -0,0 +1,308 @@
++# -*- coding: utf-8 -*-
++"""立绘改名：`衣服编号/ kaz<衣服><变化>.png` → `衣服名称/ 表情名.png`
++
++为什么需要它：
++    立绘目录原来是「数字编号 + kaz 前缀」的机器命名，配置角色时看不出哪张是哪个表情。
++    这个脚本按 index.json 里的 `label`（衣服名）和变体→表情表，把目录和文件改成中文，
++    并同步重写 index.json（保留 code / variant，方便回溯和对旧存档兼容）。
++
++映射表（全项目只此一份）：
++    衣服名   = index.json 里每套衣服的 label（重名时补 `_编号`，否则目录会撞车）
++    表情名   = 变体号 → 表情（serious/cold/smile/angry/sad/surprise/shy）→ 中文
++    没有映射的 = 「其他」+ 序号（原变体号仍记在 index.json 的 variants 里）
++
++用法：
++    python tools/rename_sprites.py --root <立绘目录> --dry-run
++    python tools/rename_sprites.py --root <立绘目录>
++    # 不给 --root 时用「当前角色文件夹/portrait」
++"""
++import argparse
++import json
++import os
++import re
++import sys
++
++SPRITE_RE = re.compile(r"^kaz(\d{3})(\d{3})\.(png|jpg|jpeg|webp|bmp|gif)$", re.I)
++
++# 变体号 → 表情（和 special_files.VARIANT_EMOTION 保持一致）
++VAR_EMOTION = {
++    "101": "serious",
++    "104": "cold", "110": "cold", "134": "cold",
++    "109": "smile", "307": "smile", "323": "smile",
++    "115": "surprise", "218": "surprise",
++    "125": "sad", "131": "sad", "224": "sad",
++    "140": "shy",
++    "205": "angry", "212": "angry",
++}
++
++EMOTION_CN = {
++    "serious": "认真",
++    "cold": "冷淡",
++    "smile": "微笑",
++    "angry": "生气",
++    "sad": "难过",
++    "surprise": "惊讶",
++    "shy": "害羞",
++}
++OTHER = "其他"
++
++
++def _default_root():
++    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
++    import characters  # noqa: E402
++    return characters.sprite_dir()
++
++
++def plan(root):
++    """算出「旧路径 → 新路径」和新 index；不落盘"""
++    idx_path = os.path.join(root, "index.json")
++    with open(idx_path, encoding="utf-8") as f:
++        idx = json.load(f)
++    outfits = idx.get("outfits") or {}
++
++    # ① 衣服编号 → 新目录名（label 重名时补编号）
++    used = set()
++    name_of = {}
++    for code, o in outfits.items():
++        label = (o.get("label") or "").strip() or ("衣服" + code)
++        name = label
++        if name in used:
++            name = "%s_%s" % (label, code)
++        used.add(name)
++        name_of[code] = name
++
++    moves = []            # (old_abs, new_rel, code, variant, file, emotion_cn)
++    new_outfits = {}
++    for code, o in outfits.items():
++        old_dir = os.path.join(root, code)
++        if not os.path.isdir(old_dir):
++            old_dir = os.path.join(root, name_of[code])   # 已经改过名的就按新名字找
++        emo_of_file = {}
++        for emo, f in (o.get("emotions") or {}).items():
++            emo_of_file[f] = emo
++        listed = {}
++        for v in (o.get("variants") or []):
++            if v.get("file"):
++                listed[v["file"]] = v.get("variant") or ""
++
++        files = []
++        if os.path.isdir(old_dir):
++            files = [f for f in sorted(os.listdir(old_dir))
++                     if os.path.isfile(os.path.join(old_dir, f))]
++        # index 里登记了、但目录里没有的，保留条目（生成时 file 名照算，缺失不搬）
++        for f in listed:
++            if f not in files:
++                files.append(f)
++
++        used_names = set()
++        variants_out = []
++        new_emotions = {}
++
++        def new_name(base, ext=".png"):
++            n = base
++            i = 2
++            while n.lower() in used_names:
++                n = base + str(i)
++                i += 1
++            used_names.add(n.lower())
++            return n + ext
++
++        # 先处理有表情的，保证「认真.png」这种短名字留给第一个
++        order = sorted(files, key=lambda f: (0 if (emo_of_file.get(f) or
++                                                   VAR_EMOTION.get(_variant_of(f, code) or "")) else 1, f))
++        for f in order:
++            variant = _variant_of(f, code) or listed.get(f, "")
++            emo = emo_of_file.get(f) or VAR_EMOTION.get(variant) or ""
++            base = EMOTION_CN.get(emo, "") or OTHER
++            ext = os.path.splitext(f)[1].lower() or ".png"
++            nname = new_name(base, ext)
++            if f in listed or os.path.isfile(os.path.join(old_dir, f)):
++                moves.append((os.path.join(old_dir, f),
++                              os.path.join(name_of[code], nname), code, variant, f, base))
++            variants_out.append({"variant": variant or "", "file": nname,
++                                 **({"emotion": emo} if emo else {})})
++            if emo and nname not in new_emotions.values():
++                new_emotions.setdefault(emo, nname)
++
++        # default / emotions 指向新名字
++        def to_new(old_file):
++            for _o, _n, _c, _v, of, _b in moves:
++                if _c == code and of == old_file:
++                    return os.path.basename(_n)
++            return old_file
++
++        default = to_new(o.get("default") or "")
++        emotions = {}
++        for emo, f in (o.get("emotions") or {}).items():
++            emotions[emo] = to_new(f)
++        for emo, f in new_emotions.items():
++            emotions.setdefault(emo, f)
++
++        entry = dict(o)
++        entry["code"] = code
++        entry["label"] = o.get("label") or name_of[code]
++        entry["default"] = default
++        entry["emotions"] = emotions
++        entry["variants"] = variants_out
++        new_outfits[name_of[code]] = entry
++
++    new_idx = dict(idx)
++    new_idx["outfits"] = new_outfits
++    return moves, new_idx, name_of
++
++
++def _variant_of(filename, code):
++    m = SPRITE_RE.match(filename or "")
++    if not m:
++        return ""
++    if m.group(1) != code:
++        return ""
++    return m.group(2)
++
++
++def apply(root, moves, new_idx, dry_run=False):
++    # 先搬到临时名，避免 a→b、b→a 这种互相覆盖
++    tmp_moves = []
++    for i, (old, new, *_rest) in enumerate(moves):
++        if not os.path.isfile(old):
++            continue
++        tmp = os.path.join(root, "__tmp_%04d%s" % (i, os.path.splitext(old)[1]))
++        if not dry_run:
++            os.replace(old, tmp)
++        tmp_moves.append((tmp, new))
++    for tmp, new in tmp_moves:
++        dst_dir = os.path.join(root, os.path.dirname(new))
++        if not dry_run:
++            os.makedirs(dst_dir, exist_ok=True)
++            os.replace(tmp, os.path.join(root, new))
++    # 删掉空的旧数字目录
++    for name in sorted(os.listdir(root)):
++        p = os.path.join(root, name)
++        if os.path.isdir(p) and re.match(r"^\d{3}$", name):
++            try:
++                os.rmdir(p)
++            except OSError:
++                pass
++    if not dry_run:
++        tmp = os.path.join(root, "index.json.tmp")
++        with open(tmp, "w", encoding="utf-8") as f:
++            json.dump(new_idx, f, ensure_ascii=False, indent=1)
++        os.replace(tmp, os.path.join(root, "index.json"))
++
++
++def merge_same_label(root, idx, dry_run=False):
++    """把 label 相同的几套衣服并成一个目录（重名的编号记进 codes）"""
++    outfits = idx.get("outfits") or {}
++    groups = {}
++    for name, o in outfits.items():
++        label = ((o or {}).get("label") or name).strip()
++        groups.setdefault(label, []).append(name)
++
++    merged = 0
++    for label, names in groups.items():
++        if len(names) < 2:
++            continue
++        target = label if label in outfits else names[0]
++        tgt_dir = os.path.join(root, target)
++        os.makedirs(tgt_dir, exist_ok=True)
++        base = outfits[target]
++        base.setdefault("codes", [])
++        if base.get("code") and base["code"] not in base["codes"]:
++            base["codes"].append(base["code"])
++        files_now = set(os.listdir(tgt_dir)) if os.path.isdir(tgt_dir) else set()
++        for name in names:
++            if name == target:
++                continue
++            o = outfits.pop(name)
++            src_dir = os.path.join(root, name)
++            if o.get("code") and o["code"] not in base["codes"]:
++                base["codes"].append(o["code"])
++            moved = {}
++            if os.path.isdir(src_dir):
++                for fn in sorted(os.listdir(src_dir)):
++                    sp = os.path.join(src_dir, fn)
++                    if not os.path.isfile(sp):
++                        continue
++                    stem, ext = os.path.splitext(fn)
++                    n = fn
++                    i = 2
++                    while n.lower() in {f.lower() for f in files_now}:
++                        n = "%s%d%s" % (stem, i, ext)
++                        i += 1
++                    files_now.add(n)
++                    if not dry_run:
++                        os.replace(sp, os.path.join(tgt_dir, n))
++                    moved[fn] = n
++                try:
++                    os.rmdir(src_dir)
++                except OSError:
++                    pass
++            # 变体 / 情绪 / 默认图 都指到新名字
++            for v in (o.get("variants") or []):
++                nf = moved.get(v.get("file") or "")
++                if not nf:
++                    continue
++                item = dict(v)
++                item["file"] = nf
++                base.setdefault("variants", []).append(item)
++                if item.get("emotion"):
++                    base.setdefault("emotions", {}).setdefault(item["emotion"], nf)
++            if not base.get("default"):
++                base["default"] = moved.get(o.get("default") or "") or ""
++            merged += 1
++        print("  合并 %s ← %s（编号 %s）" % (
++            target, ", ".join(n for n in names if n != target), ",".join(base["codes"])))
++    return merged
++
++
++def main():
++    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
++    ap = argparse.ArgumentParser(description="立绘改名（编号 → 衣服名 / 表情名）")
++    ap.add_argument("--root", default="")
++    ap.add_argument("--dry-run", action="store_true")
++    ap.add_argument("--merge", action="store_true", help="把 label 相同的几套衣服并成一个目录")
++    args = ap.parse_args()
++
++    root = args.root or _default_root()
++    if not os.path.isdir(root) or not os.path.isfile(os.path.join(root, "index.json")):
++        print("找不到立绘目录或 index.json：%s" % root)
++        return 1
++
++    if args.merge:
++        with open(os.path.join(root, "index.json"), encoding="utf-8") as f:
++            idx = json.load(f)
++        print("合并同 label 的衣服：%s" % root)
++        n = merge_same_label(root, idx, args.dry_run)
++        print("合并了 %d 套；现在共 %d 套" % (n, len(idx.get("outfits") or {})))
++        if args.dry_run:
++            print("\n[dry-run] 没有改动任何文件")
++            return 0
++        tmp = os.path.join(root, "index.json.tmp")
++        with open(tmp, "w", encoding="utf-8") as f:
++            json.dump(idx, f, ensure_ascii=False, indent=1)
++        os.replace(tmp, os.path.join(root, "index.json"))
++        print("已重写 index.json")
++        return 0
++
++    moves, new_idx, name_of = plan(root)
++    print("立绘目录: %s" % root)
++    print("衣服：%d 套，文件：%d 个" % (len(new_idx["outfits"]), len(moves)))
++    for code, name in name_of.items():
++        cnt = sum(1 for m in moves if m[2] == code)
++        print("  %s → %s（%d 张）" % (code, name, cnt))
++    by_cn = {}
++    for m in moves:
++        by_cn[m[5]] = by_cn.get(m[5], 0) + 1
++    print("命名分布:", ", ".join("%s×%d" % (k, v) for k, v in sorted(by_cn.items(), key=lambda kv: -kv[1])))
++    if args.dry_run:
++        print("\n[dry-run] 没有改动任何文件")
++        for old, new, *_ in moves[:8]:
++            print("  %s → %s" % (os.path.basename(old), new))
++        return 0
++    apply(root, moves, new_idx)
++    print("\n完成。可回滚：把 index.json 的 code 还原即可重新算（源文件已改名）")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/program/tools/test_char_res.py b/program/tools/test_char_res.py
+index ae2ed67..3a54369 100644
+--- a/program/tools/test_char_res.py
++++ b/program/tools/test_char_res.py
+@@ -62,7 +62,7 @@ def main():
+     SF.CHAR_DIR = char_dir
+     SF.set_assets_dir(assets)
+     CR._CACHE.clear()
+-    TTS._REFS_DIR = refs_dir
++    TTS._REFS_OVERRIDE = refs_dir
+     TTS._ref_cache = {}
+ 
+     print("[1] 没导入时一律回落")
+@@ -114,22 +114,36 @@ def main():
+     key2 = TTS._tts_cache_path("测试", "zh", "calm")
+     check("换参考音频后缓存 key 变了", key1 != key2)
+ 
+-    print("\n[6] 立绘：变化编号 → 表情映射")
++    print("\n[6] 立绘：衣服名/表情名（写进角色自己的 portrait/index.json）")
+     idx = {"height": 900, "outfits": {
+-        "001": {"label": "旧", "default": "kaz001101.png",
+-                "variants": [{"variant": "101", "file": "kaz001101.png"}],
+-                "emotions": {"serious": "kaz001101.png"}}}}
++        "旧衣服": {"code": "001", "label": "旧衣服", "default": "认真.png",
++                 "variants": [{"variant": "101", "file": "认真.png"}],
++                 "emotions": {"serious": "认真.png"}}}}
+     write(os.path.join(assets, "sprites", "index.json"), json.dumps(idx, ensure_ascii=False))
++    own_idx = os.path.join(char_dir, "portrait", "index.json")
+     r = SF.save_portrait("kaz001212.png", b"\x89PNGfake")
+     check("立绘写入成功", r.get("ok") and r.get("emotion") == "angry", repr(r))
+-    got = json.load(open(os.path.join(assets, "sprites", "index.json"), encoding="utf-8"))
+-    o = got["outfits"]["001"]
+-    check("emotions 补上 angry", o.get("emotions", {}).get("angry") == "kaz001212.png", repr(o.get("emotions")))
+-    check("variants 里也有", any(v["file"] == "kaz001212.png" for v in o.get("variants", [])))
+-    r2 = SF.save_portrait("kaz099115.png", b"\x89PNGfake")
+-    got2 = json.load(open(os.path.join(assets, "sprites", "index.json"), encoding="utf-8"))
++    check("按衣服名 + 表情名落盘",
++          r.get("outfit") == "旧衣服" and r.get("name") == "生气.png", repr(r))
++    check("文件落在角色的 portrait/旧衣服/",
++          os.path.isfile(os.path.join(char_dir, "portrait", "旧衣服", "生气.png")), repr(r))
++    got = json.load(open(own_idx, encoding="utf-8"))
++    o = got["outfits"]["旧衣服"]
++    check("emotions 补上 angry", o.get("emotions", {}).get("angry") == "生气.png", repr(o.get("emotions")))
++    check("variants 里也有", any(v["file"] == "生气.png" for v in o.get("variants", [])))
++    check("code 保留了", o.get("code") == "001", repr(o.get("code")))
++    # 同一套衣服再导入同一表情 → 不覆盖，名字加序号
++    r2 = SF.save_portrait("kaz001205.png", b"\x89PNGfake2")
++    check("同名表情自动加序号", r2.get("name") == "生气2.png", repr(r2))
++    # 新衣服：自带索引里没有这个编号 → 建一条「衣服099」
++    SF.save_portrait("kaz099115.png", b"\x89PNGfake3")
++    got2 = json.load(open(own_idx, encoding="utf-8"))
+     check("新衣服也能建条并映射 surprise",
+-          got2["outfits"]["099"]["emotions"].get("surprise") == "kaz099115.png", repr(got2["outfits"].get("099")))
++          got2["outfits"]["衣服099"]["emotions"].get("surprise") == "惊讶.png",
++          repr(got2["outfits"].get("衣服099")))
++    check("自带 assets/sprites/index.json 没被动过",
++          "衣服099" not in json.load(open(os.path.join(assets, "sprites", "index.json"),
++                                        encoding="utf-8"))["outfits"])
+ 
+     print("\n[7] synthesize 真的把导入的参考音频传给合成接口")
+     import urllib.parse as _up
+@@ -154,17 +168,21 @@ def main():
+ 
+     print("\n[8] 语音边界：依赖判断 / 启动失败复位 / 挂掉后自动重拉")
+     import urllib.error
+-    # 依赖：自带参考音频缺失时，只要导入过 char/voice 也算齐全
+-    real = {k: getattr(TTS, k) for k in ("API_PY", "PY", "GPT_W", "SOVITS_W", "REF_WAV")}
++    # 依赖：参考音频在角色 voice/ 里（按情绪分组）才算齐全
++    real = {k: getattr(TTS, k) for k in ("API_PY", "PY", "GPT_W", "SOVITS_W")}
+     for k in ("API_PY", "PY", "GPT_W", "SOVITS_W"):
+         setattr(TTS, k, write(os.path.join(tmp, "deps", k), b"x", binary=True))
+-    TTS.REF_WAV = os.path.join(tmp, "deps", "not_there.wav")
++    TTS._REFS_OVERRIDE = os.path.join(tmp, "no_refs")      # 分组目录不存在
+     check("导入过参考音频 → 依赖算齐全", TTS.available() is True)
+     for wav, _t in list(CR.voice_refs()):
+         os.remove(wav)
+     check("没参考音频 → 依赖不齐", TTS.available() is False)
++    TTS._REFS_OVERRIDE = refs_dir
+     for k, v in real.items():
+         setattr(TTS, k, v)
++    # 后面的合成测试要有一条参考音频（前面把导入的都删了）
++    write(os.path.join(refs_dir, "calm", "ref.wav"), b"RIFFtest", binary=True)
++    TTS.load_refs()
+ 
+     # 启动失败必须复位 _starting，否则之后永远「启动中」
+     old_avail = TTS.available
+@@ -189,11 +207,11 @@ def main():
+     TTS.synthesize("边界测试2", "zh", emo="neutral")
+     check("HTTP 错误不重拉（服务还活着）", TTS._ready is True, TTS.status())
+ 
+-    print("\n[9] 「查看文件」：没导入打开默认位置，导入后指到导入的文件")
++    print("\n[9] 「查看文件」：一律打开当前角色文件夹里的这一类（自包含）")
+     for k in ("prompt", "worldbook", "memory"):
+         p = SF.char_file(k, CR.TEXT_EXTS)
+         if p:
+-            os.remove(p)                       # 清掉前面写进去的，测「没导入」分支
++            os.remove(p)                       # 清掉前面写进去的，测「目录还是空的」分支
+     persona = write(os.path.join(tmp, "persona_core.txt"), "默认人设")
+     wbjson = write(os.path.join(tmp, "worldbook.json"), json.dumps({"entries": []}))
+     sess = os.path.join(tmp, "sessions")
+@@ -203,17 +221,21 @@ def main():
+     SF.set_default_paths(prompt=persona, worldbook=wbjson, memory=sess, voice=refs)
+ 
+     t = SF.open_target("prompt")
+-    check("提示词没导入→指默认人设", t["source"] == "default" and t["select"] == persona, t)
++    check("提示词没文件→开角色文件夹的 prompt/",
++          t["source"] == "empty" and t["folder"] == os.path.join(char_dir, "prompt"), t)
+     t = SF.open_target("worldbook")
+-    check("世界书没导入→指默认 json", t["source"] == "default" and t["select"] == wbjson, t)
++    check("世界书没文件→开角色文件夹的 worldbook/",
++          t["source"] == "empty" and t["folder"] == os.path.join(char_dir, "worldbook"), t)
+     t = SF.open_target("memory")
+-    check("记忆书没导入→开存档目录", t["source"] == "default" and t["folder"] == sess, t)
++    check("记忆书→开角色文件夹的 memory/",
++          t["source"] == "empty" and t["folder"] == os.path.join(char_dir, "memory"), t)
+     t = SF.open_target("voice")
+-    check("参考音频没导入→开 refs 目录", t["source"] == "default" and t["folder"] == refs, t)
++    check("参考音频→开角色文件夹的 voice/",
++          t["source"] == "empty" and t["folder"] == os.path.join(char_dir, "voice"), t)
+ 
+     SF.save_upload("prompt", "我的提示词.txt", "测试".encode("utf-8"))
+     t = SF.open_target("prompt")
+-    check("导入后→指导入的文件", t["source"] == "imported"
++    check("有了文件→在角色文件夹里选中它", t["source"] == "imported"
+           and os.path.basename(t["select"]) == "我的提示词.txt", t)
+ 
+     calls, opened = [], []
+@@ -226,7 +248,8 @@ def main():
+         check("explorer /select 选中文件",
+               bool(calls) and calls[0][0] == "explorer" and "/select," in calls[0][1], calls)
+         r = SF.open_folder("memory")
+-        check("目录型直接打开", r.get("ok") and opened and os.path.normpath(opened[0]) == os.path.normpath(sess),
++        check("目录型直接打开（角色文件夹）", r.get("ok") and opened
++              and os.path.normpath(opened[0]) == os.path.normpath(os.path.join(char_dir, "memory")),
+               (r, opened))
+     finally:
+         SF.subprocess.Popen, os.startfile = old_popen, old_start
+diff --git a/program/tools/test_char_wiring.py b/program/tools/test_char_wiring.py
+index bcd6c55..231cfe6 100644
+--- a/program/tools/test_char_wiring.py
++++ b/program/tools/test_char_wiring.py
+@@ -9,7 +9,7 @@
+ `/api/chat` 的 base_url 指到本地假模型，假模型把收到的 system prompt 原样记账，
+ 测试再断言里面有没有导入的内容。不花钱、不联网。
+ 
+-测试用 WA2_USER_DIR 把 char/ 指到临时目录，不碰运行时真正的导入文件。
++测试用 WA2_USER_DIR 把用户数据目录（characters/）指到临时目录，不碰运行时真正的导入文件。
+ """
+ import json
+ import os
+@@ -148,13 +148,13 @@ def main():
+                     break
+             return d, sys_msg
+ 
+-        print("[1] 没导入：人设还是 persona_core")
++        print("[1] 没导入：人设来自角色文件夹（自带那份已经复制进去）")
+         d, sys0 = chat()
+         check("对话能跑通", (d or {}).get("reply"), repr(d)[:300])
+         check("system 是原人设", "冬马和纱" in sys0, sys0[:200])
+         st0 = get_json(base + "/api/special/status")["files"]
+-        check("status：没导入时给的是默认文件",
+-              (st0.get("prompt") or {}).get("source") == "default", repr(st0))
++        check("status：指的是角色文件夹里的那份",
++              (st0.get("prompt") or {}).get("source") == "character", repr(st0))
+ 
+         print("\n[2] 导入提示词 → system 换成它")
+         persona = "测试提示词：你现在的名字叫测试和纱，说话必须带「测试」两个字。"
+@@ -180,7 +180,8 @@ def main():
+         print("\n[4] status 能看到生效的是哪份")
+         st = get_json(base + "/api/special/status")["files"]
+         check("prompt 文件", (st.get("prompt") or {}).get("file") == "测试提示词.txt", repr(st))
+-        check("prompt 标为已导入", (st.get("prompt") or {}).get("source") == "imported", repr(st))
++        check("prompt 标为角色文件夹里的那份",
++              (st.get("prompt") or {}).get("source") == "character", repr(st))
+         check("memory 文件", (st.get("memory") or {}).get("file") == "旧事.txt", repr(st))
+         check("worldbook 文件", (st.get("worldbook") or {}).get("file") == "设定.md", repr(st))
+         check("人设字数对得上", st.get("prompt_chars") == len(persona), repr(st))
+@@ -195,9 +196,11 @@ def main():
+               "【设定补充" in s_mem and "【原作里发生过的片段" in s_mem, s_mem[-700:])
+ 
+         print("\n[6] 删掉导入 → 回落到原人设")
++        active = (get_json(base + "/api/character/list") or {}).get("active") or "和纱"
++        cdir = os.path.join(tmp, "characters", active)
+         for kind, name in (("prompt", "测试提示词.txt"), ("memory", "旧事.txt"), ("worldbook", "设定.md")):
+             sub = {"prompt": "prompt", "memory": "memory", "worldbook": "worldbook"}[kind]
+-            os.remove(os.path.join(tmp, "char", sub, name))
++            os.remove(os.path.join(cdir, sub, name))
+         d, sys3 = chat()
+         check("回落成功", "冬马和纱" in sys3 and "测试提示词" not in sys3, sys3[:200])
+         check("记忆书也没了", "测试记忆" not in sys3)
+diff --git a/program/tools/test_memory_flow.py b/program/tools/test_memory_flow.py
+index 32ff5f5..3caae23 100644
+--- a/program/tools/test_memory_flow.py
++++ b/program/tools/test_memory_flow.py
+@@ -144,6 +144,9 @@ def main():
+     env["WA2_ASSETS_DIR"] = ASSETS
+     env["WA2_NO_MODELS"] = "1"
+     env["WA2_MEM_URL"] = "http://127.0.0.1:%d/v1" % fake_port   # 总结也走假模型，别烧真 token
++    # 这个测试只关心记忆书：关掉「关系阶段」的云端判断（否则历史够 40 轮时会另发一次分类请求，
++    # 把假模型记下的最后一条 system 换成分类用的提示词，断言就会偶发失败）
++    env["WA2_STAGE_EVERY"] = "100000"
+     proc = subprocess.Popen([PY, "main.py", "--serve-only", "--port", str(port)],
+                             cwd=ENV, env=env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

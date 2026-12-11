@@ -1,0 +1,73 @@
+# ===== 依赖与虚拟环境 =====
+build_env/
+*/venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# ===== 打包产物（几百 MB）=====
+release/
+*.exe
+*.zip
+
+# ===== 模型与权重（几十 GB）=====
+models/
+train/
+tts/
+语音训练集/
+dataset/
+
+# ===== 游戏素材（版权归 Leaf/Aquaplus，一律不入库）=====
+program/res/assets/
+game_pak/
+game_pak_preview/
+other/dev/
+
+# ===== 运行时产物 =====
+logs/
+*.log
+cache/
+config.json
+prefs.json
+memory.json
+ui2/
+# 角色资源（总角色文件夹 + 每个角色的立绘 / 提示词 / 世界书 / 记忆书 / 参考音频）
+characters/
+# 老版本的位置（已迁进 characters/，留着免得漏网）
+char/
+
+# 过程产物
+work/
+program/work_geom/
+
+# 使用者自行提供的数据（含他人作品内容，一律不入库）
+program/src/story_index.json
+program/src/story_index.json.gz
+program/src/story_index_v3.json.gz
+# 人设（persona.txt / persona_core.txt）与世界书（worldbook.json）
+program/src/persona/
+program/src/worldbook/
+# 旧位置，留着兼容
+program/src/worldbook.json
+program/src/persona*.txt
+program/src/fewshot.json
+
+
+# 备份文件
+*.bak
+*.bak.*
+
+# 自测 / 探针的临时目录（run_smoke.py 会把 TEMP 指到这里）
+program/work_scratch/
+
+# 角色包「上次导出目录」之类的状态文件（正常落在 build_env/ 里，工具在 src 下跑会写到 src/）
+char_pack.json
+
+# ===== 本地工作 AI 用的文档（只在开发机保留，不进公开仓库）=====
+other/docs/不要动.md
+other/docs/交接速览.md
+other/docs/新对话交接说明.md
+other/docs/交接日志.md
+other/docs/AI开发范式.md
+other/docs/安卓移植方案.md
+/AGENTS.md

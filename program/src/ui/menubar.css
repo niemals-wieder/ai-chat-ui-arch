@@ -1,0 +1,197 @@
+/* ============================================================
+   顶部菜单栏 = 窗口标题栏（无边框窗口专用）
+   ============================================================ */
+#menuBar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 4px 0 6px;
+  background: linear-gradient(180deg, #1b3a55, #102639);
+  border-bottom: 1px solid #2f6f96;
+  font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
+  font-size: 12px;
+  z-index: 2147483000;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-app-region: drag;
+}
+
+#menuBar .mbItem {
+  position: relative;
+  padding: 1px 10px;
+  color: #eaf6ff;
+  cursor: default;
+  border-radius: 2px;
+  -webkit-app-region: no-drag;
+}
+#menuBar .mbItem:hover,
+#menuBar .mbItem.open {
+  background: #2a6f9e;
+}
+#menuBar .mbSpacer { flex: 1; -webkit-app-region: drag; }
+
+/* 窗口按钮 */
+.mbWinBtn {
+  width: 40px;
+  height: 22px;
+  line-height: 30px;
+  text-align: center;
+  color: #cfe6f7;
+  cursor: default;
+  -webkit-app-region: no-drag;
+}
+.mbWinBtn:hover { background: #2a6f9e; }
+.mbWinBtn.mbClose:hover { background: #c0392b; color: #fff; }
+
+/* 下拉 */
+.mbMenu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 200px;
+  margin-top: 2px;
+  background: #f4f4f4;
+  border: 1px solid #8a8a8a;
+  box-shadow: 2px 2px 8px rgba(0,0,0,.5);
+  padding: 3px 0;
+  display: none;
+  z-index: 2147483001;
+  -webkit-app-region: no-drag;
+}
+.mbItem.open .mbMenu { display: block; }
+
+.mbMenu .mi-row {
+  padding: 5px 26px 5px 28px;
+  font-size: 12px;
+  color: #1c1c1c;
+  position: relative;
+  white-space: nowrap;
+  cursor: default;
+}
+.mbMenu .mi-row:hover { background: #3b8fd0; color: #fff; }
+.mbMenu .mi-row.checked::before {
+  content: "✓";
+  position: absolute;
+  left: 9px;
+  color: #1a6f3a;
+}
+.mbMenu .mi-row:hover.checked::before { color: #fff; }
+.mbMenu .mi-sep { height: 1px; margin: 3px 8px; background: #cfcfcf; }
+
+/* 「多角色」菜单里的剧情走向输入框（菜单里唯一能打字的地方）。
+   行本身不跟着菜单高亮，免得看着像可点的条目。 */
+.mbMenu .mi-row.mbDirRow { padding: 4px 8px 4px 12px; cursor: default; }
+.mbMenu .mi-row.mbDirRow:hover { background: transparent; color: #1c1c1c; }
+.mbMenu .mbDirLabel { font-size: 12px; color: #333; margin-right: 6px; }
+.mbMenu .mbDirInput {
+  width: 176px; box-sizing: border-box; padding: 2px 4px;
+  font: 12px/1.4 "Microsoft YaHei", "微软雅黑", sans-serif;
+  color: #1c1c1c; background: #fff; border: 1px solid #8a8a8a; outline: none;
+}
+.mbMenu .mbDirInput:focus { border-color: #3b8fd0; }
+.mbMenu .mi-row.has-sub::after {
+  content: "▸";
+  position: absolute;
+  right: 9px;
+}
+
+.mbSub {
+  position: absolute;
+  left: 100%;
+  top: -3px;
+  min-width: 170px;
+  background: #f4f4f4;
+  border: 1px solid #8a8a8a;
+  box-shadow: 2px 2px 8px rgba(0,0,0,.5);
+  padding: 3px 0;
+  display: none;
+}
+.mbMenu .mi-row.has-sub.open .mbSub { display: block; }
+
+body.mbOpen #stage { filter: brightness(.94); }
+
+/* 标题栏里的版本号 */
+.mbBuild {
+  font-size: 11px;
+  color: #ffd24a;
+  opacity: .85;
+  padding: 0 8px;
+  cursor: default;
+  -webkit-app-region: no-drag;
+  white-space: nowrap;
+}
+
+
+/* ===== 标题栏自动隐藏：鼠标不在顶部时收起 ===== */
+#menuBar {
+  transition: transform .22s ease, opacity .22s ease;
+  transform: translateY(0);
+  opacity: 1;
+}
+#menuBar.mbHidden {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+/* 顶部留一条 3px 的触发区，鼠标碰到就弹出来 */
+#mbHotZone {
+  position: fixed; left: 0; right: 0; top: 0; height: 3px;
+  z-index: 100000; -webkit-app-region: no-drag;
+}
+
+/* 标题栏：右侧不留内边距，窗口按钮紧贴边缘 */
+#menuBar { padding-right: 0 !important; }
+
+.mbWinBtn {
+  width: 46px;
+  height: 22px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+  color: #cfe6f7;
+  cursor: default;
+  -webkit-app-region: no-drag;
+  flex: 0 0 auto;
+}
+#menuBar .mbWinBtn:last-child { margin-right: 0; }
+.mbWinBtn:hover { background: #2a6f9e; }
+.mbWinBtn.mbClose:hover { background: #c0392b; color: #fff; }
+
+/* 拖动时降低重绘开销，减少迟滞 */
+body.mbDragging #stage { pointer-events: none; }
+body.mbDragging * { transition: none !important; animation: none !important; }
+
+.mbSub { max-height: 70vh; overflow-y: auto; }
+
+/* ============================================================
+   更新通知：贴在标题栏里，可点击
+   ============================================================ */
+#menuBar .upd {
+  -webkit-app-region: no-drag;
+  margin-right: 8px;
+  padding: 0 9px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffd66b, #f0a92e);
+  color: #3a2400;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 0 5px rgba(255, 190, 60, .45);
+  animation: updPulse 1.8s ease-in-out infinite;
+}
+#menuBar .upd:hover { filter: brightness(1.08); }
+#menuBar .upd.done { animation: none; opacity: .65; }
+@keyframes updPulse {
+  0%, 100% { box-shadow: 0 0 4px rgba(255, 190, 60, .30); }
+  50%      { box-shadow: 0 0 11px rgba(255, 210, 90, .85); }
+}

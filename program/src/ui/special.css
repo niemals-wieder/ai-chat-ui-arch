@@ -1,0 +1,598 @@
+/* 特别模式：两栏布局 + 百分比滑条 + 角色配置控件
+ *
+ * 左栏：存读档设置（4 个滑条，实时换算 token）+ 每轮消耗参考
+ * 右栏：角色名称（输入框 + 保存）、5 个配置项（底框就是文字的底）
+ *
+ * 滑条图 / 恢复默认按钮图由 tools/make_special_ui.py 从解包素材生成到
+ * res/assets/ui/special/；底框直接用 sys_04100 的四帧图集。
+ *
+ * 2026-12-02：内容搬进「系统设置 → OPTION 3」（index.html 的 #optContent3 > #spContent），
+ * 独立的特别模式界面已经删掉（标题页只把主菜单换成三个按钮，逻辑在 wt-nav.js）；这里只剩内容，
+ * 坐标原点变成 OPTION 3 内容区左上角（645.27 × 292.45），不再是整块 800×450 舞台。
+ * 左栏 300 宽 / 右栏 260 宽沿用了原来的列宽，实测两栏约 250 / 232 高，装得下内容区；
+ * 下拉面板展开再多约 44px，也还在 292 以内（ui_probe 读过矩形）。
+ */
+#spContent.spRoot {
+  position: absolute;
+  inset: 0;
+}
+#spContent .spCol {
+  position: absolute;
+  top: 10px;
+}
+#spContent .spLeft {
+  left: 11px;
+  width: 300px;
+}
+#spContent .spRight {
+  left: 381px;
+  width: 260px;
+}
+
+/* ---------- 分区标题 ---------- */
+#spContent .spTitle {
+  font-size: 15px;
+  color: #eaf7ff;
+  margin: 0 0 16px 0;
+}
+/* 第二个分区（每轮消耗参考）和上面隔开一点 */
+#spContent .spSet + .spTitle {
+  margin-top: 10px;
+}
+
+/* ---------- 恢复默认设置（sys_03030 的三帧，已经裁掉左边的 DEFAULT 字样） ---------- */
+#spContent .spReset {
+  position: absolute;
+  left: 74px;
+  top: 1px;
+  width: 84px;
+  height: 14px;
+  cursor: pointer;
+  background: url("assets/ui/special/reset_btn.png") 0 0 / 100% 300% no-repeat;
+}
+#spContent .spReset:hover {
+  background-position: 0 50%;
+}
+#spContent .spReset:active {
+  background-position: 0 100%;
+}
+
+/* ---------- 一行：左边标签，右边读数 ---------- */
+#spContent .spLine {
+  position: relative;
+  height: 13px;
+  margin: 0 0 4px 0;
+}
+#spContent .spLabel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 12px;
+  color: #cfe9f7;
+  white-space: nowrap;
+}
+#spContent .spVal {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 13px;
+  font-size: 12px;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* ---------- 滑条 ---------- */
+#spContent .spSet {
+  margin: 0 0 5px 0;
+}
+#spContent .spSlider {
+  position: relative;
+  height: 14px;
+  cursor: pointer;
+}
+#spContent .spTrack {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 14px;
+  background: url("assets/ui/special/slider_track.png") 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+#spContent .spSlider:hover .spTrack,
+#spContent .spSlider.dragging .spTrack {
+  background-image: url("assets/ui/special/slider_track_hover.png");
+}
+#spContent .spKnob {
+  position: absolute;
+  top: 2px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: url("assets/ui/special/slider_knob.png") 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* ---------- 每轮消耗参考（只读） ---------- */
+#spContent .spStat {
+  margin-bottom: 6px;
+}
+
+/* ---------- 角色：名称输入 + 保存 ---------- */
+#spContent .spNameRow {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 10px 0;
+}
+#spContent .spInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 18px;
+  padding: 0 6px;
+  font-size: 11px;
+  color: #eaf7ff;
+  background: rgba(4, 26, 46, .62);
+  border: 1px solid rgba(120, 205, 250, .35);
+  border-radius: 2px;
+  outline: none;
+}
+#spContent .spInput:focus {
+  border-color: rgba(170, 240, 255, .85);
+}
+/* 名字平时是字模；点一下才换成输入框，保存后又变回字模 */
+#spContent .spNameView {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 18px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-size: 12px;
+  background: rgba(4, 26, 46, .62);
+  border: 1px solid rgba(120, 205, 250, .35);
+  border-radius: 2px;
+  cursor: text;
+}
+#spContent .spNameView img {
+  height: 12px;
+  width: auto;
+}
+/* 保存按钮：和对话框的发送按钮同一套三帧图（btn_3state），文字用烤好的 sp_save_btn */
+#spContent .spSave {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  color: #eaf7ff;
+  font-size: 9px;
+  background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+}
+#spContent .spSave:active {
+  background-position: 0 50%;
+}
+#spContent .spSave.released {
+  background-position: 0 100%;
+}
+
+/* 已保存 / 换角色提示：绝对定位在标题行和「角色名称」之间的空档里，
+   出现时不挤压下面的控件，也不压在「切换角色 / 新建角色」两个按钮上 */
+#spContent .spSaved {
+  position: absolute;
+  right: 0;
+  top: 18px;
+  font-size: 11px;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+#spContent .spSaved.on {
+  opacity: 1;
+}
+
+/* ---------- 角色配置项：底框当框头，点一下往下滑出两个按钮 ---------- */
+#spContent .spItem {
+  position: relative;
+  margin: 0 0 6px 0;
+}
+#spContent .spHead {
+  position: relative;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  outline: none;
+}
+#spContent .spFrame {
+  position: absolute;
+  inset: 0;
+}
+#spContent .spItemLabel {
+  position: relative;
+  margin-left: 24px;
+  font-size: 12px;
+  color: #eaf7ff;
+  white-space: nowrap;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+/* 三角箭头：从底框上抠出来单独一张（tools/make_special_ui.py），
+   位置按它在原底框里的百分比定；点开时顺时针转 90°，尖端朝下 */
+#spContent .spArrow {
+  position: absolute;
+  left: 5.5%;          /* 原位 x 22/400 */
+  top: 28.125%;        /* 原位 y 9/32 */
+  width: 3%;           /* 12/400 */
+  height: 43.75%;      /* 14/32 */
+  transform-origin: 50% 50%;
+  transition: transform .2s ease;
+  pointer-events: none;
+}
+#spContent .spItem.open .spArrow {
+  transform: rotate(90deg);
+}
+/* 下拉面板：max-height 0 → 48，看起来就是从框里滑出来。
+   上下 padding 只在打开时加：box-sizing 也夹不住 padding/边框，
+   关着的时候留着会白占 10px，把下面的框顶开 */
+#spContent .spPanel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 0 8px 0 24px;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateY(-3px);
+  background: linear-gradient(180deg, rgba(6, 40, 62, .92), rgba(3, 22, 38, .94));
+  border-radius: 0 0 3px 3px;
+  transition: max-height .22s ease, opacity .16s ease,
+              transform .22s ease, padding .22s ease;
+}
+#spContent .spItem.open .spPanel {
+  padding-top: 5px;
+  padding-bottom: 5px;
+  max-height: 48px;
+  opacity: 1;
+  transform: none;
+}
+#spContent .spPanelBtns {
+  display: flex;
+  gap: 8px;
+}
+/* 面板底部那行「当前用的是哪个文件」—— 免得以为导入目录就是程序读取的位置 */
+#spContent .spPanelNow {
+  height: 11px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 9.5px;
+  color: #9fd8f5;
+  line-height: 1;
+}
+/* 面板里的按钮：和「保存」同一套三帧图，文字是烤好的 sp_btn_import / sp_btn_open */
+#spContent .spPanelBtn {
+  width: 106px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+}
+#spContent .spPanelBtn:hover {
+  background-position: 0 50%;
+}
+#spContent .spPanelBtn:active {
+  background-position: 0 100%;
+}
+#spContent .spPanelBtn img {
+  height: 10px;
+  width: auto;
+  display: block;
+  margin: 0 auto;
+  pointer-events: none;
+}
+
+#spContent .spFrameBase,
+#spContent .spFrameHover {
+  position: absolute;
+  inset: 0;
+  background-image: url("assets/ui/special/item_frame.png");
+  background-size: 100% 400%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+/* 第 3 帧：常态 */
+#spContent .spFrameBase {
+  background-position: 0 66.667%;
+}
+/* 第 4 帧：悬停黄框 / 按下时也保留 */
+#spContent .spFrameHover {
+  background-position: 0 100%;
+  opacity: 0;
+}
+#spContent .spHead:hover .spFrameHover,
+#spContent .spHead.down .spFrameHover {
+  opacity: 1;
+}
+/* 按下：第 2 帧换到最上面（黄框仍是上面那层） */
+#spContent .spHead.down .spFrameBase {
+  background-position: 0 33.333%;
+}
+
+/* ---------- 固定字模图（tools/bake_ui_text.py 烤的 sp_*.png） ----------
+   标题 15px，正文/读数 12px；数字和 ¥ . 用已有的 cost_* 素材，字母 token 用 cost_token */
+#spContent .spTitle img {
+  height: 15px;
+  width: auto;
+  display: block;
+}
+
+/* ---------- 「配置角色」标题右边：切换角色 / 新建角色 ----------
+   底板直接用对话界面发送按钮的三态图（btn_3state.png，100% 300%） */
+#spContent .spTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 16px 0;
+}
+#spContent .spTitleRow .spTitle {
+  margin: 0;
+}
+#spContent .spRoleBtns {
+  display: flex;
+  gap: 5px;
+}
+#spContent .spRoleBtn {
+  position: relative;
+  width: 46px;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  /* 导出 / 导入是动态文字（走 /api/text 字模），字号直接就是字模高度：
+     8.5px 和「切换角色 / 新建角色」那两张烤好的标签一样高 */
+  font-size: 8.5px;
+  letter-spacing: 1px;
+  color: #f4fcff;
+  text-shadow: 0 1px 2px rgba(0, 18, 36, .95);
+}
+#spContent .spRoleBtn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+  opacity: var(--ui-alpha, 1);
+  pointer-events: none;
+}
+#spContent .spRoleBtn:active::before {
+  background-position: 0 50%;
+}
+#spContent .spRoleBtn:hover {
+  filter: brightness(1.18);
+}
+#spContent .spRoleBtn img {
+  height: 8.5px;
+  width: auto;
+  display: block;
+  pointer-events: none;
+}
+#spContent .spLabel img,
+#spContent .spVal img,
+#spContent .spItemLabel img,
+#spContent .spSaved img {
+  height: 12px;
+  width: auto;
+  vertical-align: middle;
+}
+/* 「每轮 token 预估：」= sp_turn_pre + cost_token + sp_turn_post */
+#spContent .spTok {
+  height: 15px;
+  margin: 0 3px;
+}
+/* 读数里数字之间的空隙用 span 表示 */
+#spContent .spGap {
+  display: inline-block;
+  width: 4px;
+}
+#spContent .spSave img {
+  height: 9px;
+  width: auto;
+  display: block;
+  margin: 0 auto;
+  pointer-events: none;
+}
+/* ---------- 读数：数字用 cost_* 素材，符号是 sp_* ----------
+   cost_* 的字身只占画布的 62.5%，sp_* 占 87.5%，所以数字要放得比符号大一点，
+   两者看起来才一样高（布局那几条已经并进上面 .spVal 的规则里） */
+#spContent .spVal img {
+  height: 16px;
+  width: auto;
+}
+#spContent .spVal img.sym {
+  height: 12px;
+}
+
+/* ---------- 角色切换面板 ----------
+   内容区搬进 OPTION 3 之后，这个浮层仍要盖住整个舞台（不是只盖 645×292 的内容区），
+   否则设置页的标签还能点到。position:fixed 的包含块是带 transform 的 #stage，
+   所以它铺满的就是 800×450 舞台。 */
+#spContent .spCharPick {
+  position: fixed; inset: 0; z-index: 400;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(0, 6, 14, .58);
+}
+#spContent .spCharPick.show { display: flex; }
+/* 标题在框外；列表在框内滚动；取消也在框外，避免压住边框花纹 */
+#spContent .spcpWrap {
+  display: flex; flex-direction: column; align-items: center;
+  width: 400px; max-height: 84vh;
+}
+#spContent .spcpBox {
+  position: relative;
+  width: 100%; aspect-ratio: 544 / 216; box-sizing: border-box;
+  display: flex; flex-direction: column; overflow: hidden;
+  /* 原版底框 sys_00100（544x216）：元素强制同比例 + 图片 100% 100% = 等比缩放，不失真 */
+  background: url("assets/ui/sys_00100.png") center / 100% 100% no-repeat;
+  padding: 32px 41px 29px;
+  color: #eaf7ff; font-family: "Microsoft YaHei", "Droid Sans Fallback", sans-serif;
+}
+#spContent .spcpTitle {
+  display: block; height: 14px; width: auto;
+  margin: 0 auto 6px;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.8));
+}
+/* 导出模式下标题换成动态文字（「选择要导出的角色」），由 sp-char.js 用字模渲染。
+   字号 14px = 字模高度，和烤好的「切换角色」标题（14px）一样高 */
+#spContent .spcpTitleText {
+  font-size: 14px;
+}
+#spContent .spcpTitleText img {
+  height: 14px; width: auto; display: block; margin: 0 auto;
+}
+#spContent .spcpList {
+  display: flex; flex-direction: column; gap: 4px; align-items: center;
+  justify-content: safe center;   /* 少角色时居中，多角色时从顶部开始滚 */
+  flex: 1 1 auto; min-height: 0; padding: 2px 4px;
+  overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: thin; scrollbar-color: rgba(120,210,255,.55) rgba(8,40,64,.35);
+}
+#spContent .spcpList::-webkit-scrollbar { width: 5px; }
+#spContent .spcpList::-webkit-scrollbar-track { background: rgba(8,40,64,.35); border-radius: 3px; }
+#spContent .spcpList::-webkit-scrollbar-thumb { background: rgba(120,210,255,.55); border-radius: 3px; }
+#spContent .spcpList::-webkit-scrollbar-thumb:hover { background: rgba(150,230,255,.75); }
+#spContent .spcpItem {
+  position: relative;
+  flex: 0 0 auto;             /* 不许被压扁：装不下就滚动 */
+  /* 原版条目底板 sys_00110：烘成三段（左右帽 + 中间段），
+     左右帽原样、中间段横向拉长，高度都是 30，所以不变形也不露白 */
+  width: 300px; height: 30px; box-sizing: border-box;
+  border: 0;
+  background-color: transparent;   /* 不要 button 默认白底 */
+  background-image:
+    url("assets/ui/text/sp_bar_left.png"),
+    url("assets/ui/text/sp_bar_right.png"),
+    url("assets/ui/text/sp_bar_mid.png");
+  background-repeat: no-repeat;
+  background-position: left center, right center, left 14px center;
+  background-size: 14px 30px, 14px 30px, calc(100% - 28px) 30px;
+  color: #eaf7ff; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  appearance: none; -webkit-appearance: none;
+}
+#spContent .spcpItem:hover {
+  filter: brightness(1.15) drop-shadow(0 0 6px rgba(120,225,255,.5));
+}
+#spContent .spcpItem:not(.active) { opacity: .62; }
+#spContent .spcpItem:not(.active):hover { opacity: 1; }
+#spContent .spcpItem.active {
+  filter: brightness(1.22) drop-shadow(0 0 9px rgba(135,235,255,.8));
+}
+#spContent .spcpName {
+  font-size: 13px; line-height: 1; letter-spacing: 2px;
+  color: #f2fcff; text-shadow: 0 1px 3px rgba(0,12,24,.95);
+}
+#spContent .spcpName img { height: 13px; width: auto; display: block; pointer-events: none; }
+#spContent .spcpMsg {
+  height: 32px; display: flex; align-items: center; justify-content: center;
+  color: #bfe6f7; font-size: 11px;
+}
+#spContent .spcpCancel {
+  margin: 10px auto 0;
+  width: 76px; height: 18px; padding: 0; box-sizing: border-box;
+  background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+  border: 0; cursor: pointer; isolation: isolate; display: block;
+}
+#spContent .spcpCancel:active { background-position: 0 50%; }
+#spContent .spcpCancel:hover { filter: brightness(1.12); }
+#spContent .spcpCancel img {
+  height: 8px; width: auto; display: block; margin: 0 auto; pointer-events: none;
+}
+
+/* ---------- 角色模型对话框（配置角色模型 → 聊天模型 / 语音模型） ----------
+   底板 sys_00100；输入框 sys_00110 用九宫格（只拉中间，边框不变形）；
+   三个按钮在每行右侧，底部一个退出。 */
+#spModelDlg {
+  position: fixed; inset: 0; z-index: 90;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(2, 8, 16, .55);
+}
+#spModelDlg.show { display: flex; }
+#spModelDlg .spmdWrap {
+  position: relative;
+  width: 560px;
+  padding: 30px 34px 20px;
+  box-sizing: border-box;
+  background: url("assets/ui/sys_00100.png") center / 100% 100% no-repeat;
+}
+#spModelDlg .spmdTitle {
+  text-align: center; margin-bottom: 16px;
+  height: 17px; display: flex; align-items: center; justify-content: center;
+}
+#spModelDlg .spmdTitle img { height: 15px; width: auto; }
+#spModelDlg .spmdRow { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+#spModelDlg .spmdLabel { width: 66px; flex: 0 0 auto; display: flex; align-items: center; }
+#spModelDlg .spmdLabel img { height: 11px; width: auto; }
+/* 输入框：九宫格（30/40 是源图 sys_00110 的边框厚度，11/14 是显示厚度） */
+#spModelDlg .spmdField {
+  flex: 1 1 auto; height: 34px;
+  display: flex; align-items: center;
+  box-sizing: border-box;
+  border-style: solid; border-width: 11px 14px;
+  border-image: url("assets/ui/sys_00110.png") 30 40 30 40 fill / 11px 14px / 0 stretch;
+  background: none;
+}
+#spModelDlg .spmdInput {
+  width: 100%; height: 100%;
+  padding: 0 4px; box-sizing: border-box;
+  background: none; border: 0; outline: none;
+  color: #eaf9ff; font-family: inherit; font-size: 11px; letter-spacing: .4px;
+}
+#spModelDlg .spmdFieldPlain {
+  border-image: none; border-width: 0; padding-left: 6px;
+  color: #bfefff; font-size: 11px;
+}
+#spModelDlg .spmdStatus { height: 15px; font-size: 10px; margin: 2px 0 4px 76px; }
+#spModelDlg .spmdFoot { display: flex; justify-content: center; margin-top: 2px; }
+#spModelDlg .spmdBtn {
+  position: relative; isolation: isolate;
+  flex: 0 0 auto; width: 86px; height: 24px; padding: 0;
+  border: 0; background: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+#spModelDlg .spmdBtn::before {
+  content: ""; position: absolute; inset: 0; z-index: 0;
+  background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+  pointer-events: none;
+}
+#spModelDlg .spmdBtn:hover::before { background-position: 0 50%; }
+#spModelDlg .spmdBtn:active::before { background-position: 0 100%; }
+#spModelDlg .spmdBtn img { position: relative; z-index: 1; height: 11px; width: auto; pointer-events: none; }
+#spModelDlg .spmdExit { width: 96px; }
+
+/* 输入框的字模占位：覆盖在 input 上，空且有焦点时隐藏 */
+#spModelDlg .spmdField { position: relative; }
+#spModelDlg .spmdPh {
+  position: absolute; left: 20px; top: 50%; transform: translateY(-50%);
+  pointer-events: none; opacity: .72;
+  height: 10px; width: auto; max-width: none;
+}
+
+/* ---------- 按钮悬停变黄线（btn_3state 第 2 帧） ---------- */
+#sendBtn:hover::before,
+#thinkBtn:hover::before { background-position: 0 50%; }
+#sendBtn:active::before,
+#thinkBtn:active::before { background-position: 0 100%; }
+#spContent .spSave:hover { background-position: 0 50%; }
+#spContent .spSave:active { background-position: 0 100%; }
+#spContent .spRoleBtn:hover::before { background-position: 0 50%; }
+#spContent .spRoleBtn:active::before { background-position: 0 100%; }

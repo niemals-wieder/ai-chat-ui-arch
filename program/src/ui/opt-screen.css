@@ -1,0 +1,52 @@
+/* ================= 用游戏原图替换自绘样式 ================= */
+
+/* ===== 按游戏原图测量值精确对齐 (1280x720 -> 800x450 除以 1.6) ===== */
+.uiHead { height: 25px !important; }
+.uiFoot { height: 28px !important; }
+.uiLogo {
+  left: 21px !important; top: 8px !important;
+  width: 227px !important;
+}
+
+/* ===== 底栏高度 ===== */
+.uiFoot { height: 35px !important; }
+
+/* 底栏两侧文字(用伪元素, 保证出现) */
+#optScreen .uiFoot::before {
+  content: "Extended Winter";
+  position: absolute; left: 12px; bottom: 8px;
+  font-size: 9px; color: #cfeeff; letter-spacing: .3px;
+  text-shadow: 0 1px 2px rgba(0,10,24,.95);
+}
+#optScreen .uiFoot::after {
+  content: "DEFAULT        恢复默认设置          EXIT";
+  position: absolute; right: 12px; bottom: 8px;
+  font-size: 9px; color: #cfeeff; white-space: pre;
+  text-shadow: 0 1px 2px rgba(0,10,24,.95);
+}
+/* ===== 用游戏原图拼装 OPTION 界面 ===== */
+.optPageBar { position: absolute; right: 14px; top: 42px; width: 472px; height: 60px; pointer-events: none; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* 滑块: 更细的格子 */
+
+
+/* 底栏左侧 BGM 名 */
+
+
+/* OPTION3 标题与字段标签的字模：标题 12px、标签 11px（按 32/30 换算） */
+#optScreen .o3title img { height: 13px !important; width: auto !important; display: block; }
+#optScreen .o3label img { height: 12px !important; width: auto !important; display: inline-block; vertical-align: middle; }

@@ -1,0 +1,4479 @@
+diff --git a/README.md b/README.md
+index 48b9c7e..4539ca1 100644
+--- a/README.md
++++ b/README.md
+@@ -28,6 +28,23 @@
+ > **非官方、非商业、个人技术验证项目。**
+ > 本仓库**只包含源代码与文档**：不含任何游戏素材，不含任何模型权重，不含游戏本体。
+ 
++## 2026-12-02-18:27:36更新（2026-12-02.2：特别模式改版 / 电子小说·Voice Drama 两页 / exe 也能打补丁）
++
++- **特别模式改版**：配置内容移到**设置 → OPTION 3**；标题页点「特别模式」原地换成
++  `电子小说 / Voice Drama / 返回` 三个按钮（不再跳设置），按钮字图改用真素材（`T0100`）；
++  「选择分支」按钮改用固定字模。
++- **电子小说 / Voice Drama 两页**（照原版截图排）：电子小说 = 两列标题（左 5 / 右 4）
++  + 底部菜单 `继续游戏 / 系统设置 / 返回`；Voice Drama = 六篇单列居中 + `系统设置 / 返回`；
++  列表从标题 logo 下面开始、不压 logo，两页「返回」同一行。
++- **更新能力重做**：打包版也能「点一下自动更新」（下载新整包 → 退出 → 替换 → 重启，用户数据不动）；
++  没更新每次启动都提醒、右键可忽略；本地领先远端不再误判失败。
++- **exe 也能打补丁**：打包入口换成 `launcher.py`、代码外置到包内 `program/src`，
++  新增 `patchkit.py`（内置 unified diff，不依赖 git）+ `POST /api/patch/apply`；
++  更新/打补丁后**界面文件一起更新**，更新能力自身不会被公开代码覆盖。
++- 自测 `run_smoke.py` 67 项全过（新增打补丁器 18 项）。完整日志见
++  [`other/docs/更新日志_2026-12-02_18-27-36.md`](other/docs/更新日志_2026-12-02_18-27-36.md)，
++  补丁见 [`other/docs/patches/2026-12-02_18-27-36_更新补丁.patch`](other/docs/patches/2026-12-02_18-27-36_更新补丁.patch)。
++
+ ## 2026-12-02-04:17:31更新（2026-12-02.1：剧情重演 / 回想字模 / 语音缓存与停顿 / 中日双语切换）
+ 
+ - **存档内剧情重演**：回想里点某一句即可回看已发生的剧情（单步 / 自动 / 快进），
+diff --git a/other/docs/更新日志_2026-12-02_18-27-36.md b/other/docs/更新日志_2026-12-02_18-27-36.md
+new file mode 100644
+index 0000000..cea35d5
+--- /dev/null
++++ b/other/docs/更新日志_2026-12-02_18-27-36.md
+@@ -0,0 +1,75 @@
++# 更新日志 · 2026-12-02（2026-12-02.2）
++
++> 从上次 GitHub 更新（`4b7abbd`，2026-12-02.1）到本版之间的全部改动。
++> 本版重点：**特别模式改版**（配置挪进设置 OPTION 3、标题页原地子菜单、电子小说 / Voice Drama 两页
++> 照原版截图排）、**选择分支固定字模**、**更新能力重做**（打包版一键更新 / exe 也能打补丁 /
++> 更新完界面文件一起更新）。
++
++## 一、特别模式改版（设置 → OPTION 3 + 标题页原地菜单）
++
++- 特别模式的**配置内容**（4 个记忆参数滑条、每轮消耗估算、角色切换/新建、5 类资源导入、
++  角色模型对话框）移到 **设置界面 OPTION 3**（`#optContent3`）；特别模式自己的界面保留但清空。
++- 标题页点「特别模式」不再是跳设置，而是**把主菜单原地换成三个按钮**：
++  `电子小说` / `Voice Drama` / `返回`（同一套底框/悬停/点击音效）。
++- 三个按钮的文字图改成从**运行时补丁字模图集**（`T0100`）裁真素材，由
++  `tools/make_menu_assets.py` 生成 `assets/menu/{novel,voice,back,…}*`；找不到图集时回退现烘字模。
++- 三个按钮**底框和文字对齐**（200px 底框居中、文字居中）。
++- 「选择分支」按钮改用**固定字模** `assets/menu/log_choice.png`（不再现烘，避免字宽抖动）。
++
++## 二、电子小说 / Voice Drama 两页（照原版 Special Contents 截图排）
++
++- 点「电子小说」→ 原地换成 `#novelMenu`：**两列标题**（左列 5 部 / 右列 4 部，列中心 x=264 / 560）
++  + 底部居中菜单列 `继续游戏 / 系统设置 / 返回`（继续游戏 = 开读档界面，系统设置 = 开设置）。
++- 点「Voice Drama」→ 原地换成 `#vdMenu`：六篇**单列居中**（x=400）+ 底部菜单列 `系统设置 / 返回`，
++  两页的「返回」在同一行。
++- 列表从标题 logo **实心图形下面**开始（舞台 `top:226`，实心底 ≈196），不压 logo；
++  字图 15px、行距：小说 8px / Voice Drama 4.5px；底部菜单列与主菜单同一条 x 线（底框中心 405.2）。
++- 条目现在**只放按钮**（点了只有点击音），内容（小说/广播剧本体、标题解说条）以后接。
++- 逻辑在 `wt-nav.js`：`titlePage("main"|"special"|"novel"|"vd")` 原地换显示，ESC 逐级退。
++
++## 三、更新机制（本版重点）
++
++- **打包版也能「点一下自动更新」**：下载新整包 zip → 退出 → 批处理替换（排除 `characters/`、
++  `config.json`、`prefs/memory/fewshot.json`、`logs/`、`cache/`、`update_seen.json`）→ 自动重启；
++  前端显示「新版本已就绪，正在退出并替换文件…」。
++- **更新提示**：打包版没更新就**每次启动都提醒**；右键提示条 = 忽略这个版本；
++  点开下载页不再算「已提示」（之前点一次就再也不弹）。
++- **本地领先远端不算失败**：源码安装本地有未推提交、远端没新东西时直接报「已是最新」，
++  不再白跳下载页。
++- **exe 也能打补丁**（`other/docs/patches/*.patch`）：
++  - 打包入口换成 `program/src/launcher.py`，**代码外置**到包内 `program/src`（依赖仍烘在 exe），
++    启动时优先加载磁盘源码 → 补丁改得动代码；
++  - 新模块 `program/src/patchkit.py`：内置 unified diff 打补丁器，**不依赖 git / patch.exe**，
++    支持改 / 新增 / 删除、行号偏移容错，**先全部算完再落盘**（有一个对不上就整体失败、一个文件都不改）；
++  - 新接口 `POST /api/patch/apply`：body 三选一 `{"url"}` / `{"file"}` / `{"text"}`；
++    打之前备份到 `work_scratch/patch_backup_<时间>/`，打完自动重启。
++- **更新完界面文件也要更新**：程序界面在 `_internal/ui2`，只换 `program/src` 会出现
++  「后端到新版、环境设置里却没有新项」——现在 `updater.mirror_ui()` 在更新/打补丁后
++  把 `program/src/ui/*` 同步进 `ui2`（不碰 `ui2/assets` 素材）。
++- **更新能力自己不被覆盖**：一键更新拉的是 GitHub 公开代码，打包时把
++  `updater.py / api_update.py / patchkit.py` 另存到 `<包>/update_keep/`，launcher 永远优先加载这份；
++  更新后的公开版 `main.py` 若没有 `/api/patch/apply` 路由，launcher 启动时补回去。
++
++## 四、打包与发布
++
++- `tools/build_portable.py`：入口改 `launcher.py`，产物里带 `program/src`、`program/tools`、
++  `other/docs` 和 `update_keep/`；排除 `config.json`、`story_index*.gz`、`prefs/memory/fewshot`、
++  `other/docs/examples`，以及 `tools` 里的 `test_*.py`（测试脚本里的假 key 会让密钥扫描中止打包）。
++- 打包脚本在 GBK 控制台下打印 `✗` 会崩，已修（stdout 重配 utf-8）。
++
++## 五、自测
++
++- 新增 `tools/test_patchkit.py`（18 项：改 / 新增 / 删除、上下文不符不落盘、行号偏移、`..` 拒绝）。
++- `tools/test_update.py` 扩充：打包版两种形态（源码版 / 老形态）断言、`apply_patch_text` 备份与失败不落盘；
++  `run_smoke.py` 共 **67 项全过**。
++- 真 exe 端到端验过：
++  - 一键更新：11-23.2 源码版包 → 12-02.1，`program/src/version.py` 变了、
++    `_internal/ui2/menubar.js` 出现「文本语言（对话框/回想）」、`mode` 仍 `portable-src`、
++    `/api/patch/apply` 路由还在；
++  - 打补丁：给包内 `program/src/version.py` 打补丁 → 重启后版本号变成补丁里的值。
++- 界面排布用 `tools/ui_probe.py` 真 WebView2 量（不截图）：两页返回同一行、列表不压 logo、
++  列中心 264/560、菜单列和主菜单同一条线、交互链路全通。
++
++## 六、版本
++
++- `version.json` / `program/src/version.py` → **2026-12-02.2**。
+diff --git a/other/docs/架构/00_总览.md b/other/docs/架构/00_总览.md
+index 9176726..3a81019 100644
+--- a/other/docs/架构/00_总览.md
++++ b/other/docs/架构/00_总览.md
+@@ -7,10 +7,11 @@
+ 
+ ```
+ ┌──────────── WebView2 窗口（无边框）────────────┐
+-│  index.html  ── 7 个界面（标题/对话/回想/存档/设置/特别/博客）
++│  index.html  ── 标题/对话 + 4 个浮层（存读档/设置/回想/记忆书）
+ │    game.js      对话演出、打字机、立绘、回想、请求
+-│    special.js   特别模式：参数、角色、语音、世界书
+-│    opt.js       设置：模型/连接/选项
++│    special.js   特别模式内容：参数、角色、语音、世界书（挂在设置页 OPTION 3；
++│                 标题页「特别模式」= 主菜单换成电子小说/Voice Drama/返回 三个按钮）
++│    opt.js       设置：模型/连接/选项（OPTION 1/2 控件 + OPTION 3 挂特别模式内容）
+ │    screens.js   界面开关、右键/ESC、通用退出
+ │    savepages.js 存读档
+ │    menubar.js   顶部菜单（场景/服装/时期/窗口）
+diff --git a/other/docs/架构/01_后端与接口.md b/other/docs/架构/01_后端与接口.md
+index 6a02c7a..1f2de41 100644
+--- a/other/docs/架构/01_后端与接口.md
++++ b/other/docs/架构/01_后端与接口.md
+@@ -41,7 +41,8 @@
+ | `/api/hotreload` | 素材热重载状态（GET）/ 开关（POST `{"on":0/1}`）；前端每 4 秒问一次 `gen` |
+ | `/api/assets/wizard` | 素材导入向导数据（`api_wizard.build`，`?refresh=1` 现扫） |
+ | `/api/cleanup` | 数据清理入口（#17，`api_cleanup.py`）：`GET` 概览（各项体积 + 角色列表）；`POST /api/cleanup/cache` 按项清缓存、`/export` 打 zip（默认脱敏、不带对话）、`/character` 把角色挪进 `characters/_deleted/`（`confirm` 必须是角色名） |
+-| `/api/update`、`/api/update/{apply,status}` | 更新：`GET` 查远端版本并告知能不能自动更新（`auto/mode`）；`POST /apply` 后台开始一键更新；`GET /status` 轮询进度。实现见 `updater.py`：有 `.git` 走 `git fetch + reset --hard`，否则下载 codeload 的 master 快照只覆盖代码/文档白名单（见 `WL_DIRS/WL_FILES`），**不碰 `build_env/`（角色/存档/缓存/venv）、`res/`、`logs/`**；覆盖前备份到 `program/work_scratch/update_backup_<时间>/` |
++| `/api/patch/apply` | 打补丁（`POST {url|file|text}`）：把 `other/docs/patches/*.patch` 那种 unified diff 打到源码上。源码版便携包（包内有 `program/src`）打到包内源码、打完自动重启；源码安装打到仓库。`patchkit.py` 内置 applier（不依赖 git / patch.exe），先备份到 `work_scratch/patch_backup_<时间>/`，任一个文件上下文对不上就整体失败、一个文件都不改。老形态 exe（代码全在 exe 里）直接拒绝 |
++| `/api/update`、`/api/update/{apply,status,ack,changelog}` | 更新：`GET` 查远端版本并告知能不能自动更新（`auto/mode`）；`POST /apply` 后台开始更新；`GET /status` 轮询进度；`POST /ack` 右键「忽略这个版本」用（只有它写 ack）；`GET /changelog?from=&to=` 更新完成弹窗用。实现见 `updater.py`：源码安装有 `.git` 走 `git fetch + reset --hard`，否则下载 codeload 的 master 快照只覆盖代码/文档白名单（`WL_DIRS/WL_FILES`）；**源码版便携包**（exe + 包内 `program/src`，`mode=portable-src`）也走同一条快照下载（几 MB，不用整包换）；老形态 exe（`mode=portable`）只能整包自更新（`apply_portable()`，需 `portable_url`）。提示策略见 `api_update.py` 顶部（打包版没更新就每次启动都提醒）。 |
+ | `/api/choice` | 选择分支（`api_choice.py`）：`POST {count, messages, have?}` → `{ok, options[], count, have, generated}`。只看最近 8 条对话，让模型给 2~5 个玩家可选项；选项数量由界面设置 `prefs.choiceCount` 决定（默认 2，范围 2~5）。**同一对话点不重复生成**（2026-11-22）：前端按对话点缓存（`wt-choices.js` 的 `historyKey()` = 历史条数 + 最后一条内容），关掉不选再打开直接复用、不发请求；数量从 2 改成 5 时把已有的 `have` 带上，后端只补差额 `count-len(have)` 并让模型别重复，`generated` 就是这次真正新生成的条数（0 = 全部命中缓存） |
+ 
+ ## 改接口的步骤
+diff --git a/other/docs/架构/05_前端界面.md b/other/docs/架构/05_前端界面.md
+index 2c84316..32ea970 100644
+--- a/other/docs/架构/05_前端界面.md
++++ b/other/docs/架构/05_前端界面.md
+@@ -1,19 +1,54 @@
+ # 05 · 前端界面
+ 
+-> 前端是「一张 index.html + 7 个界面 div + 一堆各自负责的 js/css」。
++> 前端是「一张 index.html + 4 个浮层界面 div + 一堆各自负责的 js/css」。
+ > 改界面先看 `index.html` 的结构，再去改对应 js，**别去读 game.js 全文（68 KB）**。
+ 
+ ## 界面（`index.html` 里的 .uiScreen）
+ 
+ | id | 界面 | 主 js |
+ |---|---|---|
+-| `titleScreen` | 标题 + 主菜单 | `game.js` |
++| `titleScreen` | 标题 + 主菜单（还有特别模式子菜单 `#specialMenu`、电子小说页 `#novelMenu`、Voice Drama 页 `#vdMenu`） | `game.js` + `wt-nav.js` |
+ | `gameScreen` | 对话（立绘、文本框、按钮） | `game.js` |
+ | `blogScreen` | 回想 | `game.js` |
+ | `saveScreen` | 存读档 | `savepages.js` + `savetabs4.js` |
+-| `optScreen` | 设置（模型/连接/选项） | `opt.js` |
+-| `specialScreen` | 特别模式（参数/角色/语音） | `special.js` |
+-| `spCharPick` | 角色切换面板（特别模式内浮层） | `special.js` |
++| `optScreen` | 设置（模型/连接/选项；OPTION 3 = 特别模式的配置内容） | `opt.js` |
++| `memScreen` | 记忆书查看 | `mem-screen.js` |
++
++**特别模式（2026-12-02 改版）**：没有独立界面了，全是标题页原地换菜单。
++
++- 标题页点「特别模式」= 把主菜单**原地换成** `#specialMenu` 三个按钮：
++  `电子小说` / `Voice Drama` / `返回`（换回主菜单）。
++- 点「电子小说」→ 换成 `#novelMenu`：**照原版 Special Contents 截图排**——
++  两列标题（左列 5 部 / 右列 4 部，列中心 x=264 / 560）+ 底部居中菜单
++  `继续游戏 / 系统设置 / 返回`（继续游戏 = 开读档界面，系统设置 = 开设置）。
++- 点「Voice Drama」→ 换成 `#vdMenu`：六篇**单列居中**（中心 x=400）+ 底部居中菜单
++  `系统设置 / 返回`；两页的「返回」在同一行。
++  两页的标题按钮现在**只放按钮**（点了只有点击音），对应的内容以后接。
++- 坐标（相对 800×450 舞台）：
++  · 列表 `top:226`，从标题 logo **实心部分**下面开始（logo 元素 50.4~255.5，
++    实心底 ≈196），实测离实心 logo 还有 ~29px，不压 logo；
++  · 列表字图 15px、行距：小说 8px、Voice Drama 4.5px；
++  · 底部菜单列 `left:305.2`、宽 200（和主菜单一条线，底框中心 405.2）：
++    小说页 3 格从 y=337 开始（返回 y≈382.6），VD 页 2 格从 y=359.8 开始（返回同一行）。
++- 特殊模式子菜单（`#specialMenu` 那三个按钮）的「返回」仍然和主菜单 `结束游戏`
++  **同一格**：`position:absolute; left:-62px; top:127px`（相对子菜单 nav）。
++- 三页菜单共用同一套按钮底框 CSS（`game450.css` 里 `#mainMenu, #specialMenu` 一起写；
++  两页列表用 `#novelMenu .col button::before, #vdMenu .col button::before`：底框按字宽往两边各撑 28px；
++  底部菜单列 `.pagemenu button::before` 用和主菜单一样的 200px）：
++  底框 `menu_strip_off/on.png`（原版 T0101）、悬停换金色字、点击音效走 `sound.js` 的
++  全局委托。按钮文字是**贴图**，由 `tools/make_menu_assets.py` 从解包素材
++  **T0100**（WA2 Special Contents 的菜单字图集，800×1040：左列常态白字 / 右列悬停金字，
++  汉化补丁版行号 1=电子小说、2=Voice Drama、22=返回；小说 6/24/7/10/8/11/9/12/10、
++  Voice Drama 13~18、系统设置 21）裁出来，存成 `assets/menu/{novel,voice,back,n0..n8,v0..v5,sopt}*`；
++  找不到 T0100 时三个主按钮回退用补丁字模现烘（列表是日文标题，跳过）。
++- 逻辑在 `wt-nav.js`：`titlePage("main"|"special"|"novel"|"vd")` 原地换显示，
++  ESC 逐级退（列表 → 子菜单 → 主菜单），回标题一律回主菜单。
++  `__openSpecial / __openNovel / __openVD` 供 `#special / #novel / #vd` 调试路由和
++  `ui_snap` 的 `special / novel / vd` 三个快照用。
++- 配置内容（4 个记忆参数滑条、每轮消耗估算、角色切换/新建、五类资源导入、
++  角色模型对话框）在**设置 → OPTION 3**：`#optContent3 > #spContent`（`.spRoot`），
++  样式 `special.css`、逻辑 `special.js`。`opt.js` 切标签时调 `__spEnter / __spLeave`；
++  `spCharPick`（角色切换浮层）在 `#spContent` 里，`position:fixed` 铺满整个舞台。
+ 
+ ## js 分工
+ 
+@@ -21,8 +56,9 @@
+ |---|---|
+ | `game.js`（68 KB） | 对话演出核心：发请求、解析标签、打字机、立绘切换、回想、滚轮/右键、翻页图标、音量 |
+ | `menubar.js` | 顶部菜单：场景/服装/时期、窗口按钮、拖拽 |
+-| `special.js` | 参数滑条、角色切换/新建、世界书/语音/立绘配置、花费预估 |
+-| `opt.js` | 设置页：模型、base_url、连接测试 |
++| `wt-nav.js` | 标题页几页菜单（`titlePage`：主菜单 / 特别模式 / 电子小说 / Voice Drama）、ESC 回标题、工具栏按钮 |
++| `special.js` | 特别模式的内容（在设置页 OPTION 3 的 `#spContent` 里）：参数滑条、角色切换/新建、世界书/语音/立绘配置、花费预估；`__spEnter/__spLeave` 由 `opt.js` 切标签时调 |
++| `opt.js` | 设置页：OPTION 1/2 的控制项、标签切换；切到 OPTION 3 时挂上特别模式内容 |
+ | `screens.js` | `__showUIScreen/__hideUIScreen/__closeScreens/__closeTopScreen`：所有浮层的统一开关 |
+ | `savepages.js` | 存档网格、缩略图、页签 |
+ | `uitext.js` | 把中文文本换成字模图（`/api/text`） |
+@@ -41,11 +77,11 @@
+ 
+ | 文件 | 管什么 |
+ |---|---|
+-| `game450.css` | 舞台基准（800×450）、对话界面、回想、翻页图标 |
++| `game450.css` | 舞台基准（800×450）、标题菜单（主菜单 + 特别模式子菜单共用的按钮样式）、对话界面、回想、翻页图标 |
+ | `screens-base.css` | 界面通用壳（顶栏、EXIT、底栏）、回想滚动条 |
+ | `save-screen.css` | 存读档 |
+ | `opt.css` / `opt-screen.css` | 设置页（内容 + 壳） |
+-| `special.css` | 特别模式 + 角色面板（底框 `sys_00100` 等比、条目三段烘焙） |
++| `special.css` | OPTION 3 内容区（特别模式那两栏）+ 角色面板（底框 `sys_00100` 等比、条目三段烘焙）；坐标原点是内容区左上角 645×292，不再是整块舞台 |
+ | `menubar.css` | 顶部菜单 |
+ | `unifont.css` | 字模/字体兜底 |
+ 
+@@ -217,7 +253,9 @@
+ > 2026-11-05 23:16 整块重做过一次（上一版把条高压成 22、行距写成 29，看起来不像原版）。
+ > 细节与读数来源见 [`更新日志_2026-11-05_23-16-17.md`](../更新日志_2026-11-05_23-16-17.md)。
+ 
+-- 入口：输入框下面「选择分支」按钮（`#choiceBtn`，底板和发送键同一张 `ui/btn_3state.png`，三段态）
++- 入口：输入框下面「选择分支」按钮（`#choiceBtn`，底板和发送键同一张 `ui/btn_3state.png`，三段态；
++  文字是**固定字模** `assets/ui/text/log_choice.png`，`bake_ui_text.py` 的 `log_choice` 条目烤的，
++  和「发送 / 动作」同一套、同样按 8.5px 显示，不依赖运行时字模图集）
+ - 流程：`POST /api/choice`（带最近 8 条对话 + `prefs.choiceCount`）→ 烘好字模 → 上 DOM →
+   点一条 → 整层 `.fading` 淡出 260ms → 把选项填进输入框并 `send()`
+ - 一条 = 五层（`.choiceRow` 是 490×45 的绝对定位盒子）：
+diff --git a/other/docs/架构/06_工具自测与发布.md b/other/docs/架构/06_工具自测与发布.md
+index d6162c2..33d9d4b 100644
+--- a/other/docs/架构/06_工具自测与发布.md
++++ b/other/docs/架构/06_工具自测与发布.md
+@@ -90,9 +90,20 @@
+ ## 版本与更新提示
+ 
+ - 客户端启动 1.2 秒后请求 `/api/update`，后端拉 `version.json` 比对
+-- 有新版本 → 标题栏出现「发现新版本 x · 点此一键更新」→ 点击直接更新（`updater.py`），
+-  流程：`POST /api/update/apply` 后台跑 → 前端轮询 `GET /api/update/status` 显示百分比 →
+-  成功后提示「已更新到 x · 关掉重开生效」；失败时才退回「点此打开下载页」
++- 有新版本 → 标题栏出现提示条：
++  - **源码安装**（git clone / 源码 zip）：`发现新版本 x · 点此一键更新` → 点击直接更新
++    （`updater.py`），流程：`POST /api/update/apply` 后台跑 → 前端轮询
++    `GET /api/update/status` 显示百分比 → 成功后「已更新到 x · 关掉重开生效」
++  - **打包版 exe**（便携包）：两种可能
++    - `version.json` 里有 `portable_url`（新便携包 zip 的 http(s) 直链）→ 也能**一键更新**：
++      下载新包 → 解压 → 起一个批处理，等程序退出后 robocopy 覆盖（`characters/`、`config.json`、
++      `prefs/memory/fewshot`、`logs/`、`cache/`、`update_seen.json` 全部排除，用户数据不动）→
++      自动重启。前端在这一步显示「新版本已就绪，正在退出并替换文件…」。
++      本机调试可以不改云端 version.json，设 `WA2_PORTABLE_URL=<zip 直链>` 覆盖。
++    - 没有 `portable_url`（现在公开仓库就是这样，因为便携包 1.5 GB 且含角色内容，不适合传公开
++      release）→ `发现新版本 x · 点此打开下载页`：开浏览器（`portable_url` 为空时用 `url`），
++      自己下载新压缩包、解压替换。**没换新包之前每次启动都会再提醒**；想安静就**右键这条提示
++      = 忽略这个版本**（写 `update_seen.json` 的 ack，之后同版本不再弹）。
+ - **发布时必须同时改**：仓库根 `version.json` 的 `version`、`program/src/version.py` 的 `VERSION`
+ - 本地测试：设 `WA2_UPDATE_URL=http://127.0.0.1:8798/version.json` 指向假版本文件
+ 
+@@ -104,9 +115,45 @@
+ |---|---|---|
+ | 是 `git clone`（有 `.git` 且装了 git） | `git fetch --depth=1 origin master` + `git reset --hard FETCH_HEAD` | 分分钟到最新；**会丢弃本地未提交的代码改动**（用户数据不在版本控制里，不受影响） |
+ | zip 安装（没有 `.git`） | 下载 `codeload.github.com/<repo>/zip/refs/heads/master` | 只覆盖白名单：`program/src`、`program/tools`、`program/tests`、`other/docs` + 根目录几个文件 |
+-| 共同点 | 覆盖前备份到 `program/work_scratch/update_backup_<时间>/`；失败自动还原 | 白名单**不含** `program/build_env/`（角色/存档/缓存/venv）、`program/res/`（素材）、`program/logs/` |
+-
+-自测：`tools/test_update.py`（26 项，含用本地裸仓模拟远端的 git 模式）。
++| **源码版便携包**（exe + 包内 `program/src`，`mode=portable-src`） | 同 zip 安装：下 master 快照覆盖包内代码 → 重启 | 只要几 MB；exe 里只有依赖，代码由 `launcher.py` 从 `program/src` 加载 |
++| 老形态便携包（代码全在 exe 里，`mode=portable`） | 下载 `portable_url` 给的**新便携包 zip** → 解压 → 退出后 robocopy 覆盖 + 重启（`updater.apply_portable()`） | 排除用户数据：`characters/`、`config.json`、`prefs/memory/fewshot.json`、`logs/`、`cache/`、`update_seen.json`；旧 `_internal` 里的残留文件不删（PyInstaller 忽略多余文件） |
++| 共同点 | 覆盖前备份到 `program/work_scratch/update_backup_<时间>/`（源码模式）；失败自动还原 | 白名单**不含** `program/build_env/`（角色/存档/缓存/venv）、`program/res/`（素材）、`program/logs/` |
++
++## 打包版怎么打补丁（2026-12-02）
++
++exe 也能打 `other/docs/patches/*.patch` 了，靠两件事：
++
++1. **代码外置**：打包入口从 `main.py` 换成 `program/src/launcher.py`。启动时如果
++   `<exe目录>/program/src` 存在，就装一个 `sys.meta_path` finder，让 `import api_update`
++   这种一律先找磁盘上的源码，再把 `program/src/main.py` 当 `__main__` 跑；没有外部源码才回退
++   冻结版。依赖（webview / PIL …）照旧由 PyInstaller 打进 `_internal`，所以包体积和启动方式不变。
++   `tools/build_portable.py` 现在会把 `program/src`、`program/tools`、`other/docs` 一起放进包
++   （`config.json` / `story_index*.gz` / `examples` 这些运行时或示例数据排除）。
++2. **内置打补丁器** `program/src/patchkit.py`：不依赖 git / patch.exe（用户机器上不一定有），
++   自己解析 unified diff（改 / 新增 / 删除，行号偏移容错），**先全部算完再落盘**，任何一个
++   文件上下文对不上就整体失败、一个文件都不改。
++
++接口：`POST /api/patch/apply`，body 三选一 `{"url": "https://…x.patch"}` / `{"file": "本地路径"}` /
++`{"text": "补丁正文"}`。源码版便携包打到包内 `program/src` 并自动重启；源码安装打到仓库。
++打之前自动备份到 `work_scratch/patch_backup_<时间>/`。
++
++### 更新/打补丁之后还必须做两件事（2026-12-02 用户实测踩到）
++
++1. **界面文件要同步进 `_internal/ui2`**：程序界面不在 `program/src` 里，而是 build 时把
++   `src/ui` + 素材拷进 `_internal/ui2`。只换 `program/src` 的话，后端升到 12-02.1 了，
++   但「环境设置 → 文本语言（对话框/回想）」这种**前端功能还是旧的、根本没有**。
++   所以 `updater.mirror_ui()` 在「一键更新」和「打补丁」之后把 `program/src/ui/*` 覆盖到
++   `_internal/ui2/`（只同步源码类文件，不碰 `ui2/assets` 那 1.4GB 素材），再重启。
++2. **更新能力自身要留在 exe 这边**：一键更新拉的是 GitHub 公开代码，里面没有今天这些
++   更新修复；不处理的话更新完 `mode` 又变 `portable`、提示又变「打开下载页」。
++   打包时把 `updater.py / api_update.py / patchkit.py` 另存一份到 `<包>/update_keep/`，
++   `launcher.py` 对这三个模块**永远优先加载 update_keep 的版本**；并且更新后的公开版
++   `main.py` 若没有 `/api/patch/apply` 路由，launcher 会给 `Handler.do_POST` 包一层补回去。
++
++自测：`tools/test_patchkit.py`（18 项：改/新增/删除、上下文不符不落盘、行号偏移、`..` 拒绝）。
++
++自测：`tools/test_update.py`（含更新提示策略：打包版每次启动都提醒、右键忽略后不再弹、
++源码安装同一版本隔 3 天再提醒；以及用本地裸仓模拟远端的 git 模式）。
+ 
+ ## 发布流程（约定第 12、13 条）
+ 
+diff --git a/other/docs/架构/映射表.md b/other/docs/架构/映射表.md
+index cf2a6fb..58c6b65 100644
+--- a/other/docs/架构/映射表.md
++++ b/other/docs/架构/映射表.md
+@@ -25,7 +25,7 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/special.js` | 205 | 参数滑条/角色/语音/世界书 | __spCTXMAX, __spDEF, __spKnobPad, __spState, activeModel, refreshPrice | <script 全局> | — |
++| `src/ui/special.js` | 225 | OPTION 3 内容区：参数滑条/角色/语音/世界书（__spEnter/__spLeave） | __spCTXMAX, __spDEF, __spKnobPad, __spState, activeModel, refreshPrice | <script 全局> | — |
+ 
+ ## 一级 · 前端/菜单
+ 
+@@ -37,13 +37,19 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/opt.js` | 340 | 模型/连接/选项 | __openOptions, __optOpen, __optTab, byId, close, open | <script 全局> | — |
++| `src/ui/opt.js` | 349 | 设置页：OPTION 1/2 控件、标签切换（OPTION 3 挂特别模式内容） | __openOptions, __optOpen, __optTab, byId, close, open | <script 全局> | — |
+ 
+ ## 一级 · 后端服务
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/main.py` | 2158 | 主入口（HTTP 服务 + 窗口 + 启动） | res_dir, prefs_load, prefs_save, cloud_cfg, chat_route, char_chat_route | api_char, api_charpack, api_chat, api_choice, api_cleanup, api_export | — |
++| `src/main.py` | 2166 | 主入口（HTTP 服务 + 窗口 + 启动） | res_dir, prefs_load, prefs_save, cloud_cfg, chat_route, char_chat_route | api_char, api_charpack, api_chat, api_choice, api_cleanup, api_export | — |
++
++## 一级 · 启动器
++
++| 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
++|---|---|---|---|---|---|
++| `src/launcher.py` | 105 | 打包版入口：优先从包内 program/src 加载代码（补丁能生效），没有就回退冻结版 | main | — | — |
+ 
+ ## 二级 · 前端/回想
+ 
+@@ -55,7 +61,7 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/screens.js` | 186 | 界面开关、右键/ESC、通用退出 | __closeScreens, __fadeInScreen, __hideUIScreen, __syncOverlay, allScreens, hideScreen | <script 全局> | — |
++| `src/ui/screens.js` | 188 | 界面开关、右键/ESC、通用退出 | __closeScreens, __fadeInScreen, __hideUIScreen, __syncOverlay, allScreens, hideScreen | <script 全局> | — |
+ 
+ ## 二级 · 前端/字模
+ 
+@@ -82,7 +88,7 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/wt-nav.js` | 343 | 标题/退出/思考条（WA2.nav） | __history, __quitGame, __wantRestore, backToTitle, playTitleBgm, quitGame | <script 全局> | — |
++| `src/ui/wt-nav.js` | 404 | 标题/特别模式子菜单/退出/思考条（WA2.nav） | __history, __titlePage, __wantRestore, currentTitlePage, playTitleBgm, quitGame | <script 全局> | — |
+ 
+ ## 二级 · 前端/情绪
+ 
+@@ -273,7 +279,7 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/api_update.py` | 268 | 版本检查 /api/update、打开链接 /api/open_url | pick_changelogs, UpdateApi | datadir, updater, version | main |
++| `src/api_update.py` | 336 | 版本检查 /api/update、打开链接 /api/open_url | pick_changelogs, UpdateApi | datadir, updater, version | main |
+ 
+ ## 二级 · 接口/模型
+ 
+@@ -319,6 +325,12 @@
+ |---|---|---|---|---|---|
+ | `src/api_perfcfg.py` | 20 | /api/performance（每角色演出 / 切片规则） | PerfCfgApi | perfcfg | main |
+ 
++## 二级 · 更新
++
++| 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
++|---|---|---|---|---|---|
++| `src/patchkit.py` | 223 | 内置 unified diff 打补丁器（给 exe/源码版打 other/docs/patches/*.patch，不依赖 git） | FilePatch, parse, apply_patches, apply_to | — | — |
++
+ ## 二级 · 核心
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+@@ -395,25 +407,25 @@
+ | `src/runstate.py` | 144 | — | begin, end, has_autosave, state, crash_log, install_hooks | applog, sessions | main |
+ | `src/scene_model.py` | 162 | — | state, save, connect, disconnect, switch, cfg | — | — |
+ | `src/translate.py` | 321 | — | provider, status, glossary_path, glossary, apply_glossary, translate | datadir, usage | — |
+-| `src/updater.py` | 330 | — | detect, progress, apply, reset_progress | version | api_update |
++| `src/updater.py` | 627 | — | frozen_src_mode, detect, progress, portable_supported, cleanup_stale, apply_portable | version | api_update |
+ | `src/ui/cleanup.js` | 218 | — | __openCleanup, el, mb, post, toast | <script 全局> | — |
+ | `src/ui/sp-model.js` | 241 | — | api, el, setText, toast | <script 全局> | — |
+ | `src/ui/wt-export.js` | 124 | — | __openExport, close, download, el, statsLine | <script 全局> | — |
+-| `src/ui/wt-firstrun.js` | 140 | — | __openFirstRun, close, el, prefs, setPref | <script 全局> | — |
++| `src/ui/wt-firstrun.js` | 145 | — | __openFirstRun, close, el, prefs, setPref | <script 全局> | — |
+ | `src/ui/wt-perf.js` | 102 | — | __perf, begin, end, interrupt, recompute | <script 全局> | — |
+ | `src/ui/wt-play.js` | 210 | — | __genErrToasted, __noCastToasted, __playRunning, __voiceMap, idle, ownName | <script 全局> | — |
+-| `src/ui/wt-update.js` | 295 | — | __autoUpdate, __checkUpdate, chip, ensureChip, label, setText | <script 全局> | — |
++| `src/ui/wt-update.js` | 330 | — | __autoUpdate, __checkUpdate, chip, ensureChip, label, setText | <script 全局> | — |
+ | `src/ui/wt-window.js` | 142 | — | __winClampBack, __winSetAlpha, __winSetTopmost, __winSummary, api, prefs | <script 全局> | — |
+ 
+ ## 待拆（行数最多的 8 个）
+ 
+ | 文件 | 行数 | 建议 |
+ |---|---|---|
+-| `src/main.py` | 2158 | 超过 800 行，必须拆 |
++| `src/main.py` | 2166 | 超过 800 行，必须拆 |
+ | `src/tts_client.py` | 1863 | 超过 800 行，必须拆 |
+ | `src/api_chat.py` | 942 | 超过 800 行，必须拆 |
+ | `src/memory.py` | 735 | 超过 400 行，建议拆 |
+ | `src/ui/menubar.js` | 673 | 超过 400 行，建议拆 |
++| `src/updater.py` | 627 | 超过 400 行，建议拆 |
+ | `src/characters.py` | 626 | 超过 400 行，建议拆 |
+ | `src/director_gen.py` | 623 | 超过 400 行，建议拆 |
+-| `src/ui/wt-chat.js` | 607 | 超过 400 行，建议拆 |
+diff --git a/program/src/api_update.py b/program/src/api_update.py
+index d0a5428..4c7ffc9 100644
+--- a/program/src/api_update.py
++++ b/program/src/api_update.py
+@@ -5,14 +5,18 @@
+ - GET  /api/update?force=1 「检查更新」菜单用：绕过「提示过就不再提示」的策略
+ - POST /api/update/apply   一键更新：git 仓库走 fetch+reset，zip 安装走整份快照下载
+                            打包版（exe）直接拒绝——代码冻在 exe 里，只能整包替换
+-- POST /api/update/ack     用户点过提示（打开了下载页）：这个版本别再提醒
++- POST /api/update/ack     右键「忽略这个版本」：这个版本别再提醒
+ - GET  /api/update/status  一键更新的进度（前端轮询）
+ - GET  /api/open_url?url=  用系统浏览器打开链接（只允许 http/https）
+ 
+-提醒策略（2026-11-22 加）：`main.py` 的 `webview.start(private_mode=True)` 每次启动
+-都是全新的 WebView2 数据目录，localStorage 存不住 —— 所以「看过没有」只能记后端。
+-同一个版本：点过（ack）就再也不提；只看到没点 → 每 REMIND_DAYS 天再提一次。
+-以前没有这层记忆，加上打包版更新根本不生效，就变成「每次重开都弹同一条」。
++提醒策略（2026-11-22 加，2026-12-02 改）：`main.py` 的 `webview.start(private_mode=True)`
++每次启动都是全新的 WebView2 数据目录，localStorage 存不住 —— 所以「看过没有」只能记后端
++（数据根的 `update_seen.json`）。
++
++- **打包版（exe，代码冻在 exe 里、不能自动更新）**：没换新包就一直提醒——每次启动都弹，
++  只有右键「忽略这个版本」（ack）才停。2026-12-02 用户反馈：点了「打开下载页」却没下载，
++  第二次打开就不提示了（提示被 ack 吃掉），所以打包版的「打开下载页」不再写 ack。
++- **源码安装（能一键更新）**：同一版本看过后隔 REMIND_DAYS 天再提醒，避免每次开都烦。
+ """
+ 
+ import io
+@@ -29,6 +33,7 @@ import updater
+ 
+ REMIND_DAYS = 3          # 同一版本「看到过但没点」时隔几天再提醒（改这个 = 改行为）
+ SEEN_FILE = "update_seen.json"
++_STATE = {"portable_url": ""}   # 最近一次查到的便携包下载地址（version.json 的 portable_url）
+ 
+ 
+ # ---------------------------------------------------------------- 更新日志
+@@ -159,25 +164,38 @@ class UpdateApi:
+                 # utf-8-sig：version.json 被记事本存过就会带 BOM（实测踩过）
+                 d = json.loads(r.read().decode("utf-8-sig"))
+             latest = str(d.get("version") or "").strip()
++            # WA2_PORTABLE_URL：临时覆盖（本机试打包版自更新，或不想把它写进公开 version.json）
++            port_url = (os.environ.get("WA2_PORTABLE_URL")
++                        or str(d.get("portable_url") or "")).strip()
++            _STATE["portable_url"] = port_url
++            if info["portable"]:
++                # 打包版有 portable_url 就能整包自更新（下载新包→退出后替换→重启）
++                info["auto"] = updater.portable_supported(port_url)
++                info["hint"] = ("打包版：点一下自动下载新版本，退出后替换文件并重启" if info["auto"]
++                                else "打包版（exe）：version.json 没给 portable_url，只能打开下载页")
+             if latest:
+                 info["latest"] = latest
+                 info["newer"] = _ver.ver_key(latest) > _ver.ver_key(_ver.VERSION)
+                 # 打包版优先用 portable_url（下载新压缩包的地方），源码安装用补丁页
+-                info["url"] = ((d.get("portable_url") if info["portable"] else "")
++                info["url"] = ((port_url if info["portable"] else "")
+                                or d.get("url") or _ver.PATCH_URL)
+                 info["notes"] = str(d.get("notes") or "")[:200]
+                 if info["newer"]:
+-                    info["should_show"] = self._decide_show(latest)
++                    info["should_show"] = self._decide_show(latest, info["portable"])
+         except Exception as e:
+             info["ok"] = False
+             info["error"] = "%s: %s" % (type(e).__name__, e)
+         return self._json(info)
+ 
+-    def _decide_show(self, latest):
++    def _decide_show(self, latest, portable=False):
+         """这条提示该不该弹（并把「已经提示过」记下来）。
+ 
+-        新版本第一次出现 → 弹；同一版本点过 ack → 不弹；
+-        同一版本只看到没点 → 隔 REMIND_DAYS 天再弹一次。
++        新版本第一次出现 → 弹；同一版本点过 ack（右键「忽略这个版本」）→ 不弹；
++        同一版本只看到没点：
++          · 源码安装（能一键更新）→ 隔 REMIND_DAYS 天再弹一次，别每次开都烦；
++          · **打包版（exe，不能自动更新）→ 每次启动都弹**，直到真的换了新包或者右键忽略。
++            （2026-12-02 用户反馈：点了「打开下载页」但没下载，第二次打开就不提示了，
++            等于提醒被吃掉——所以打包版的「打开下载页」不再算 ack。）
+         `?force=1`（菜单「检查更新」）绕过策略，永远弹。
+         """
+         force = "force=1" in (self.path or "")
+@@ -189,7 +207,10 @@ class UpdateApi:
+         except Exception:
+             last = 0
+         now = int(time.time())
+-        due = (not same) or (now - last >= REMIND_DAYS * 86400)
++        if portable:
++            due = True                      # 打包版：没更新就一直提醒
++        else:
++            due = (not same) or (now - last >= REMIND_DAYS * 86400)
+         show = force or (due and not acked)
+         if show:
+             rec = {"version": latest, "notified_at": now, "ack": False}
+@@ -213,17 +234,64 @@ class UpdateApi:
+         _write_seen(seen)
+         return self._json({"ok": True, "version": seen.get("version") or ""})
+ 
++    def _patch_apply(self):
++        """给 exe / 源码安装打补丁（unified diff）：POST {url} 或 {file} 或 {text}。
++
++        - exe（带 program/src 的源码版便携包）：补丁打到包内 program/src，打完自动重启；
++        - 源码安装：补丁打到仓库里的 program/src（先备份到 work_scratch/patch_backup_*）；
++        - 老形态 exe（代码全在 exe 里）：直接拒绝（没有可覆盖的源码）。
++        """
++        try:
++            body = self._body() or {}
++        except Exception:
++            body = {}
++        if not isinstance(body, dict):
++            body = {}
++        url = str(body.get("url") or "").strip()
++        path = str(body.get("file") or "").strip()
++        text = body.get("text")
++        text = text if isinstance(text, str) else ""
++        try:
++            if not text:
++                if url:
++                    from urllib.parse import urlparse
++                    u = urlparse(url)
++                    if u.scheme not in ("http", "https"):
++                        return self._json({"ok": False, "error": "只允许 http/https 补丁地址"})
++                    req = urllib.request.Request(url, headers={"User-Agent": "WA2-Kazusa-Bot"})
++                    with urllib.request.urlopen(req, timeout=60) as r:
++                        text = r.read().decode("utf-8-sig", "replace")
++                elif path:
++                    with io.open(path, encoding="utf-8-sig", errors="replace") as f:
++                        text = f.read()
++            if not text.strip():
++                return self._json({"ok": False,
++                                   "error": "没有补丁内容（给 url / file / text 三选一）"})
++            res = updater.apply_patch_text(text)
++            res["mode"] = "portable-src" if updater.frozen_src_mode() else "source"
++            if res.get("ok") and updater.frozen_src_mode():
++                # 源码版便携包：补丁已落盘，重启后生效
++                updater.schedule_restart(delay=2.0, hard_exit=False)
++                res["restart"] = "请关掉窗口重开（或等程序自动重启，最多几秒）"
++            return self._json(res)
++        except Exception as e:
++            return self._json({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
++
+     def _update_apply(self):
+-        """一键更新：后台跑，前端用 /api/update/status 轮询。"""
++        """一键更新：后台跑，前端用 /api/update/status 轮询。
++
++        源码安装：git / zip 覆盖代码；
++        打包版：整包自更新（下载新 zip → 解压 → 退出后批处理替换 → 重启）。
++        """
+         try:
+             st = updater.detect()
++            if st.get("mode") == "portable":
++                p = updater.apply_portable(_STATE.get("portable_url") or "")
++                return self._json({"ok": True, "started": True, "mode": "portable",
++                                   "portable": True, "progress": p})
+             if not st.get("can_auto"):
+                 detail = st.get("git_detail") or "无法自动更新"
+-                if st.get("mode") == "portable":
+-                    detail += "：请下载新的压缩包，解压后替换整个文件夹"
+-                return self._json({"ok": False,
+-                                   "portable": st.get("mode") == "portable",
+-                                   "error": detail})
++                return self._json({"ok": False, "portable": False, "error": detail})
+             p = updater.apply()
+             return self._json({"ok": True, "started": True,
+                                "mode": st.get("mode"), "progress": p})
+diff --git a/program/src/launcher.py b/program/src/launcher.py
+new file mode 100644
+index 0000000..a0d6656
+--- /dev/null
++++ b/program/src/launcher.py
+@@ -0,0 +1,104 @@
++# -*- coding: utf-8 -*-
++"""打包版启动器：**优先从磁盘上的 program/src 加载代码**，没有才用冻结在 exe 里的那份。
++
++这是「给 exe 一个能打补丁的接口」的地基：
++    PyInstaller 冻结后，程序模块都在 PYZ 里，磁盘上改 .py 一点用都没有 ——
++    所以补丁（other/docs/patches/*.patch 那种 git diff）打不进 exe。
++这里把入口换成 launcher：启动时如果 <exe 目录>/program/src 存在，就装一个
++meta_path finder，让 `import api_update` 这种一律先找磁盘上的源码（补丁改的就是它），
++再把 program/src/main.py 当主程序跑起来；找不到外部源码时退回冻结版 main。
++
++另外两件事（否则「一键更新」会把更新能力自己冲掉）：
++1. <exe 目录>/update_keep/ 里放一份 updater.py / api_update.py / patchkit.py，
++   这三个模块**永远优先用这份**（GitHub 上的公开代码还没有它们，更新会覆盖 program/src）。
++2. 更新后 main.py 会是 GitHub 上的公开版，可能没有 /api/patch/apply 路由 ——
++   这里给 Handler.do_POST 包一层，把补丁接口补回去。
++
++依赖（webview / PIL / bottle …）照样用 PyInstaller 打进 _internal。
++"""
++import os
++import sys
++
++# 更新能力自身模块：优先用包内 update_keep 的这份，别被 GitHub 快照覆盖
++KEEP_MODS = ("updater", "api_update", "patchkit")
++
++
++def _app_dir():
++    if getattr(sys, "frozen", False):
++        return os.path.dirname(os.path.abspath(sys.executable))
++    return os.path.dirname(os.path.abspath(__file__))
++
++
++def _install_finder(src, keep_dir):
++    """让 program/src（和 update_keep）里的 .py 优先于 PYZ 里的冻结副本被 import。"""
++    import importlib.abc
++    import importlib.machinery
++    import importlib.util
++
++    src = os.path.abspath(src)
++    keep_dir = os.path.abspath(keep_dir) if keep_dir else ""
++
++    class _SrcFinder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
++        def find_spec(self, fullname, path=None, target=None):
++            if "." in fullname:                 # 应用代码都是顶层模块
++                return None
++            cands = []
++            if keep_dir and fullname in KEEP_MODS:
++                cands.append(os.path.join(keep_dir, fullname + ".py"))
++            cands.append(os.path.join(src, fullname + ".py"))
++            for p in cands:
++                if os.path.isfile(p):
++                    return importlib.util.spec_from_file_location(
++                        fullname, p, loader=importlib.machinery.SourceFileLoader(fullname, p))
++            return None
++
++    sys.meta_path.insert(0, _SrcFinder())
++    for d in (keep_dir, src):
++        if d and d not in sys.path:
++            sys.path.insert(0, d)
++
++
++def _ensure_patch_route(mod):
++    """公开版 main.py 没有 /api/patch/apply 路由时补上（更新后仍能打补丁）。"""
++    H = getattr(mod, "Handler", None)
++    orig = getattr(H, "do_POST", None) if H is not None else None
++    if orig is None:
++        return
++    try:
++        import inspect
++        if "/api/patch/apply" in (inspect.getsource(orig) or ""):
++            return
++    except Exception:
++        pass
++
++    def do_POST(self):
++        if self.path.startswith("/api/patch/apply"):
++            try:
++                import api_update
++                return api_update.UpdateApi._patch_apply(self)
++            except Exception as e:
++                return self._json({"ok": False,
++                                   "error": "%s: %s" % (type(e).__name__, e)})
++        return orig(self)
++
++    H.do_POST = do_POST
++
++
++def main():
++    app = _app_dir()
++    src = os.path.join(app, "program", "src")
++    entry = os.path.join(src, "main.py")
++    if os.path.isfile(entry):
++        keep = os.path.join(app, "update_keep")
++        _install_finder(src, keep if os.path.isdir(keep) else "")
++        import main as app_main
++        _ensure_patch_route(app_main)
++        app_main.main()
++        return
++    # 没有外部源码：用冻结版（和以前完全一样）
++    import main as frozen_main
++    frozen_main.main()
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/program/src/main.py b/program/src/main.py
+index 8991007..54fe6d5 100644
+--- a/program/src/main.py
++++ b/program/src/main.py
+@@ -1630,6 +1630,9 @@ class Handler(UpdateApi, ChatApi, WindowApi, CharApi, CharPackApi, MemoryApi,
+ 
+     def do_POST(self):
+         self._req_start = time.time()
++        if self.path.startswith("/api/patch/apply"):
++            # 打补丁（unified diff）：源码版便携包打到包内 program/src，源码安装打到仓库
++            return self._patch_apply()
+         if self.path.startswith("/api/update/apply"):
+             # 一键更新：整份代码取最新，不走补丁链（漏几版都没关系）
+             return self._update_apply()
+@@ -2016,6 +2019,11 @@ def main(prefer_port=None):
+     _log_maintenance()
+     _clear_text_cache()
+     _write_asset_report()
++    try:
++        import updater as _upd
++        _upd.cleanup_stale()             # 上次整包自更新留下的临时目录
++    except Exception:
++        pass
+     try:
+         import glyph_atlas as _ga
+         _ga.ensure_async()               # 字模图集：后台检查/重建，不挡开窗
+diff --git a/program/src/patchkit.py b/program/src/patchkit.py
+new file mode 100644
+index 0000000..e5229c1
+--- /dev/null
++++ b/program/src/patchkit.py
+@@ -0,0 +1,222 @@
++# -*- coding: utf-8 -*-
++"""内置 unified diff 打补丁器：给打包版（exe）打 `other/docs/patches/*.patch` 用。
++
++为什么不直接用 git / patch.exe：便携包用户机器上不一定有 git，Windows 也没有
++自带的 patch 命令。补丁是 **git diff** 生成的，格式很规矩，这里实现一个够用的版本：
++
++    支持：diff --git / --- a/x / +++ b/x / @@ -a,b +c,d @@（可省略行数）
++          新增文件（--- /dev/null）、删除文件（+++ /dev/null）
++          "\\ No newline at end of file"
++    不支持：二进制补丁、重命名（--find-renames 出来的 rename from/to 当删除+新增处理）
++
++原则：
++- **先全部算完再落盘**：任何一个文件对不上（上下文不匹配）就整体失败，一个文件都不改。
++- 落盘用 .tmp + os.replace，尽量原子。
++- 返回 {"ok", "files": [...], "failed": [{"file","reason"}], "created", "deleted"}。
++
++对外：
++    parse(text)                  → [FilePatch, ...]（只解析，不动盘）
++    apply_to(root, text)         → 在 root 下应用（root 是仓库根 / 便携包根）
++    apply_patches(root, patches) → 已经 parse 过的直接应用
++"""
++import io
++import os
++
++_BUILD = "apply"
++
++
++class FilePatch(object):
++    __slots__ = ("old", "new", "hunks", "create", "delete")
++
++    def __init__(self):
++        self.old = ""
++        self.new = ""
++        self.hunks = []          # [(old_start, old_len, new_start, new_len, [(tag, text)])]
++        self.create = False
++        self.delete = False
++
++
++def _strip_prefix(p):
++    p = p.strip()
++    if p.startswith('"') and p.endswith('"'):
++        p = p[1:-1]
++    if p.startswith("a/") or p.startswith("b/"):
++        return p[2:]
++    return p
++
++
++def _parse_hunk_header(line):
++    """'@@ -12,7 +12,8 @@ 可选尾巴' → (old_start, old_len, new_start, new_len)"""
++    import re
++    m = re.match(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
++    if not m:
++        return None
++    os_, ol = int(m.group(1)), int(m.group(2) or 1)
++    ns, nl = int(m.group(3)), int(m.group(4) or 1)
++    return os_, ol, ns, nl
++
++
++def parse(text):
++    """解析 git diff 文本 → [FilePatch]。解析失败抛 ValueError。"""
++    lines = text.replace("\r\n", "\n").split("\n")
++    out = []
++    cur = None
++    hunk = None
++    i = 0
++    n = len(lines)
++    while i < n:
++        ln = lines[i]
++        if ln.startswith("diff --git "):
++            # diff --git a/x b/x
++            parts = ln.split(" ")
++            cur = FilePatch()
++            if len(parts) >= 4:
++                cur.old = _strip_prefix(parts[2])
++                cur.new = _strip_prefix(parts[3])
++            out.append(cur)
++            hunk = None
++        elif ln.startswith("--- "):
++            if cur is None:
++                cur = FilePatch()
++                out.append(cur)
++            p = _strip_prefix(ln[4:])
++            if p == "/dev/null":
++                cur.create = True
++                cur.old = cur.new
++            else:
++                cur.old = p
++        elif ln.startswith("+++ "):
++            if cur is None:
++                raise ValueError("补丁格式不对：+++ 前面没有 ---")
++            p = _strip_prefix(ln[4:])
++            if p == "/dev/null":
++                cur.delete = True
++            else:
++                cur.new = p
++        elif ln.startswith("@@"):
++            h = _parse_hunk_header(ln)
++            if h is None:
++                raise ValueError("看不懂 hunk 头：%s" % ln[:80])
++            hunk = [h[0], h[1], h[2], h[3], []]
++            cur.hunks.append(hunk)
++        elif ln.startswith("\\"):
++            pass                                  # \ No newline at end of file
++        elif hunk is not None and ln[:1] in (" ", "+", "-"):
++            hunk[4].append((ln[:1], ln[1:]))
++        elif ln.strip() == "":
++            pass
++        else:
++            if hunk is not None:
++                raise ValueError("补丁里有看不懂的行：%s" % ln[:80])
++        i += 1
++    for fp in out:
++        if not fp.old and not fp.new:
++            raise ValueError("补丁里有空文件条目")
++    return out
++
++
++def _read(path):
++    try:
++        with io.open(path, "rb") as f:
++            text = f.read().decode("utf-8")
++    except FileNotFoundError:
++        return None
++    # 统一按 LF 比较：git diff 永远是 LF，磁盘上可能是 CRLF（Windows 编辑器写过）
++    return text.replace("\r\n", "\n")
++
++
++def _apply_hunks(text, hunks, path):
++    """把 hunks 依次打到 text 上；对不上抛 ValueError（带行号提示）。"""
++    src = text.split("\n")
++    out = []
++    cursor = 0                                  # src 里已消费到的下标
++    for (os_, ol, ns, nl, body) in hunks:
++        old_lines = [t for tag, t in body if tag in (" ", "-")]
++        new_lines = [t for tag, t in body if tag in (" ", "+")]
++        start = max(0, os_ - 1)
++        # 允许偏移一点点（补丁基线不完全一致的常见情况）：先试声明位置，再前后找
++        pos = None
++        for delta in range(0, 200):
++            for cand in ((start - delta) if delta else start, start + delta):
++                if cand < cursor or cand + len(old_lines) > len(src):
++                    continue
++                if src[cand:cand + len(old_lines)] == old_lines:
++                    pos = cand
++                    break
++            if pos is not None:
++                break
++        if pos is None:
++            raise ValueError("%s：第 %d 行附近的上下文对不上（补丁不是针对这个版本）"
++                             % (path, os_))
++        out.extend(src[cursor:pos])
++        out.extend(new_lines)
++        cursor = pos + len(old_lines)
++    out.extend(src[cursor:])
++    return "\n".join(out)
++
++
++def _write_atomic(path, text):
++    parent = os.path.dirname(path)
++    if parent:
++        os.makedirs(parent, exist_ok=True)
++    tmp = path + ".tmp_patch"
++    with io.open(tmp, "wb") as f:
++        f.write(text.encode("utf-8"))
++    os.replace(tmp, path)
++
++
++def apply_patches(root, patches):
++    """在 root 下应用已解析的补丁；先全部算完再落盘。"""
++    root = os.path.abspath(root)
++    plan = []                                   # (abs_path, new_text|None删除)
++    failed = []
++    created, deleted, modified = [], [], []
++    for fp in patches:
++        target = fp.new or fp.old
++        if not target or target.startswith("/") or ".." in target.replace("\\", "/").split("/"):
++            failed.append({"file": target, "reason": "路径不合法"})
++            continue
++        abs_p = os.path.join(root, target.replace("/", os.sep))
++        old_text = _read(abs_p)
++        if fp.delete:
++            if old_text is None:
++                failed.append({"file": target, "reason": "要删除的文件不存在"})
++                continue
++            plan.append((abs_p, None))
++            deleted.append(target)
++            continue
++        if old_text is None:
++            if not fp.create:
++                # 补丁是改文件但本地没有：按空文件尝试（有些补丁只加行）
++                old_text = ""
++                created.append(target)
++            else:
++                old_text = ""
++                created.append(target)
++        try:
++            new_text = _apply_hunks(old_text, fp.hunks, target)
++        except ValueError as e:
++            failed.append({"file": target, "reason": str(e)})
++            continue
++        if new_text != old_text:
++            modified.append(target)
++        plan.append((abs_p, new_text))
++    if failed:
++        return {"ok": False, "files": [], "failed": failed,
++                "message": "补丁打不上：%d 个文件对不上（一个文件都没改）" % len(failed)}
++    for abs_p, new_text in plan:
++        if new_text is None:
++            try:
++                os.remove(abs_p)
++            except FileNotFoundError:
++                pass
++        else:
++            _write_atomic(abs_p, new_text)
++    return {"ok": True, "files": [p for p, _ in plan], "failed": [],
++            "created": created, "deleted": deleted, "modified": modified,
++            "message": "打了 %d 个文件（新增 %d / 删除 %d / 修改 %d）"
++                       % (len(plan), len(created), len(deleted), len(modified))}
++
++
++def apply_to(root, text):
++    return apply_patches(root, parse(text))
+diff --git a/program/src/ui/asset-wizard.js b/program/src/ui/asset-wizard.js
+index a0346c6..856a359 100644
+--- a/program/src/ui/asset-wizard.js
++++ b/program/src/ui/asset-wizard.js
+@@ -73,7 +73,7 @@
+     var foot = el("div", "text-align:right;margin-top:6px;");
+     var rescan = el("button", S_BTN, "重新扫描");
+     rescan.onclick = function () { load(true); };
+-    var skip = el("button", S_BTN, "跳过（以后在特别模式里补）");
++    var skip = el("button", S_BTN, "跳过（以后在「设置 → OPTION 3」里补）");
+     skip.onclick = close;
+     var ok = el("button", S_BTN, "关闭");
+     ok.onclick = close;
+diff --git a/program/src/ui/choice.css b/program/src/ui/choice.css
+index 0adda82..69b2ddf 100644
+--- a/program/src/ui/choice.css
++++ b/program/src/ui/choice.css
+@@ -186,6 +186,15 @@ body.choiceOpen #toolbar { z-index: 78; }
+   isolation: isolate;
+   white-space: nowrap;
+ }
++/* 文字是固定字模 log_choice.png（bake_ui_text.py 烤的，和发送/动作用同一套），
++   尺寸跟 #sendBtn img 一样是 8.5px 高；按钮默认居中 */
++#choiceBtn img {
++  height: 8.5px !important;
++  width: auto !important;
++  display: inline-block;
++  vertical-align: middle;
++  pointer-events: none;
++}
+ #choiceBtn::before {
+   content: "";
+   position: absolute;
+diff --git a/program/src/ui/game450.css b/program/src/ui/game450.css
+index f15d3bb..a163cc8 100644
+--- a/program/src/ui/game450.css
++++ b/program/src/ui/game450.css
+@@ -61,29 +61,36 @@ html, body {
+   filter:drop-shadow(0 0 5.4px rgba(90,175,240,.45));
+ }
+ 
+-#mainMenu {
++/* 标题菜单：主菜单 #mainMenu 和特别模式子菜单 #specialMenu 共用同一套按钮 */
++#mainMenu, #specialMenu {
+   position:absolute; left:45.9%; top:49.4%;
+   display:flex; flex-direction:column; align-items:flex-start;
+   gap:1.3px; z-index:5;
+ }
++/* 子菜单默认不显示：wt-nav.js 点「特别模式」时把主菜单换成它，点「返回」再换回来 */
++#specialMenu { display:none; }
+ 
+-#mainMenu button {
++#mainMenu button, #specialMenu button {
+   position:relative;
+   background:none; border:none; outline:none; cursor:pointer;
+   padding:0; line-height:0;
+   transition:transform .18s;
+ }
+-#mainMenu button img { display:block; width:75.2px; height:auto; }
+-#mainMenu button .on { display:none; position:absolute; left:0; top:0; }
+-#mainMenu button:hover .off { visibility:hidden; }
+-#mainMenu button:hover .on { display:block; }
+-#mainMenu button:hover { transform:translateX(1.8px); }
+-
+-/* 按钮底框：游戏原版 T0101（暗态常显，悬停变亮） */
+-#mainMenu button::before {
++/* 文字图按高度显示（105x30 的图 = 舞台 21.5px 高，和原来 width:75.2px 的显示尺寸一致）；
++   Voice Drama 这种长标签不会被拉扁 */
++#mainMenu button img, #specialMenu button img { display:block; height:21.5px; width:auto; }
++#mainMenu button .on, #specialMenu button .on { display:none; position:absolute; left:0; top:0; }
++#mainMenu button:hover .off, #specialMenu button:hover .off { visibility:hidden; }
++#mainMenu button:hover .on, #specialMenu button:hover .on { display:block; }
++#mainMenu button:hover, #specialMenu button:hover { transform:translateX(1.8px); }
++
++/* 按钮底框：游戏原版 T0101（暗态常显，悬停变亮）。
++   横向居中对齐按钮本身（文字图宽度不一样：电子小说 104、Voice Drama 181、返回 52），
++   所以用 left:50% + 回拉一半，别写死 left:-62px —— 那样长标签的底框会偏到右边去 */
++#mainMenu button::before, #specialMenu button::before {
+   content:"";
+-  position:absolute; left:-62px; top:50%;
+-  transform:translateY(-50%);
++  position:absolute; left:50%; top:50%;
++  transform:translate(-50%,-50%);
+   width:200px; height:17.5px;
+   background-image:url("assets/ui/menu_strip_off.png");
+   background-size:100% 100%;
+@@ -92,11 +99,109 @@ html, body {
+   z-index:-1;
+   transition:none;
+ }
+-#mainMenu button:hover::before {
++#mainMenu button:hover::before, #specialMenu button:hover::before {
+   background-image:url("assets/ui/menu_strip_on.png");
+ }
+ 
+-#mainMenu button.last { margin-top:35.4px; }
++#mainMenu button.last, #specialMenu button.last { margin-top:35.4px; }
++
++/* 特别模式子菜单：三张字图宽度不一样（电子小说 100 / Voice Drama 176 / 返回 52），
++   按钮统一做成和底框同宽（200px）、文字居中，并整体左移 62px ——
++   这样三条底框和主页四项的底框落在同一个 x，三个字也都在框里居中（不再左对齐参差） */
++#specialMenu button {
++  width:200px;
++  margin-left:-62px;
++  display:flex;
++  align-items:center;
++  justify-content:center;
++}
++/* 悬停金字图是绝对定位的，要跟着一起居中（否则贴到框左边） */
++#specialMenu button .on { left:50%; transform:translateX(-50%); }
++
++/* 电子小说 / Voice Drama 两页（点子菜单里的按钮原地换上来；没有看到这两页就不渲染）
++   排布照原版 Special Contents 截图：
++     电子小说 = 两列标题（左 5 / 右 4，列中心 x≈250 / 550）+ 底部居中菜单
++                 「继续游戏 / 系统设置 / 返回」；
++     Voice Drama = 六篇单列居中 + 底部居中菜单「系统设置 / 返回」。
++   两页的「返回」都在菜单最下面一行（同一行 y≈382.6），列表从标题 logo 实心部分下面
++   （logo 元素 50.4~255.5，实心到 ≈196，这里 top:226）开始，不压 logo。 */
++#novelMenu, #vdMenu { position:absolute; z-index:5; left:0; right:0; top:226px; }
++#novelMenu { display:none; }
++#novelMenu .cols { display:grid; grid-template-columns:296px 296px; padding-left:116px; }
++#novelMenu .col { display:flex; flex-direction:column; align-items:center; gap:8px; }
++#vdMenu { display:none; flex-direction:column; align-items:center; }
++#vdMenu .col { display:flex; flex-direction:column; align-items:center; gap:4.5px; }
++
++/* 列表条目：字图 15px（原版截图里标题比主菜单小一号），底框按字宽往两边各撑 28px */
++#novelMenu .col button, #vdMenu .col button {
++  position:relative; display:inline-flex; align-items:center; justify-content:center;
++  background:none; border:none; outline:none; cursor:pointer; padding:0; line-height:0;
++  transition:transform .18s;
++}
++#novelMenu .col button img, #vdMenu .col button img { display:block; height:15px; width:auto; }
++#novelMenu .col button .on, #vdMenu .col button .on {
++  display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
++}
++#novelMenu .col button:hover .off, #vdMenu .col button:hover .off { visibility:hidden; }
++#novelMenu .col button:hover .on, #vdMenu .col button:hover .on { display:block; }
++#novelMenu .col button:hover, #vdMenu .col button:hover { transform:translateX(1.8px); }
++#novelMenu .col button::before, #vdMenu .col button::before {
++  content:"";
++  position:absolute; left:-28px; right:-28px; top:50%;
++  transform:translateY(-50%);
++  height:17.5px;
++  background-image:url("assets/ui/menu_strip_off.png");
++  background-size:100% 100%;
++  background-repeat:no-repeat;
++  z-index:-1;
++}
++#novelMenu .col button:hover::before, #vdMenu .col button:hover::before {
++  background-image:url("assets/ui/menu_strip_on.png");
++}
++
++/* 底部菜单列（继续游戏 / 系统设置 / 返回）：x 和主菜单一条线（底框中心 405.2），
++   底框 200px、悬停金字，和主菜单按钮同一套 */
++#novelMenu .pagemenu, #vdMenu .pagemenu {
++  position:absolute; left:305.2px; width:200px;
++  display:flex; flex-direction:column; align-items:center; gap:1.3px;
++}
++#novelMenu .pagemenu { top:111px; }        /* 3 格：继续游戏 / 系统设置 / 返回 */
++#vdMenu .pagemenu { top:133.8px; }         /* 2 格：系统设置 / 返回（和小说页返回同一行） */
++#novelMenu .pagemenu button, #vdMenu .pagemenu button {
++  position:relative; width:200px; height:21.5px; margin:0;
++  display:flex; align-items:center; justify-content:center;
++  background:none; border:none; outline:none; cursor:pointer; padding:0; line-height:0;
++  transition:transform .18s;
++}
++#novelMenu .pagemenu button img, #vdMenu .pagemenu button img {
++  display:block; height:21.5px; width:auto;
++}
++#novelMenu .pagemenu button .on, #vdMenu .pagemenu button .on {
++  display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
++}
++#novelMenu .pagemenu button:hover .off, #vdMenu .pagemenu button:hover .off { visibility:hidden; }
++#novelMenu .pagemenu button:hover .on, #vdMenu .pagemenu button:hover .on { display:block; }
++#novelMenu .pagemenu button:hover, #vdMenu .pagemenu button:hover { transform:translateX(1.8px); }
++#novelMenu .pagemenu button::before, #vdMenu .pagemenu button::before {
++  content:"";
++  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
++  width:200px; height:17.5px;
++  background-image:url("assets/ui/menu_strip_off.png");
++  background-size:100% 100%;
++  background-repeat:no-repeat;
++  z-index:-1;
++}
++#novelMenu .pagemenu button:hover::before, #vdMenu .pagemenu button:hover::before {
++  background-image:url("assets/ui/menu_strip_on.png");
++}
++
++/* 特殊模式子菜单的「返回」：仍和主菜单「结束游戏」同一格（用户 2026-12-02 要求），
++   只是那三个按钮；两页列表底部的返回在 .pagemenu 里跟着菜单列走。 */
++#specialMenu button[data-act="sback"] {
++  position:absolute;
++  left:-62px; top:127px; width:200px; height:21.5px; margin:0;
++  display:flex; align-items:center; justify-content:center;
++}
+ 
+ /* Title Menu：游戏原版 T0201 第一格（288x40） */
+ #titleMenuLabel {
+diff --git a/program/src/ui/index.html b/program/src/ui/index.html
+index 71e3c0c..51a6553 100644
+--- a/program/src/ui/index.html
++++ b/program/src/ui/index.html
+@@ -1,478 +1,541 @@
+-<!DOCTYPE html>
+-<html lang="zh-CN">
+-<head>
+-<meta charset="UTF-8">
+-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+-<title>WHITE ALBUM2 Extension~ どこまでも続く道~</title>
+-<link rel="stylesheet" href="screens-base.css?v=20261202010000">
+-<link rel="stylesheet" href="opt-screen.css?v=20261202010000">
+-<link rel="stylesheet" href="save-screen.css?v=20261202010000">
+-<link rel="stylesheet" href="game450.css?v=20261202010000">
+-<link rel="stylesheet" href="unifont.css?v=20261202010000">
+-<link rel="stylesheet" href="opt.css?v=20261202010000">
+-  <link rel="stylesheet" href="menubar.css?v=20261202010000">
+-<link rel="stylesheet" href="special.css?v=20261202010000">
+-<link rel="stylesheet" href="choice.css?v=20261202010000">
+-</head>
+-<body>
+-<div id="stage">
+-
+-<!-- ================= 标题画面 ================= -->
+-<!-- ================= 开场动画 ================= -->
+-<div id="introScreen" class="screen active">
+-  <video id="introVideo" playsinline preload="none" data-src="assets/opening.mp4"></video>
+-  <div id="introHint">点击任意处跳过</div>
+-</div>
+-<div id="titleScreen" class="screen">
+-  <div class="title-bg"></div>
+-  <img class="title-logo" src="assets/ui_logo.png" alt="">
+-
+-  <nav id="mainMenu">
+-    <button data-act="start" class="mi"><img class="off" src="assets/menu/start.png" alt=""><img class="on" src="assets/menu/start_on.png" alt=""></button>
+-    <button data-act="continue" class="mi"><img class="off" src="assets/menu/continue.png" alt=""><img class="on" src="assets/menu/continue_on.png" alt=""></button>
+-    <button data-act="config" class="mi"><img class="off" src="assets/menu/config.png" alt=""><img class="on" src="assets/menu/config_on.png" alt=""></button>
+-    <button data-act="special" class="mi"><img class="off" src="assets/menu/special.png" alt=""><img class="on" src="assets/menu/special_on.png" alt=""></button>
+-    <button data-act="quit" class="mi last"><img class="off" src="assets/menu/quit.png" alt=""><img class="on" src="assets/menu/quit_on.png" alt=""></button>
+-  </nav>
+-
+-  <div id="titleMenuLabel" data-no-uitext></div>
+-  <img id="copyright" src="assets/copyright.png" alt="">
+-</div>
+-
+-  <!-- ===== 浮层界面(直接属于舞台) ===== -->
+-<div id="saveScreen" class="uiScreen">
+-    <div class="uiHead"><img id="uiHeadImg" src="assets/ui/sys_02000.png" alt=""></div>
+-    <img class="uiLogo" src="assets/ui_logo.png" alt="">
+-    <div class="savePageBlack"></div>
+-    <div class="savePageBar"></div>
+-    <div class="saveTabs" id="saveTabs"><img id="saveTabsBase" src="assets/ui/save/tabs_base.png" alt="">
+-      <img id="saveTabsHover" src="" alt="" style="display:none"><img id="saveTabsActive" src="assets/ui/save/tab_active_1.png" alt=""><div class="saveTab" data-page="1" style="left:0px"></div><div class="saveTab" data-page="2" style="left:40px"></div><div class="saveTab" data-page="3" style="left:80px"></div><div class="saveTab" data-page="4" style="left:120px"></div><div class="saveTab" data-page="5" style="left:160px"></div><div class="saveTab" data-page="6" style="left:200px"></div><div class="saveTab" data-page="7" style="left:240px"></div><div class="saveTab" data-page="8" style="left:280px"></div><div class="saveTab" data-page="9" style="left:320px"></div><div class="saveTab" data-page="10" style="left:360px"></div></div>
+-    <div class="saveSlot slot1" data-slot="1"></div><div class="saveSlot slot2" data-slot="2"></div><div class="saveSlot slot3" data-slot="3"></div><div class="saveSlot slot4" data-slot="4"></div><div class="saveSlot slot5" data-slot="5"></div><div class="saveSlot slot6" data-slot="6"></div><div class="saveSlot slot7" data-slot="7"></div><div class="saveSlot slot8" data-slot="8"></div><div class="saveSlot slot9" data-slot="9"></div><div class="saveSlot slot10" data-slot="10"></div>
+-    <div class="pagerL" id="pagerPrev"><img class="s1" src="assets/ui/save/pager_l1.png" alt=""><img class="s2" src="assets/ui/save/pager_l2.png" alt=""><img class="s3" src="assets/ui/save/pager_l3.png" alt=""></div>
+-    <div class="pagerBar"><img id="pagerBanner" src="assets/ui/save/banner_load.png" alt=""></div>
+-    <div class="pagerR" id="pagerNext"><img class="s1" src="assets/ui/save/pager_r1.png" alt=""><img class="s2" src="assets/ui/save/pager_r2.png" alt=""><img class="s3" src="assets/ui/save/pager_r3.png" alt=""></div>
+-    <div class="dlgToast" id="dlgToast"><img class="box" src="assets/ui/save/dlg_toast.png" alt=""><div class="txt" id="dlgToastTxt">存档已保存</div></div>
+-    <div class="dlgConfirm" id="dlgConfirm">
+-      <img class="box" src="assets/ui/save/dlg_confirm.png" alt="">
+-      <div class="txt t1" id="dlgConfirmT1">存档将被覆盖。</div>
+-      <div class="txt t2" id="dlgConfirmT2">确定吗？</div>
+-      <div class="btn yes" id="dlgYes"><img class="s1" src="assets/ui/save/btn_yes1.png" alt=""><img class="s2" src="assets/ui/save/btn_yes2.png" alt=""><img class="s3" src="assets/ui/save/btn_yes3.png" alt=""></div>
+-      <div class="btn no" id="dlgNo"><img class="s1" src="assets/ui/save/btn_no1.png" alt=""><img class="s2" src="assets/ui/save/btn_no2.png" alt=""><img class="s3" src="assets/ui/save/btn_no3.png" alt=""></div>
+-    </div>
+-    <div class="uiFoot"><img src="assets/ui/sys_09000.png" alt=""></div>
+-    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
+-  </div>
+-
+-  <!-- ===== 设置 ===== -->
+-
+-  <!-- ===== 系统设置 ===== -->
+-  <div id="optScreen" class="uiScreen">
+-    <div class="optLogo"><img src="assets/ui/opt/logo.png" alt=""></div>
+-    <div class="optHead"><img src="assets/ui/opt/topbar.png" alt=""></div>
+-    <div class="optPageBar"><img src="assets/ui/opt/pagebar.png" alt=""></div>
+-    <div class="optTab" id="optT1"><img src="assets/ui/opt/tab1_on.png" alt=""></div>
+-    <div class="optTab" id="optT2"><img src="assets/ui/opt/tab2_off.png" alt=""></div>
+-    <div class="optTab" id="optT3"><img src="assets/ui/opt/tab3_off.png" alt=""></div>
+-    <div class="optPage"><img src="assets/ui/opt/page.png" alt=""></div>
+-    <div class="optContent" id="optContent"><img class="optLayer ctBase" src="assets/ui/opt/opt1_base.png" alt=""></div>
+-    <div class="optContent" id="optContent2"><img class="optLayer ctBase" src="assets/ui/opt/opt2_base.png" alt=""></div>
+-    <div class="optPagerText"><img src="assets/ui/opt/pager_text.png" alt=""></div>
+-    <div class="optPagerBtn" id="optPrev"><img src="assets/ui/opt/pager_l1.png" alt=""></div>
+-    <div class="optPagerBtn" id="optNext"><img src="assets/ui/opt/pager_r1.png" alt=""></div>
+-        <div class="optFoot"><img src="assets/ui/opt/footbar.png" alt=""></div>
+-<div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
+-  </div>
+-
+-  <!-- ===== 特别模式 =====
+-       外框与存读档、回想一致；内容是两栏（样式见 special.css，逻辑见 special.js）。
+-       标签交给 uitext.js 转字模；滑条的百分比/ token 读数由 special.js 用同一个接口实时渲染。 -->
+-  <div id="specialScreen" class="uiScreen">
+-    <div class="uiHead"><img src="assets/ui/sys_05000.png" alt=""></div>
+-    <img class="uiLogo" src="assets/ui_logo.png" alt="">
+-
+-    <!-- 左栏：上下文 / 记忆书限制 -->
+-    <div class="spCol spLeft">
+-      <div class="spTitle"><img src="assets/ui/text/sp_title_save.png" alt=""></div>
+-      <div class="spReset" id="spReset" role="button" title="恢复默认设置"></div>
+-
+-      <div class="spSet" data-k="ctx">
+-        <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_ctx.png" alt=""></span><span class="spVal" id="spv-ctx"></span></div>
+-        <div class="spSlider" id="sps-ctx" data-k="ctx"><span class="spTrack"></span><span class="spKnob"></span></div>
+-      </div>
+-
+-      <div class="spSet" data-k="trigger">
+-        <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_trigger.png" alt=""></span><span class="spVal" id="spv-trigger"></span></div>
+-        <div class="spSlider" id="sps-trigger" data-k="trigger"><span class="spTrack"></span><span class="spKnob"></span></div>
+-      </div>
+-
+-      <div class="spSet" data-k="recent">
+-        <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_recent.png" alt=""></span><span class="spVal" id="spv-recent"></span></div>
+-        <div class="spSlider" id="sps-recent" data-k="recent"><span class="spTrack"></span><span class="spKnob"></span></div>
+-      </div>
+-
+-      <div class="spSet" data-k="entries">
+-        <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_entries.png" alt=""></span><span class="spVal" id="spv-entries"></span></div>
+-        <div class="spSlider" id="sps-entries" data-k="entries"><span class="spTrack"></span><span class="spKnob"></span></div>
+-      </div>
+-
+-      <div class="spTitle"><img src="assets/ui/text/sp_title_consume.png" alt=""></div>
+-      <div class="spLine spStat"><span class="spLabel spTurnLabel"><img src="assets/ui/text/sp_turn_pre.png" alt=""><img class="spTok" src="assets/ui/text/cost_token.png" alt=""><img src="assets/ui/text/sp_turn_post.png" alt=""></span><span class="spVal" id="spv-turn"></span></div>
+-      <div class="spLine spStat"><span class="spLabel"><img src="assets/ui/text/sp_cost_label.png" alt=""></span><span class="spVal" id="spv-cost"></span></div>
+-    </div>
+-
+-    <!-- 右栏：角色配置（底框就是每一项的底，文字压在框上） -->
+-    <div class="spCol spRight">
+-      <div class="spTitleRow">
+-        <div class="spTitle"><img src="assets/ui/text/sp_title_char.png" alt=""></div>
+-        <div class="spRoleBtns">
+-          <button class="spRoleBtn" id="spSwitch" type="button" title="从总角色资源文件夹里选一个角色"><img src="assets/ui/text/sp_btn_switch.png" alt=""></button>
+-          <button class="spRoleBtn" id="spNew" type="button" title="在总角色资源文件夹里新建一个角色"><img src="assets/ui/text/sp_btn_new.png" alt=""></button>
+-          <button class="spRoleBtn" id="spExport" type="button" title="把角色打包成 zip（提示词 / 世界书 / 记忆书 / 立绘 / 语音）">导出</button>
+-          <button class="spRoleBtn" id="spImport" type="button" title="从 zip 角色包导入一个新角色">导入</button>
+-        </div>
+-      </div>
+-
+-      <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_name_label.png" alt=""></span></div>
+-      <div class="spNameRow">
+-        <span class="spNameView" id="spNameView" title="点击修改"></span>
+-        <input class="spInput" id="spName" type="text" maxlength="12" autocomplete="off" style="display:none">
+-        <button class="spSave" id="spSave" type="button"><img src="assets/ui/text/sp_save_btn.png" alt=""></button>
+-      </div>
+-      <div class="spSaved" id="spSaved"></div>
+-
+-      <!-- 配置项：点框头展开下拉面板（导入文件 / 查看文件），面板由 special.js 生成 -->
+-      <div class="spItem" data-item="portrait">
+-        <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+-          <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+-          <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+-          <span class="spItemLabel"><img src="assets/ui/text/sp_item_portrait.png" alt=""></span>
+-        </div>
+-      </div>
+-      <div class="spItem" data-item="prompt">
+-        <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+-          <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+-          <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+-          <span class="spItemLabel"><img src="assets/ui/text/sp_item_prompt.png" alt=""></span>
+-        </div>
+-      </div>
+-      <div class="spItem" data-item="worldbook">
+-        <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+-          <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+-          <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+-          <span class="spItemLabel"><img src="assets/ui/text/sp_item_world.png" alt=""></span>
+-        </div>
+-      </div>
+-      <div class="spItem" data-item="memory">
+-        <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+-          <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+-          <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+-          <span class="spItemLabel"><img src="assets/ui/text/sp_item_memory.png" alt=""></span>
+-        </div>
+-      </div>
+-      <div class="spItem" data-item="voice">
+-        <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+-          <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+-          <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+-          <span class="spItemLabel"><img src="assets/ui/text/sp_item_voice.png" alt=""></span>
+-        </div>
+-      </div>
+-      <div class="spItem" data-item="model">
+-        <div class="spHead" role="button" tabindex="0" aria-expanded="false">
+-          <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
+-          <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
+-          <span class="spItemLabel"><img src="assets/ui/text/sp_item_model.png" alt=""></span>
+-        </div>
+-      </div>
+-    </div>
+-
+-    <!-- 角色切换：直接列出现有角色，一键切换（标题在框外，列表可滚动） -->
+-    <div id="spCharPick" class="spCharPick" data-no-uitext="1" role="dialog" aria-hidden="true">
+-      <div class="spcpWrap">
+-        <img class="spcpTitle" id="spcpTitleImg" src="assets/ui/text/sp_switch_title.png" alt="切换角色">
+-        <span class="spcpTitle spcpTitleText" id="spcpTitleText" style="display:none"></span>
+-        <div class="spcpBox">
+-          <div id="spcpList" class="spcpList"></div>
+-        </div>
+-        <button id="spcpCancel" class="spcpCancel" type="button"><img src="assets/ui/text/sp_cancel.png" alt="取消"></button>
+-      </div>
+-    </div>
+-
+-
+-    <!-- 角色模型：聊天模型 / 语音模型 的连接设置（底板 sys_00100，输入框 sys_00110） -->
+-    
+-    <div class="uiFoot"><img src="assets/ui/sys_09000.png" alt=""></div>
+-    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
+-  </div>
+-
+-  <!-- ===== 回想 ===== -->
+-  <div id="blogScreen" class="uiScreen">
+-    <div class="uiHead"><img src="assets/ui/sys_00032.png" alt=""></div>
+-    <img class="uiLogo" src="assets/ui_logo.png" alt="">
+-    <div class="blogWrap" id="blogList"></div>
+-    <div class="blogBar"><div class="knob"></div></div>
+-    <div class="uiFoot"><img src="assets/ui/sys_09000.png" alt=""></div>
+-    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
+-  </div>
+-
+-  <!-- ===== 记忆书：常驻设定（只读）+ 自动摘要条目（可删） =====
+-       文字走原生 DOM（和回想一样），不用字模：条目是动态长句，字模换行会压扁。 -->
+-  <div id="memScreen" class="uiScreen">
+-    <div class="memWrap">
+-      <div class="memTitle" data-no-uitext="1">记忆书</div>
+-      <div class="memStanding" id="memStanding" data-no-uitext="1"></div>
+-      <div class="memList" id="memList" data-no-uitext="1"></div>
+-      <div class="memHint" id="memHint" data-no-uitext="1"></div>
+-    </div>
+-    <div class="uiFoot"><img src="assets/ui/sys_09000.png" alt=""></div>
+-    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
+-  </div>
+-
+-
+-
+-<!-- ================= 场景 / 服装手动选择 ================= -->
+-
+-
+-<!-- ================= 对话画面 ================= -->
+-<div id="gameScreen" class="screen">
+-  <!-- 场景背景双缓冲：#bgLayer 常驻当前图，#bgLayer2 只在交叉淡化时淡入 -->
+-  <div id="bgLayer"></div>
+-  <div id="bgLayer2"></div>
+-  <div id="lightLayer"></div>
+-  <div id="snowLayer"></div>
+-
+-  <div id="spriteWrap">
+-    <img id="sprite" src="assets/kaz_cold.png" alt="">
+-  </div>
+-
+-  <div id="historyPanel">
+-    <div id="historyHead"><img src="assets/ui/history/topbar.png" alt=""></div>
+-    <div id="historyBox">
+-      <div id="historyBody">
+-        <div id="historyList"></div>
+-      </div>
+-    </div>
+-    <div id="historyScroll">
+-      <button class="hsArrow up" data-dir="-1"><img class="off" src="assets/ui/history/arrow_up_off.png" alt=""><img class="on" src="assets/ui/history/arrow_up_on.png" alt=""></button>
+-      <div id="hsTrack"><img class="hsTrackImg" src="assets/ui/history/track.png" alt=""><div id="hsThumb"><img src="assets/ui/history/thumb.png" alt=""></div></div>
+-      <button class="hsArrow down" data-dir="1"><img class="off" src="assets/ui/history/arrow_down_off.png" alt=""><img class="on" src="assets/ui/history/arrow_down_on.png" alt=""></button>
+-    </div>
+-    <div id="historyFoot"><img src="assets/ui/history/bottombar.png" alt=""></div>
+-    <button id="historyExit"><img class="off" src="assets/ui/history/exit_off.png" alt=""><img class="on" src="assets/ui/history/exit_on.png" alt=""></button>
+-  </div>
+-
+-  <div id="thinkBox" class="hidden"></div>
+-
+-  <div id="msgWrap">
+-    <div id="msgBox">
+-      <div class="fill"></div>
+-      <div id="namePlate">角色</div>
+-      <div id="msgText"></div>
+-      <div class="walogo">AI CHAT UI</div>
+-    </div>
+-  </div>
+-
+-  <div id="inputBar">
+-    <img id="inputFrame" src="assets/input_frame.png" alt="">
+-    <input id="input" type="text" placeholder="" autocomplete="off">
+-    <button id="thinkBtn" title="显示/隐藏 角色的动作描写"><img class="lbl" src="assets/ui/text/log_act_label.png" alt=""><img class="val" src="assets/ui/text/log_act_offv.png" alt=""></button>
+-    <button id="sendBtn">发送</button>
+-<button id="choiceBtn" title="让 AI 给出几个分歧选项">选择分支</button>
+-  </div>
+-
+-  <div id="glowBottom"><img src="assets/ui/glow_bottom.png" alt=""></div>
+-  <div id="costBar"><div class="row"><img class="lb" src="assets/ui/text/cost_now.png" alt=""><img class="lb" src="assets/ui/text/cost_token.png" alt=""><span class="num" id="costNowT"></span><img class="lb" src="assets/ui/text/cost_sep.png" alt=""><img class="lb" src="assets/ui/text/cost_spend.png" alt=""><img class="lb" src="assets/ui/text/cost_yen.png" alt=""><span class="num" id="costNowC"></span></div><div class="row"><img class="lb" src="assets/ui/text/cost_cum.png" alt=""><img class="lb" src="assets/ui/text/cost_token.png" alt=""><span class="num" id="costTotalT"></span><img class="lb" src="assets/ui/text/cost_sep.png" alt=""><img class="lb" src="assets/ui/text/cost_spend.png" alt=""><img class="lb" src="assets/ui/text/cost_yen.png" alt=""><span class="num" id="costTotalC"></span></div></div>
+-    <!-- 左下角：小白条常显；绿色 ▶ 只在自动续说开着时出现（素材出自 sys_00011） -->
+-  <div id="autoHud">
+-    <img id="autoBar" src="assets/ui/auto/bar.png" alt="">
+-    <img id="autoIcon" src="assets/ui/auto/auto_on.png" alt="">
+-    <img id="autoOnLabel" src="assets/ui/auto/on_green.png" alt="">   <!-- 原素材里的绿色 ON，不是自己写的字 -->
+-  </div>
+-<div id="toolbar">
+-    <div class="tb" data-act="qsave"><img class="nm" src="assets/tb2/save_0.png" alt=""><img class="hv" src="assets/tb2/save_1.png" alt=""></div>
+-    <div class="tb" data-act="qload"><img class="nm" src="assets/tb2/qsave_0.png" alt=""><img class="hv" src="assets/tb2/qsave_1.png" alt=""></div>
+-    <div class="tb" data-act="config"><img class="nm" src="assets/tb2/config_0.png" alt=""><img class="hv" src="assets/tb2/config_1.png" alt=""></div>
+-    <div class="tb" data-act="save"><img class="nm" src="assets/tb2/load_0.png" alt=""><img class="hv" src="assets/tb2/load_1.png" alt=""></div>
+-    <div class="tb" data-act="load"><img class="nm" src="assets/tb2/qload_0.png" alt=""><img class="hv" src="assets/tb2/qload_1.png" alt=""></div>
+-    <div class="tb" data-act="rew"><img class="nm" src="assets/tb2/rew_0.png" alt=""><img class="hv" src="assets/tb2/rew_1.png" alt=""></div>
+-    <div class="tb" data-act="play"><img class="nm" src="assets/tb2/play_0.png" alt=""><img class="hv" src="assets/tb2/play_1.png" alt=""></div>
+-    <div class="tb" data-act="ff"><img class="nm" src="assets/tb2/ff_0.png" alt=""><img class="hv" src="assets/tb2/ff_1.png" alt=""></div>
+-    <div class="tb close" data-act="close"><img class="nm" src="assets/tb2/close_0.png" alt=""><img class="hv" src="assets/tb2/close_1.png" alt=""></div>
+-    <span class="hint" id="tbHint"></span>
+-  </div>
+-
+-<div id="choiceScreen">
+-    <div id="choiceList"></div>
+-  </div>
+-</div>
+-
+-<!-- 切角色过渡：整幕压黑 → 换人 → 淡回。层级在浮层之上、标题栏之下；
+-     只有切换慢（>420ms）时才在中间显示目标角色名。 -->
+-<div id="charFade" aria-hidden="true"><span id="charFadeName"></span></div>
+-
+-</div>
+-
+-<script>function fitStage(){var st=document.getElementById("stage");if(!st)return;var sx=innerWidth/800, sy=innerHeight/450;st.style.transform="translate(-50%,-50%) scale("+sx+","+sy+")";}window.fitStage=fitStage;addEventListener("resize",fitStage);fitStage();</script>
+-<script src="wt-core.js?v=20261202010000"></script>
+-<script src="wt-lang.js?v=20261202040000"></script>
+-<script src="wt-glyphs.js?v=20261202010000"></script>
+-<script src="wt-perf.js?v=20261202010000"></script>
+-<script src="wt-perfcfg.js?v=20261202010000"></script>
+-<script src="wt-fade.js?v=20261202010000"></script>
+-<script src="wt-update.js?v=20261202010000"></script>
+-<script src="wt-audio.js?v=20261202010000"></script>
+-<script src="wt-sprite.js?v=20261202010000"></script>
+-<script src="wt-hotreload.js?v=20261202010000"></script>
+-<script src="wt-voice.js?v=20261202010000"></script>
+-<script src="wt-text.js?v=20261202010000"></script>
+-<script src="wt-backlog.js?v=20261202010000"></script>
+-<script src="wt-choices.js?v=20261202010000"></script>
+-<script src="wt-chat.js?v=20261202010000"></script>
+-  <script src="wt-play.js?v=20261202010000"></script>
+-  <script src="wt-auto.js?v=20261202010000"></script>
+-  <script src="wt-replay.js?v=20261202010000"></script>
+-  <script src="wt-session.js?v=20261202010000"></script>
+-<script src="wt-cost.js?v=20261202010000"></script>
+-<script src="wt-mood.js?v=20261202010000"></script>
+-<script src="wt-gdi.js?v=20261202010000"></script>
+-<script src="wt-nav.js?v=20261202010000"></script>
+-<script src="wt-window.js?v=20261202010000"></script>
+-<script src="wt-firstrun.js?v=20261202010000"></script>
+-<script src="wt-export.js?v=20261202010000"></script>
+-<script src="config.js?v=20261202010000"></script>
+-<script src="opt-widgets.js?v=20261202010000"></script>
+-<script src="opt-model.js?v=20261202010000"></script>
+-<script src="opt.js?v=20261202010000"></script>
+-  <script src="savetabs4.js?v=20261202010000"></script>
+-  <script src="savepages.js?v=20261202010000"></script>
+-  <script src="screens.js?v=20261202010000"></script>
+-<script src="mem-screen.js?v=20261202010000"></script>
+-  <script src="sp-sliders.js?v=20261202010000"></script>
+-<script src="sp-char.js?v=20261202010000"></script>
+-<script src="sp-panels.js?v=20261202010000"></script>
+-  <script src="sp-model.js?v=20261202010000"></script>
+-<script src="sp-pack.js?v=20261202010000"></script>
+-<script src="special.js?v=20261202010000"></script>
+-<script src="game.js?v=20261202010000"></script>
+-<script src="sound.js?v=20261202010000"></script>
+-<script src="zoom.js?v=20261202010000"></script>
+-<script src="debug.js?v=20261202010000"></script>
+-<script src="scale.js?v=20261202010000"></script>
+-<script src="menubar.js?v=20261202010000"></script>
+-  <script src="mb-cast.js?v=20261202010000"></script>
+-<script src="asset-wizard.js?v=20261202010000"></script>
+-<script src="cleanup.js?v=20261202010000"></script>
+-<script src="uitext.js?v=20261202010000"></script>
+-<script>
+-/* __hashRoute: 用 #opt / #save / #blog / #special 直接打开界面(调试/对比用) */
+-window.addEventListener("load", function () {
+-  var h = (location.hash || "").replace("#", "");
+-  if (!h) return;
+-  setTimeout(function () {
+-    try { window.__endIntro && window.__endIntro(); } catch (e) {}
+-    var st = document.querySelector('[data-act="start"]');
+-    if (st) { try { st.click(); } catch (e) {} }
+-    setTimeout(function () {
+-      if (h === "special" && window.__openSpecial) window.__openSpecial();
+-      else if (window.__openScreen) window.__openScreen(h);
+-    }, 700);
+-  }, 900);
+-});
+-</script>
+-<div id="__BUILDSTAMP" style="display:none;position:fixed;left:6px;bottom:4px;z-index:99999;font:12px/1.2 'Microsoft YaHei';color:#ffd24a;background:rgba(0,0,0,.6);padding:2px 6px;border-radius:3px;pointer-events:none"></div>
+-<div id="scaleReadout" style="display:none"></div>
+-
+-<div id="spModelDlg" class="spModelDlg" role="dialog" aria-hidden="true">
+-      <div class="spmdWrap">
+-        <div class="spmdTitle"><img id="spmdTitleImg" src="assets/ui/text/mgr_chat.png" alt="聊天模型"></div>
+-        <div class="spmdRow">
+-          <span class="spmdLabel"><img src="assets/ui/text/mgr_endpoint.png" alt="端点"></span>
+-          <span class="spmdField"><img class="spmdPh" id="spmdPhUrl" src="assets/ui/text/spmd_ph_url.png" alt=""><input id="spmdEndpoint" class="spmdInput" type="text" spellcheck="false"></span>
+-          <button class="spmdBtn" type="button" data-act="switch"><img src="assets/ui/text/mgr_conn_switch.png" alt="切换连接"></button>
+-        </div>
+-        <div class="spmdRow">
+-          <span class="spmdLabel"><img src="assets/ui/text/mgr_apikey.png" alt="API 密钥"></span>
+-          <span class="spmdField"><img class="spmdPh" id="spmdPhKey" src="assets/ui/text/spmd_ph_key.png" alt=""><input id="spmdKey" class="spmdInput" type="password" spellcheck="false"></span>
+-          <button class="spmdBtn" type="button" data-act="disconnect"><img src="assets/ui/text/mgr_conn_off.png" alt="断开连接"></button>
+-        </div>
+-        <div class="spmdRow">
+-          <span class="spmdLabel"><img src="assets/ui/text/mgr_model.png" alt="模型名称"></span>
+-          <span class="spmdField spmdFieldPlain"><span id="spmdModel">—</span></span>
+-          <button class="spmdBtn" type="button" data-act="connect"><img src="assets/ui/text/mgr_connect.png" alt="连接"></button>
+-        </div>
+-        <div class="spmdFoot">
+-          <button class="spmdBtn spmdExit" type="button" data-act="exit"><img src="assets/ui/text/mgr_exit.png" alt="退出"></button>
+-        </div>
+-      </div>
+-    </div>
+-</body>
+-</html>
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
+-
++<!DOCTYPE html>
++<html lang="zh-CN">
++<head>
++<meta charset="UTF-8">
++<meta name="viewport" content="width=device-width, initial-scale=1.0">
++<title>WHITE ALBUM2 Extension~ どこまでも続く道~</title>
++<link rel="stylesheet" href="screens-base.css?v=20261202010000">
++<link rel="stylesheet" href="opt-screen.css?v=20261202010000">
++<link rel="stylesheet" href="save-screen.css?v=20261202010000">
++<link rel="stylesheet" href="game450.css?v=20261202183500">
++<link rel="stylesheet" href="unifont.css?v=20261202140000">
++<link rel="stylesheet" href="opt.css?v=20261202133000">
++  <link rel="stylesheet" href="menubar.css?v=20261202010000">
++<link rel="stylesheet" href="special.css?v=20261202140000">
++<link rel="stylesheet" href="choice.css?v=20261202151000">
++</head>
++<body>
++<div id="stage">
++
++<!-- ================= 标题画面 ================= -->
++<!-- ================= 开场动画 ================= -->
++<div id="introScreen" class="screen active">
++  <video id="introVideo" playsinline preload="none" data-src="assets/opening.mp4"></video>
++  <div id="introHint">点击任意处跳过</div>
++</div>
++<div id="titleScreen" class="screen">
++  <div class="title-bg"></div>
++  <img class="title-logo" src="assets/ui_logo.png" alt="">
++
++  <nav id="mainMenu">
++    <button data-act="start" class="mi"><img class="off" src="assets/menu/start.png" alt=""><img class="on" src="assets/menu/start_on.png" alt=""></button>
++    <button data-act="continue" class="mi"><img class="off" src="assets/menu/continue.png" alt=""><img class="on" src="assets/menu/continue_on.png" alt=""></button>
++    <button data-act="config" class="mi"><img class="off" src="assets/menu/config.png" alt=""><img class="on" src="assets/menu/config_on.png" alt=""></button>
++    <button data-act="special" class="mi"><img class="off" src="assets/menu/special.png" alt=""><img class="on" src="assets/menu/special_on.png" alt=""></button>
++    <button data-act="quit" class="mi last"><img class="off" src="assets/menu/quit.png" alt=""><img class="on" src="assets/menu/quit_on.png" alt=""></button>
++  </nav>
++
++  <!-- 特别模式子菜单：点「特别模式」后替换掉上面的主菜单（用同一套按钮样式/音效）。
++       电子小说 / Voice Drama 暂时留空（点了没反应），返回 = 回到主菜单。
++       文字图由 tools/make_menu_assets.py 烘（assets/menu/novel* / voice* / back*）。 -->
++  <nav id="specialMenu" aria-hidden="true">
++    <button data-act="novel" class="mi"><img class="off" src="assets/menu/novel.png" alt=""><img class="on" src="assets/menu/novel_on.png" alt=""></button>
++    <button data-act="vdrama" class="mi"><img class="off" src="assets/menu/voice.png" alt=""><img class="on" src="assets/menu/voice_on.png" alt=""></button>
++    <button data-act="sback" class="mi last"><img class="off" src="assets/menu/back.png" alt=""><img class="on" src="assets/menu/back_on.png" alt=""></button>
++  </nav>
++
++  <!-- 电子小说页：照原版 Special Contents 截图排 —— 两列标题（左列 5 部 / 右列 4 部），
++       列表在标题 logo 下面；底部居中一列菜单「继续游戏 / 系统设置 / 返回」。
++       条目现在只放按钮（点了只有点击音），内容以后再接；
++       文字图由 tools/make_menu_assets.py 从 T0100 裁。 -->
++  <nav id="novelMenu" aria-hidden="true">
++    <div class="cols">
++      <div class="col">
++        <button data-act="novel-item"><img class="off" src="assets/menu/n0.png" alt=""><img class="on" src="assets/menu/n0_on.png" alt=""></button>
++        <button data-act="novel-item"><img class="off" src="assets/menu/n2.png" alt=""><img class="on" src="assets/menu/n2_on.png" alt=""></button>
++        <button data-act="novel-item"><img class="off" src="assets/menu/n4.png" alt=""><img class="on" src="assets/menu/n4_on.png" alt=""></button>
++        <button data-act="novel-item"><img class="off" src="assets/menu/n6.png" alt=""><img class="on" src="assets/menu/n6_on.png" alt=""></button>
++        <button data-act="novel-item"><img class="off" src="assets/menu/n8.png" alt=""><img class="on" src="assets/menu/n8_on.png" alt=""></button>
++      </div>
++      <div class="col">
++        <button data-act="novel-item"><img class="off" src="assets/menu/n1.png" alt=""><img class="on" src="assets/menu/n1_on.png" alt=""></button>
++        <button data-act="novel-item"><img class="off" src="assets/menu/n3.png" alt=""><img class="on" src="assets/menu/n3_on.png" alt=""></button>
++        <button data-act="novel-item"><img class="off" src="assets/menu/n5.png" alt=""><img class="on" src="assets/menu/n5_on.png" alt=""></button>
++        <button data-act="novel-item"><img class="off" src="assets/menu/n7.png" alt=""><img class="on" src="assets/menu/n7_on.png" alt=""></button>
++      </div>
++    </div>
++    <div class="pagemenu">
++      <button data-act="continue" class="mi"><img class="off" src="assets/menu/continue.png" alt=""><img class="on" src="assets/menu/continue_on.png" alt=""></button>
++      <button data-act="sopt" class="mi"><img class="off" src="assets/menu/sopt.png" alt=""><img class="on" src="assets/menu/sopt_on.png" alt=""></button>
++      <button data-act="nback" class="mi"><img class="off" src="assets/menu/back.png" alt=""><img class="on" src="assets/menu/back_on.png" alt=""></button>
++    </div>
++  </nav>
++
++  <!-- Voice Drama 页：照原版截图 —— 六篇标题单列居中，底部居中一列菜单「系统设置 / 返回」
++       （和电子小说页的返回同一行）。条目只放按钮；系统设置 = 打开设置界面。 -->
++  <nav id="vdMenu" aria-hidden="true">
++    <div class="col">
++      <button data-act="vd-item"><img class="off" src="assets/menu/v0.png" alt=""><img class="on" src="assets/menu/v0_on.png" alt=""></button>
++      <button data-act="vd-item"><img class="off" src="assets/menu/v1.png" alt=""><img class="on" src="assets/menu/v1_on.png" alt=""></button>
++      <button data-act="vd-item"><img class="off" src="assets/menu/v2.png" alt=""><img class="on" src="assets/menu/v2_on.png" alt=""></button>
++      <button data-act="vd-item"><img class="off" src="assets/menu/v3.png" alt=""><img class="on" src="assets/menu/v3_on.png" alt=""></button>
++      <button data-act="vd-item"><img class="off" src="assets/menu/v4.png" alt=""><img class="on" src="assets/menu/v4_on.png" alt=""></button>
++      <button data-act="vd-item"><img class="off" src="assets/menu/v5.png" alt=""><img class="on" src="assets/menu/v5_on.png" alt=""></button>
++    </div>
++    <div class="pagemenu">
++      <button data-act="vdopt" class="mi"><img class="off" src="assets/menu/sopt.png" alt=""><img class="on" src="assets/menu/sopt_on.png" alt=""></button>
++      <button data-act="vdback" class="mi"><img class="off" src="assets/menu/back.png" alt=""><img class="on" src="assets/menu/back_on.png" alt=""></button>
++    </div>
++  </nav>
++
++  <div id="titleMenuLabel" data-no-uitext></div>
++  <img id="copyright" src="assets/copyright.png" alt="">
++</div>
++
++  <!-- ===== 浮层界面(直接属于舞台) ===== -->
++<div id="saveScreen" class="uiScreen">
++    <div class="uiHead"><img id="uiHeadImg" src="assets/ui/sys_02000.png" alt=""></div>
++    <img class="uiLogo" src="assets/ui_logo.png" alt="">
++    <div class="savePageBlack"></div>
++    <div class="savePageBar"></div>
++    <div class="saveTabs" id="saveTabs"><img id="saveTabsBase" src="assets/ui/save/tabs_base.png" alt="">
++      <img id="saveTabsHover" src="" alt="" style="display:none"><img id="saveTabsActive" src="assets/ui/save/tab_active_1.png" alt=""><div class="saveTab" data-page="1" style="left:0px"></div><div class="saveTab" data-page="2" style="left:40px"></div><div class="saveTab" data-page="3" style="left:80px"></div><div class="saveTab" data-page="4" style="left:120px"></div><div class="saveTab" data-page="5" style="left:160px"></div><div class="saveTab" data-page="6" style="left:200px"></div><div class="saveTab" data-page="7" style="left:240px"></div><div class="saveTab" data-page="8" style="left:280px"></div><div class="saveTab" data-page="9" style="left:320px"></div><div class="saveTab" data-page="10" style="left:360px"></div></div>
++    <div class="saveSlot slot1" data-slot="1"></div><div class="saveSlot slot2" data-slot="2"></div><div class="saveSlot slot3" data-slot="3"></div><div class="saveSlot slot4" data-slot="4"></div><div class="saveSlot slot5" data-slot="5"></div><div class="saveSlot slot6" data-slot="6"></div><div class="saveSlot slot7" data-slot="7"></div><div class="saveSlot slot8" data-slot="8"></div><div class="saveSlot slot9" data-slot="9"></div><div class="saveSlot slot10" data-slot="10"></div>
++    <div class="pagerL" id="pagerPrev"><img class="s1" src="assets/ui/save/pager_l1.png" alt=""><img class="s2" src="assets/ui/save/pager_l2.png" alt=""><img class="s3" src="assets/ui/save/pager_l3.png" alt=""></div>
++    <div class="pagerBar"><img id="pagerBanner" src="assets/ui/save/banner_load.png" alt=""></div>
++    <div class="pagerR" id="pagerNext"><img class="s1" src="assets/ui/save/pager_r1.png" alt=""><img class="s2" src="assets/ui/save/pager_r2.png" alt=""><img class="s3" src="assets/ui/save/pager_r3.png" alt=""></div>
++    <div class="dlgToast" id="dlgToast"><img class="box" src="assets/ui/save/dlg_toast.png" alt=""><div class="txt" id="dlgToastTxt">存档已保存</div></div>
++    <div class="dlgConfirm" id="dlgConfirm">
++      <img class="box" src="assets/ui/save/dlg_confirm.png" alt="">
++      <div class="txt t1" id="dlgConfirmT1">存档将被覆盖。</div>
++      <div class="txt t2" id="dlgConfirmT2">确定吗？</div>
++      <div class="btn yes" id="dlgYes"><img class="s1" src="assets/ui/save/btn_yes1.png" alt=""><img class="s2" src="assets/ui/save/btn_yes2.png" alt=""><img class="s3" src="assets/ui/save/btn_yes3.png" alt=""></div>
++      <div class="btn no" id="dlgNo"><img class="s1" src="assets/ui/save/btn_no1.png" alt=""><img class="s2" src="assets/ui/save/btn_no2.png" alt=""><img class="s3" src="assets/ui/save/btn_no3.png" alt=""></div>
++    </div>
++    <div class="uiFoot"><img src="assets/ui/sys_09000.png" alt=""></div>
++    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
++  </div>
++
++  <!-- ===== 设置 ===== -->
++
++  <!-- ===== 系统设置 ===== -->
++  <div id="optScreen" class="uiScreen">
++    <div class="optLogo"><img src="assets/ui/opt/logo.png" alt=""></div>
++    <div class="optHead"><img src="assets/ui/opt/topbar.png" alt=""></div>
++    <div class="optPageBar"><img src="assets/ui/opt/pagebar.png" alt=""></div>
++    <div class="optTab" id="optT1"><img src="assets/ui/opt/tab1_on.png" alt=""></div>
++    <div class="optTab" id="optT2"><img src="assets/ui/opt/tab2_off.png" alt=""></div>
++    <div class="optTab" id="optT3"><img src="assets/ui/opt/tab3_off.png" alt=""></div>
++    <div class="optPage"><img src="assets/ui/opt/page.png" alt=""></div>
++    <div class="optContent" id="optContent"><img class="optLayer ctBase" src="assets/ui/opt/opt1_base.png" alt=""></div>
++    <div class="optContent" id="optContent2"><img class="optLayer ctBase" src="assets/ui/opt/opt2_base.png" alt=""></div>
++    <!-- ===== OPTION 3：特别模式的内容区（样式 special.css / 逻辑 special.js） =====
++         2026-12-02：特别模式的内容（配置滑条 / 角色配置 / 资源导入 / 模型对话框）
++         搬到设置页的 OPTION 3；标题页的「特别模式」只是换子菜单（见上方 #specialMenu）。
++         内容容器 id 是 #spContent，special.css 与 sp-*.js 都按它取元素。 -->
++    <div class="optContent optContent3" id="optContent3" style="display:none">
++      <div id="spContent" class="spRoot">
++
++        <!-- 左栏：上下文 / 记忆书限制 -->
++        <div class="spCol spLeft">
++          <div class="spTitle"><img src="assets/ui/text/sp_title_save.png" alt=""></div>
++          <div class="spReset" id="spReset" role="button" title="恢复默认设置"></div>
++
++          <div class="spSet" data-k="ctx">
++            <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_ctx.png" alt=""></span><span class="spVal" id="spv-ctx"></span></div>
++            <div class="spSlider" id="sps-ctx" data-k="ctx"><span class="spTrack"></span><span class="spKnob"></span></div>
++          </div>
++
++          <div class="spSet" data-k="trigger">
++            <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_trigger.png" alt=""></span><span class="spVal" id="spv-trigger"></span></div>
++            <div class="spSlider" id="sps-trigger" data-k="trigger"><span class="spTrack"></span><span class="spKnob"></span></div>
++          </div>
++
++          <div class="spSet" data-k="recent">
++            <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_recent.png" alt=""></span><span class="spVal" id="spv-recent"></span></div>
++            <div class="spSlider" id="sps-recent" data-k="recent"><span class="spTrack"></span><span class="spKnob"></span></div>
++          </div>
++
++          <div class="spSet" data-k="entries">
++            <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_entries.png" alt=""></span><span class="spVal" id="spv-entries"></span></div>
++            <div class="spSlider" id="sps-entries" data-k="entries"><span class="spTrack"></span><span class="spKnob"></span></div>
++          </div>
++
++          <div class="spTitle"><img src="assets/ui/text/sp_title_consume.png" alt=""></div>
++          <div class="spLine spStat"><span class="spLabel spTurnLabel"><img src="assets/ui/text/sp_turn_pre.png" alt=""><img class="spTok" src="assets/ui/text/cost_token.png" alt=""><img src="assets/ui/text/sp_turn_post.png" alt=""></span><span class="spVal" id="spv-turn"></span></div>
++          <div class="spLine spStat"><span class="spLabel"><img src="assets/ui/text/sp_cost_label.png" alt=""></span><span class="spVal" id="spv-cost"></span></div>
++        </div>
++
++        <!-- 右栏：角色配置（底框就是每一项的底，文字压在框上） -->
++        <div class="spCol spRight">
++          <div class="spTitleRow">
++            <div class="spTitle"><img src="assets/ui/text/sp_title_char.png" alt=""></div>
++            <div class="spRoleBtns">
++              <button class="spRoleBtn" id="spSwitch" type="button" title="从总角色资源文件夹里选一个角色"><img src="assets/ui/text/sp_btn_switch.png" alt=""></button>
++              <button class="spRoleBtn" id="spNew" type="button" title="在总角色资源文件夹里新建一个角色"><img src="assets/ui/text/sp_btn_new.png" alt=""></button>
++              <button class="spRoleBtn" id="spExport" type="button" title="把角色打包成 zip（提示词 / 世界书 / 记忆书 / 立绘 / 语音）">导出</button>
++              <button class="spRoleBtn" id="spImport" type="button" title="从 zip 角色包导入一个新角色">导入</button>
++            </div>
++          </div>
++
++          <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_name_label.png" alt=""></span></div>
++          <div class="spNameRow">
++            <span class="spNameView" id="spNameView" title="点击修改"></span>
++            <input class="spInput" id="spName" type="text" maxlength="12" autocomplete="off" style="display:none">
++            <button class="spSave" id="spSave" type="button"><img src="assets/ui/text/sp_save_btn.png" alt=""></button>
++          </div>
++          <div class="spSaved" id="spSaved"></div>
++
++          <!-- 配置项：点框头展开下拉面板（导入文件 / 查看文件），面板由 special.js 生成 -->
++          <div class="spItem" data-item="portrait">
++            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
++              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
++              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
++              <span class="spItemLabel"><img src="assets/ui/text/sp_item_portrait.png" alt=""></span>
++            </div>
++          </div>
++          <div class="spItem" data-item="prompt">
++            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
++              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
++              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
++              <span class="spItemLabel"><img src="assets/ui/text/sp_item_prompt.png" alt=""></span>
++            </div>
++          </div>
++          <div class="spItem" data-item="worldbook">
++            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
++              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
++              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
++              <span class="spItemLabel"><img src="assets/ui/text/sp_item_world.png" alt=""></span>
++            </div>
++          </div>
++          <div class="spItem" data-item="memory">
++            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
++              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
++              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
++              <span class="spItemLabel"><img src="assets/ui/text/sp_item_memory.png" alt=""></span>
++            </div>
++          </div>
++          <div class="spItem" data-item="voice">
++            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
++              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
++              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
++              <span class="spItemLabel"><img src="assets/ui/text/sp_item_voice.png" alt=""></span>
++            </div>
++          </div>
++          <div class="spItem" data-item="model">
++            <div class="spHead" role="button" tabindex="0" aria-expanded="false">
++              <span class="spFrame"><span class="spFrameBase"></span><span class="spFrameHover"></span></span>
++              <img class="spArrow" src="assets/ui/special/item_arrow.png" alt="">
++              <span class="spItemLabel"><img src="assets/ui/text/sp_item_model.png" alt=""></span>
++            </div>
++          </div>
++        </div>
++
++        <!-- 角色切换：直接列出现有角色，一键切换（标题在框外，列表可滚动） -->
++        <div id="spCharPick" class="spCharPick" data-no-uitext="1" role="dialog" aria-hidden="true">
++          <div class="spcpWrap">
++            <img class="spcpTitle" id="spcpTitleImg" src="assets/ui/text/sp_switch_title.png" alt="切换角色">
++            <span class="spcpTitle spcpTitleText" id="spcpTitleText" style="display:none"></span>
++            <div class="spcpBox">
++              <div id="spcpList" class="spcpList"></div>
++            </div>
++            <button id="spcpCancel" class="spcpCancel" type="button"><img src="assets/ui/text/sp_cancel.png" alt="取消"></button>
++          </div>
++        </div>
++
++
++        <!-- 角色模型：聊天模型 / 语音模型 的连接设置（底板 sys_00100，输入框 sys_00110） -->
++      </div>
++    </div>
++    <div class="optPagerText"><img src="assets/ui/opt/pager_text.png" alt=""></div>
++    <div class="optPagerBtn" id="optPrev"><img src="assets/ui/opt/pager_l1.png" alt=""></div>
++    <div class="optPagerBtn" id="optNext"><img src="assets/ui/opt/pager_r1.png" alt=""></div>
++    <div class="optFoot"><img src="assets/ui/opt/footbar.png" alt=""></div>
++    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
++  </div>
++
++  <!-- ===== 特别模式：不再有独立界面 =====
++       内容（配置滑条 / 角色配置 / 资源导入 / 模型对话框）在设置页 OPTION 3 里；
++       标题菜单的「特别模式」只是把主菜单换成 #specialMenu 三个按钮。 -->
++
++  <!-- ===== 回想 ===== -->
++  <div id="blogScreen" class="uiScreen">
++    <div class="uiHead"><img src="assets/ui/sys_00032.png" alt=""></div>
++    <img class="uiLogo" src="assets/ui_logo.png" alt="">
++    <div class="blogWrap" id="blogList"></div>
++    <div class="blogBar"><div class="knob"></div></div>
++    <div class="uiFoot"><img src="assets/ui/sys_09000.png" alt=""></div>
++    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
++  </div>
++
++  <!-- ===== 记忆书：常驻设定（只读）+ 自动摘要条目（可删） =====
++       文字走原生 DOM（和回想一样），不用字模：条目是动态长句，字模换行会压扁。 -->
++  <div id="memScreen" class="uiScreen">
++    <div class="memWrap">
++      <div class="memTitle" data-no-uitext="1">记忆书</div>
++      <div class="memStanding" id="memStanding" data-no-uitext="1"></div>
++      <div class="memList" id="memList" data-no-uitext="1"></div>
++      <div class="memHint" id="memHint" data-no-uitext="1"></div>
++    </div>
++    <div class="uiFoot"><img src="assets/ui/sys_09000.png" alt=""></div>
++    <div class="uiExit" role="button" title="返回"><img class="s1" src="assets/ui/save/exit_0.png" alt=""><img class="s2" src="assets/ui/save/exit_1.png" alt=""><img class="s3" src="assets/ui/save/exit_2.png" alt=""></div>
++  </div>
++
++
++
++<!-- ================= 场景 / 服装手动选择 ================= -->
++
++
++<!-- ================= 对话画面 ================= -->
++<div id="gameScreen" class="screen">
++  <!-- 场景背景双缓冲：#bgLayer 常驻当前图，#bgLayer2 只在交叉淡化时淡入 -->
++  <div id="bgLayer"></div>
++  <div id="bgLayer2"></div>
++  <div id="lightLayer"></div>
++  <div id="snowLayer"></div>
++
++  <div id="spriteWrap">
++    <img id="sprite" src="assets/kaz_cold.png" alt="">
++  </div>
++
++  <div id="historyPanel">
++    <div id="historyHead"><img src="assets/ui/history/topbar.png" alt=""></div>
++    <div id="historyBox">
++      <div id="historyBody">
++        <div id="historyList"></div>
++      </div>
++    </div>
++    <div id="historyScroll">
++      <button class="hsArrow up" data-dir="-1"><img class="off" src="assets/ui/history/arrow_up_off.png" alt=""><img class="on" src="assets/ui/history/arrow_up_on.png" alt=""></button>
++      <div id="hsTrack"><img class="hsTrackImg" src="assets/ui/history/track.png" alt=""><div id="hsThumb"><img src="assets/ui/history/thumb.png" alt=""></div></div>
++      <button class="hsArrow down" data-dir="1"><img class="off" src="assets/ui/history/arrow_down_off.png" alt=""><img class="on" src="assets/ui/history/arrow_down_on.png" alt=""></button>
++    </div>
++    <div id="historyFoot"><img src="assets/ui/history/bottombar.png" alt=""></div>
++    <button id="historyExit"><img class="off" src="assets/ui/history/exit_off.png" alt=""><img class="on" src="assets/ui/history/exit_on.png" alt=""></button>
++  </div>
++
++  <div id="thinkBox" class="hidden"></div>
++
++  <div id="msgWrap">
++    <div id="msgBox">
++      <div class="fill"></div>
++      <div id="namePlate">角色</div>
++      <div id="msgText"></div>
++      <div class="walogo">AI CHAT UI</div>
++    </div>
++  </div>
++
++  <div id="inputBar">
++    <img id="inputFrame" src="assets/input_frame.png" alt="">
++    <input id="input" type="text" placeholder="" autocomplete="off">
++    <button id="thinkBtn" title="显示/隐藏 角色的动作描写"><img class="lbl" src="assets/ui/text/log_act_label.png" alt=""><img class="val" src="assets/ui/text/log_act_offv.png" alt=""></button>
++    <button id="sendBtn">发送</button>
++<button id="choiceBtn" title="让 AI 给出几个分歧选项"><img class="lbl" src="assets/ui/text/log_choice.png" alt=""></button>
++  </div>
++
++  <div id="glowBottom"><img src="assets/ui/glow_bottom.png" alt=""></div>
++  <div id="costBar"><div class="row"><img class="lb" src="assets/ui/text/cost_now.png" alt=""><img class="lb" src="assets/ui/text/cost_token.png" alt=""><span class="num" id="costNowT"></span><img class="lb" src="assets/ui/text/cost_sep.png" alt=""><img class="lb" src="assets/ui/text/cost_spend.png" alt=""><img class="lb" src="assets/ui/text/cost_yen.png" alt=""><span class="num" id="costNowC"></span></div><div class="row"><img class="lb" src="assets/ui/text/cost_cum.png" alt=""><img class="lb" src="assets/ui/text/cost_token.png" alt=""><span class="num" id="costTotalT"></span><img class="lb" src="assets/ui/text/cost_sep.png" alt=""><img class="lb" src="assets/ui/text/cost_spend.png" alt=""><img class="lb" src="assets/ui/text/cost_yen.png" alt=""><span class="num" id="costTotalC"></span></div></div>
++    <!-- 左下角：小白条常显；绿色 ▶ 只在自动续说开着时出现（素材出自 sys_00011） -->
++  <div id="autoHud">
++    <img id="autoBar" src="assets/ui/auto/bar.png" alt="">
++    <img id="autoIcon" src="assets/ui/auto/auto_on.png" alt="">
++    <img id="autoOnLabel" src="assets/ui/auto/on_green.png" alt="">   <!-- 原素材里的绿色 ON，不是自己写的字 -->
++  </div>
++<div id="toolbar">
++    <div class="tb" data-act="qsave"><img class="nm" src="assets/tb2/save_0.png" alt=""><img class="hv" src="assets/tb2/save_1.png" alt=""></div>
++    <div class="tb" data-act="qload"><img class="nm" src="assets/tb2/qsave_0.png" alt=""><img class="hv" src="assets/tb2/qsave_1.png" alt=""></div>
++    <div class="tb" data-act="config"><img class="nm" src="assets/tb2/config_0.png" alt=""><img class="hv" src="assets/tb2/config_1.png" alt=""></div>
++    <div class="tb" data-act="save"><img class="nm" src="assets/tb2/load_0.png" alt=""><img class="hv" src="assets/tb2/load_1.png" alt=""></div>
++    <div class="tb" data-act="load"><img class="nm" src="assets/tb2/qload_0.png" alt=""><img class="hv" src="assets/tb2/qload_1.png" alt=""></div>
++    <div class="tb" data-act="rew"><img class="nm" src="assets/tb2/rew_0.png" alt=""><img class="hv" src="assets/tb2/rew_1.png" alt=""></div>
++    <div class="tb" data-act="play"><img class="nm" src="assets/tb2/play_0.png" alt=""><img class="hv" src="assets/tb2/play_1.png" alt=""></div>
++    <div class="tb" data-act="ff"><img class="nm" src="assets/tb2/ff_0.png" alt=""><img class="hv" src="assets/tb2/ff_1.png" alt=""></div>
++    <div class="tb close" data-act="close"><img class="nm" src="assets/tb2/close_0.png" alt=""><img class="hv" src="assets/tb2/close_1.png" alt=""></div>
++    <span class="hint" id="tbHint"></span>
++  </div>
++
++<div id="choiceScreen">
++    <div id="choiceList"></div>
++  </div>
++</div>
++
++<!-- 切角色过渡：整幕压黑 → 换人 → 淡回。层级在浮层之上、标题栏之下；
++     只有切换慢（>420ms）时才在中间显示目标角色名。 -->
++<div id="charFade" aria-hidden="true"><span id="charFadeName"></span></div>
++
++</div>
++
++<script>function fitStage(){var st=document.getElementById("stage");if(!st)return;var sx=innerWidth/800, sy=innerHeight/450;st.style.transform="translate(-50%,-50%) scale("+sx+","+sy+")";}window.fitStage=fitStage;addEventListener("resize",fitStage);fitStage();</script>
++<script src="wt-core.js?v=20261202010000"></script>
++<script src="wt-lang.js?v=20261202040000"></script>
++<script src="wt-glyphs.js?v=20261202010000"></script>
++<script src="wt-perf.js?v=20261202010000"></script>
++<script src="wt-perfcfg.js?v=20261202010000"></script>
++<script src="wt-fade.js?v=20261202010000"></script>
++<script src="wt-update.js?v=20261202163000"></script>
++<script src="wt-audio.js?v=20261202010000"></script>
++<script src="wt-sprite.js?v=20261202010000"></script>
++<script src="wt-hotreload.js?v=20261202010000"></script>
++<script src="wt-voice.js?v=20261202010000"></script>
++<script src="wt-text.js?v=20261202010000"></script>
++<script src="wt-backlog.js?v=20261202010000"></script>
++<script src="wt-choices.js?v=20261202010000"></script>
++<script src="wt-chat.js?v=20261202010000"></script>
++  <script src="wt-play.js?v=20261202010000"></script>
++  <script src="wt-auto.js?v=20261202010000"></script>
++  <script src="wt-replay.js?v=20261202010000"></script>
++  <script src="wt-session.js?v=20261202010000"></script>
++<script src="wt-cost.js?v=20261202010000"></script>
++<script src="wt-mood.js?v=20261202010000"></script>
++<script src="wt-gdi.js?v=20261202010000"></script>
++<script src="wt-nav.js?v=20261202183500"></script>
++<script src="wt-window.js?v=20261202010000"></script>
++<script src="wt-firstrun.js?v=20261202140000"></script>
++<script src="wt-export.js?v=20261202010000"></script>
++<script src="config.js?v=20261202010000"></script>
++<script src="opt-widgets.js?v=20261202010000"></script>
++<script src="opt-model.js?v=20261202010000"></script>
++<script src="opt.js?v=20261202133000"></script>
++  <script src="savetabs4.js?v=20261202010000"></script>
++  <script src="savepages.js?v=20261202010000"></script>
++  <script src="screens.js?v=20261202140000"></script>
++<script src="mem-screen.js?v=20261202133000"></script>
++  <script src="sp-sliders.js?v=20261202010000"></script>
++<script src="sp-char.js?v=20261202010000"></script>
++<script src="sp-panels.js?v=20261202140000"></script>
++  <script src="sp-model.js?v=20261202140000"></script>
++<script src="sp-pack.js?v=20261202010000"></script>
++<script src="special.js?v=20261202140000"></script>
++<script src="game.js?v=20261202010000"></script>
++<script src="sound.js?v=20261202010000"></script>
++<script src="zoom.js?v=20261202010000"></script>
++<script src="debug.js?v=20261202010000"></script>
++<script src="scale.js?v=20261202010000"></script>
++<script src="menubar.js?v=20261202010000"></script>
++  <script src="mb-cast.js?v=20261202010000"></script>
++<script src="asset-wizard.js?v=20261202133000"></script>
++<script src="cleanup.js?v=20261202010000"></script>
++<script src="uitext.js?v=20261202010000"></script>
++<script>
++/* __hashRoute: 用 #opt / #opt3 / #save / #blog / #special / #novel / #vd 直接打开界面(调试/对比用) */
++window.addEventListener("load", function () {
++  var h = (location.hash || "").replace("#", "");
++  if (!h) return;
++  setTimeout(function () {
++    try { window.__endIntro && window.__endIntro(); } catch (e) {}
++    /* #special / #novel / #vd 都是标题页原地换菜单，不点「开始游戏」 */
++    if (h === "special" || h === "novel" || h === "vd") {
++      if (h === "special" && window.__openSpecial) window.__openSpecial();
++      else if (h === "novel" && window.__openNovel) window.__openNovel();
++      else if (h === "vd" && window.__openVD) window.__openVD();
++      return;
++    }
++    var st = document.querySelector('[data-act="start"]');
++    if (st) { try { st.click(); } catch (e) {} }
++    setTimeout(function () {
++      if (h === "opt3") {
++        if (window.__openOptions) window.__openOptions();
++        if (window.__optTab) window.__optTab(3);
++      } else if (window.__openScreen) window.__openScreen(h);
++    }, 700);
++  }, 900);
++});
++</script>
++<div id="__BUILDSTAMP" style="display:none;position:fixed;left:6px;bottom:4px;z-index:99999;font:12px/1.2 'Microsoft YaHei';color:#ffd24a;background:rgba(0,0,0,.6);padding:2px 6px;border-radius:3px;pointer-events:none"></div>
++<div id="scaleReadout" style="display:none"></div>
++
++<div id="spModelDlg" class="spModelDlg" role="dialog" aria-hidden="true">
++      <div class="spmdWrap">
++        <div class="spmdTitle"><img id="spmdTitleImg" src="assets/ui/text/mgr_chat.png" alt="聊天模型"></div>
++        <div class="spmdRow">
++          <span class="spmdLabel"><img src="assets/ui/text/mgr_endpoint.png" alt="端点"></span>
++          <span class="spmdField"><img class="spmdPh" id="spmdPhUrl" src="assets/ui/text/spmd_ph_url.png" alt=""><input id="spmdEndpoint" class="spmdInput" type="text" spellcheck="false"></span>
++          <button class="spmdBtn" type="button" data-act="switch"><img src="assets/ui/text/mgr_conn_switch.png" alt="切换连接"></button>
++        </div>
++        <div class="spmdRow">
++          <span class="spmdLabel"><img src="assets/ui/text/mgr_apikey.png" alt="API 密钥"></span>
++          <span class="spmdField"><img class="spmdPh" id="spmdPhKey" src="assets/ui/text/spmd_ph_key.png" alt=""><input id="spmdKey" class="spmdInput" type="password" spellcheck="false"></span>
++          <button class="spmdBtn" type="button" data-act="disconnect"><img src="assets/ui/text/mgr_conn_off.png" alt="断开连接"></button>
++        </div>
++        <div class="spmdRow">
++          <span class="spmdLabel"><img src="assets/ui/text/mgr_model.png" alt="模型名称"></span>
++          <span class="spmdField spmdFieldPlain"><span id="spmdModel">—</span></span>
++          <button class="spmdBtn" type="button" data-act="connect"><img src="assets/ui/text/mgr_connect.png" alt="连接"></button>
++        </div>
++        <div class="spmdFoot">
++          <button class="spmdBtn spmdExit" type="button" data-act="exit"><img src="assets/ui/text/mgr_exit.png" alt="退出"></button>
++        </div>
++      </div>
++    </div>
++</body>
++</html>
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
++
+diff --git a/program/src/ui/mem-screen.js b/program/src/ui/mem-screen.js
+index 8a3df0c..53d3b1b 100644
+--- a/program/src/ui/mem-screen.js
++++ b/program/src/ui/mem-screen.js
+@@ -59,7 +59,7 @@
+     if (st.text) {
+       stand.appendChild(el("div", "", st.text));
+     } else {
+-      stand.appendChild(el("div", "memEmpty", "还没有常驻记忆书，可以在「特别模式 → 记忆书」导入。"));
++      stand.appendChild(el("div", "memEmpty", "还没有常驻记忆书，可以在「设置 → OPTION 3 → 记忆书」导入。"));
+     }
+     if (st.hint) stand.appendChild(el("div", "memEmpty", st.hint));
+ 
+diff --git a/program/src/ui/opt.js b/program/src/ui/opt.js
+index 83affb8..4024b88 100644
+--- a/program/src/ui/opt.js
++++ b/program/src/ui/opt.js
+@@ -39,6 +39,8 @@ var CT, CT2;
+   function close() {
+     var s = byId("optScreen");
+     if (!s) return;
++    /* 顺手收起 OPTION 3 里可能还开着的下拉面板 / 角色切换浮层 / 模型对话框 */
++    if (window.__spLeave) { try { window.__spLeave(); } catch (e) {} }
+     s.classList.remove("show");
+     window.__optOpen = false;
+   }
+@@ -55,14 +57,21 @@ var CT, CT2;
+ 
+   function refreshTabs() {
+     for (var i = 1; i <= 3; i++) setTab(i, i === current ? "on" : "off");
+-    // 内容区目前只做了 OPTION 1，其余两页留空
++    /* OPTION 1/2 是烤死的控件底板；OPTION 3 的内容是特别模式那两栏
++       （special.js 的 __spEnter / __spLeave，样式在 special.css）。
++       必须在 display 切到 block 之后再让 special 排版，否则滑条量不到宽度。 */
+     var c1 = document.getElementById("optContent");
+     var c2 = document.getElementById("optContent2");
+     var c3 = document.getElementById("optContent3");
+     if (c1) c1.style.display = (current === 1) ? "block" : "none";
+     if (c2) c2.style.display = (current === 2) ? "block" : "none";
+     if (c3) c3.style.display = (current === 3) ? "block" : "none";
+-    if (current === 3 && window.__uiTextScan && c3) window.__uiTextScan(c3);
++    if (current === 3) {
++      if (window.__spEnter) window.__spEnter();
++      else if (window.__uiTextScan && c3) window.__uiTextScan(c3);
++    } else if (window.__spLeave) {
++      window.__spLeave();
++    }
+   }
+ 
+   var tabsBound = false;
+diff --git a/program/src/ui/screens.js b/program/src/ui/screens.js
+index cff70f0..ff053d6 100644
+--- a/program/src/ui/screens.js
++++ b/program/src/ui/screens.js
+@@ -26,8 +26,10 @@
+   }
+ 
+   /* ---------- 浮层界面统一开关 ----------
+-     所有 .uiScreen（存读档 / 回想 / 设置 / 模型管理 / 特别模式）都走这一套，
+-     各自模块里不要再直接 classList.add("show") —— 否则关不干净、层级互相盖住。 */
++     所有 .uiScreen（存读档 / 回想 / 设置 / 记忆书）都走这一套，
++     各自模块里不要再直接 classList.add("show") —— 否则关不干净、层级互相盖住。
++     特别模式没有独立界面：它只是标题页把主菜单换成子菜单（wt-nav.js），
++     配置内容在设置页 OPTION 3（special.js）。 */
+   function allScreens() {
+     return Array.prototype.slice.call(document.querySelectorAll(".uiScreen"));
+   }
+diff --git a/program/src/ui/sp-model.js b/program/src/ui/sp-model.js
+index 313ff0d..b95b4ae 100644
+--- a/program/src/ui/sp-model.js
++++ b/program/src/ui/sp-model.js
+@@ -186,7 +186,7 @@
+      放在这个模块里做，是为了不动 sp-panels.js（静态检查有基线，
+      在那个文件里加分支会多出几条误报）。 */
+   function decoratePanel() {
+-    var item = document.querySelector('#specialScreen .spItem[data-item="model"]');
++    var item = document.querySelector('#spContent .spItem[data-item="model"]');
+     if (!item) return;
+     var btns = item.querySelectorAll(".spPanelBtn");
+     if (!btns || btns.length < 2) return;
+@@ -213,7 +213,7 @@
+   }
+ 
+   function hookRow() {
+-    var item = document.querySelector('#specialScreen .spItem[data-item="model"]');
++    var item = document.querySelector('#spContent .spItem[data-item="model"]');
+     if (!item) return;
+     var head = item.querySelector(".spHead");
+     if (head && !head.dataset.modHook) {
+diff --git a/program/src/ui/sp-panels.js b/program/src/ui/sp-panels.js
+index 6423089..3557728 100644
+--- a/program/src/ui/sp-panels.js
++++ b/program/src/ui/sp-panels.js
+@@ -168,7 +168,7 @@
+     }
+ 
+     function renderResourceStatus(files) {
+-      var items = document.querySelectorAll("#specialScreen .spItem");
++      var items = document.querySelectorAll("#spContent .spItem");
+       for (var i = 0; i < items.length; i++) {
+         var item = items[i];
+         var kind = item.dataset.item;
+@@ -205,7 +205,7 @@
+ 
+     /* 同一时间只开一个：开新的先把别的收起来（箭头跟着转回去） */
+     function closePanels(except) {
+-      var open = document.querySelectorAll("#specialScreen .spItem.open");
++      var open = document.querySelectorAll("#spContent .spItem.open");
+       for (var i = 0; i < open.length; i++) {
+         if (open[i] === except) continue;
+         open[i].classList.remove("open");
+@@ -238,7 +238,7 @@
+     }
+ 
+     function bindFrames() {
+-      var items = document.querySelectorAll("#specialScreen .spItem");
++      var items = document.querySelectorAll("#spContent .spItem");
+       for (var i = 0; i < items.length; i++) {
+         (function (item) {
+           var head = item.querySelector(".spHead");
+diff --git a/program/src/ui/special.css b/program/src/ui/special.css
+index 8a6bb8b..55a32a7 100644
+--- a/program/src/ui/special.css
++++ b/program/src/ui/special.css
+@@ -6,34 +6,42 @@
+  * 滑条图 / 恢复默认按钮图由 tools/make_special_ui.py 从解包素材生成到
+  * res/assets/ui/special/；底框直接用 sys_04100 的四帧图集。
+  *
+- * 坐标都是 800x450 舞台坐标。字体大小会被当成字模图的高度。
++ * 2026-12-02：内容搬进「系统设置 → OPTION 3」（index.html 的 #optContent3 > #spContent），
++ * 独立的特别模式界面已经删掉（标题页只把主菜单换成三个按钮，逻辑在 wt-nav.js）；这里只剩内容，
++ * 坐标原点变成 OPTION 3 内容区左上角（645.27 × 292.45），不再是整块 800×450 舞台。
++ * 左栏 300 宽 / 右栏 260 宽沿用了原来的列宽，实测两栏约 250 / 232 高，装得下内容区；
++ * 下拉面板展开再多约 44px，也还在 292 以内（ui_probe 读过矩形）。
+  */
+-#specialScreen .spCol {
++#spContent.spRoot {
+   position: absolute;
+-  top: 124px;
++  inset: 0;
++}
++#spContent .spCol {
++  position: absolute;
++  top: 10px;
+ }
+-#specialScreen .spLeft {
+-  left: 90px;
++#spContent .spLeft {
++  left: 11px;
+   width: 300px;
+ }
+-#specialScreen .spRight {
+-  left: 460px;
++#spContent .spRight {
++  left: 381px;
+   width: 260px;
+ }
+ 
+ /* ---------- 分区标题 ---------- */
+-#specialScreen .spTitle {
++#spContent .spTitle {
+   font-size: 15px;
+   color: #eaf7ff;
+   margin: 0 0 16px 0;
+ }
+ /* 第二个分区（每轮消耗参考）和上面隔开一点 */
+-#specialScreen .spSet + .spTitle {
++#spContent .spSet + .spTitle {
+   margin-top: 10px;
+ }
+ 
+ /* ---------- 恢复默认设置（sys_03030 的三帧，已经裁掉左边的 DEFAULT 字样） ---------- */
+-#specialScreen .spReset {
++#spContent .spReset {
+   position: absolute;
+   left: 74px;
+   top: 1px;
+@@ -42,20 +50,20 @@
+   cursor: pointer;
+   background: url("assets/ui/special/reset_btn.png") 0 0 / 100% 300% no-repeat;
+ }
+-#specialScreen .spReset:hover {
++#spContent .spReset:hover {
+   background-position: 0 50%;
+ }
+-#specialScreen .spReset:active {
++#spContent .spReset:active {
+   background-position: 0 100%;
+ }
+ 
+ /* ---------- 一行：左边标签，右边读数 ---------- */
+-#specialScreen .spLine {
++#spContent .spLine {
+   position: relative;
+   height: 13px;
+   margin: 0 0 4px 0;
+ }
+-#specialScreen .spLabel {
++#spContent .spLabel {
+   position: absolute;
+   left: 0;
+   top: 0;
+@@ -63,7 +71,7 @@
+   color: #cfe9f7;
+   white-space: nowrap;
+ }
+-#specialScreen .spVal {
++#spContent .spVal {
+   position: absolute;
+   right: 0;
+   top: 0;
+@@ -77,26 +85,26 @@
+ }
+ 
+ /* ---------- 滑条 ---------- */
+-#specialScreen .spSet {
++#spContent .spSet {
+   margin: 0 0 5px 0;
+ }
+-#specialScreen .spSlider {
++#spContent .spSlider {
+   position: relative;
+   height: 14px;
+   cursor: pointer;
+ }
+-#specialScreen .spTrack {
++#spContent .spTrack {
+   position: absolute;
+   left: 0; right: 0; top: 0;
+   height: 14px;
+   background: url("assets/ui/special/slider_track.png") 0 0 / 100% 100% no-repeat;
+   pointer-events: none;
+ }
+-#specialScreen .spSlider:hover .spTrack,
+-#specialScreen .spSlider.dragging .spTrack {
++#spContent .spSlider:hover .spTrack,
++#spContent .spSlider.dragging .spTrack {
+   background-image: url("assets/ui/special/slider_track_hover.png");
+ }
+-#specialScreen .spKnob {
++#spContent .spKnob {
+   position: absolute;
+   top: 2px;
+   width: 10px;
+@@ -107,17 +115,17 @@
+ }
+ 
+ /* ---------- 每轮消耗参考（只读） ---------- */
+-#specialScreen .spStat {
++#spContent .spStat {
+   margin-bottom: 6px;
+ }
+ 
+ /* ---------- 角色：名称输入 + 保存 ---------- */
+-#specialScreen .spNameRow {
++#spContent .spNameRow {
+   display: flex;
+   gap: 6px;
+   margin: 0 0 10px 0;
+ }
+-#specialScreen .spInput {
++#spContent .spInput {
+   flex: 1 1 auto;
+   min-width: 0;
+   height: 18px;
+@@ -129,11 +137,11 @@
+   border-radius: 2px;
+   outline: none;
+ }
+-#specialScreen .spInput:focus {
++#spContent .spInput:focus {
+   border-color: rgba(170, 240, 255, .85);
+ }
+ /* 名字平时是字模；点一下才换成输入框，保存后又变回字模 */
+-#specialScreen .spNameView {
++#spContent .spNameView {
+   flex: 1 1 auto;
+   min-width: 0;
+   height: 18px;
+@@ -147,12 +155,12 @@
+   border-radius: 2px;
+   cursor: text;
+ }
+-#specialScreen .spNameView img {
++#spContent .spNameView img {
+   height: 12px;
+   width: auto;
+ }
+ /* 保存按钮：和对话框的发送按钮同一套三帧图（btn_3state），文字用烤好的 sp_save_btn */
+-#specialScreen .spSave {
++#spContent .spSave {
+   flex: 0 0 auto;
+   width: 54px;
+   height: 18px;
+@@ -163,16 +171,16 @@
+   font-size: 9px;
+   background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+ }
+-#specialScreen .spSave:active {
++#spContent .spSave:active {
+   background-position: 0 50%;
+ }
+-#specialScreen .spSave.released {
++#spContent .spSave.released {
+   background-position: 0 100%;
+ }
+ 
+ /* 已保存 / 换角色提示：绝对定位在标题行和「角色名称」之间的空档里，
+    出现时不挤压下面的控件，也不压在「切换角色 / 新建角色」两个按钮上 */
+-#specialScreen .spSaved {
++#spContent .spSaved {
+   position: absolute;
+   right: 0;
+   top: 18px;
+@@ -180,16 +188,16 @@
+   opacity: 0;
+   transition: opacity .18s ease;
+ }
+-#specialScreen .spSaved.on {
++#spContent .spSaved.on {
+   opacity: 1;
+ }
+ 
+ /* ---------- 角色配置项：底框当框头，点一下往下滑出两个按钮 ---------- */
+-#specialScreen .spItem {
++#spContent .spItem {
+   position: relative;
+   margin: 0 0 6px 0;
+ }
+-#specialScreen .spHead {
++#spContent .spHead {
+   position: relative;
+   height: 20px;
+   display: flex;
+@@ -197,11 +205,11 @@
+   cursor: pointer;
+   outline: none;
+ }
+-#specialScreen .spFrame {
++#spContent .spFrame {
+   position: absolute;
+   inset: 0;
+ }
+-#specialScreen .spItemLabel {
++#spContent .spItemLabel {
+   position: relative;
+   margin-left: 24px;
+   font-size: 12px;
+@@ -213,7 +221,7 @@
+ }
+ /* 三角箭头：从底框上抠出来单独一张（tools/make_special_ui.py），
+    位置按它在原底框里的百分比定；点开时顺时针转 90°，尖端朝下 */
+-#specialScreen .spArrow {
++#spContent .spArrow {
+   position: absolute;
+   left: 5.5%;          /* 原位 x 22/400 */
+   top: 28.125%;        /* 原位 y 9/32 */
+@@ -223,13 +231,13 @@
+   transition: transform .2s ease;
+   pointer-events: none;
+ }
+-#specialScreen .spItem.open .spArrow {
++#spContent .spItem.open .spArrow {
+   transform: rotate(90deg);
+ }
+ /* 下拉面板：max-height 0 → 48，看起来就是从框里滑出来。
+    上下 padding 只在打开时加：box-sizing 也夹不住 padding/边框，
+    关着的时候留着会白占 10px，把下面的框顶开 */
+-#specialScreen .spPanel {
++#spContent .spPanel {
+   box-sizing: border-box;
+   display: flex;
+   flex-direction: column;
+@@ -245,19 +253,19 @@
+   transition: max-height .22s ease, opacity .16s ease,
+               transform .22s ease, padding .22s ease;
+ }
+-#specialScreen .spItem.open .spPanel {
++#spContent .spItem.open .spPanel {
+   padding-top: 5px;
+   padding-bottom: 5px;
+   max-height: 48px;
+   opacity: 1;
+   transform: none;
+ }
+-#specialScreen .spPanelBtns {
++#spContent .spPanelBtns {
+   display: flex;
+   gap: 8px;
+ }
+ /* 面板底部那行「当前用的是哪个文件」—— 免得以为导入目录就是程序读取的位置 */
+-#specialScreen .spPanelNow {
++#spContent .spPanelNow {
+   height: 11px;
+   overflow: hidden;
+   white-space: nowrap;
+@@ -266,7 +274,7 @@
+   line-height: 1;
+ }
+ /* 面板里的按钮：和「保存」同一套三帧图，文字是烤好的 sp_btn_import / sp_btn_open */
+-#specialScreen .spPanelBtn {
++#spContent .spPanelBtn {
+   width: 106px;
+   height: 20px;
+   padding: 0;
+@@ -274,13 +282,13 @@
+   cursor: pointer;
+   background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+ }
+-#specialScreen .spPanelBtn:hover {
++#spContent .spPanelBtn:hover {
+   background-position: 0 50%;
+ }
+-#specialScreen .spPanelBtn:active {
++#spContent .spPanelBtn:active {
+   background-position: 0 100%;
+ }
+-#specialScreen .spPanelBtn img {
++#spContent .spPanelBtn img {
+   height: 10px;
+   width: auto;
+   display: block;
+@@ -288,8 +296,8 @@
+   pointer-events: none;
+ }
+ 
+-#specialScreen .spFrameBase,
+-#specialScreen .spFrameHover {
++#spContent .spFrameBase,
++#spContent .spFrameHover {
+   position: absolute;
+   inset: 0;
+   background-image: url("assets/ui/special/item_frame.png");
+@@ -298,26 +306,26 @@
+   pointer-events: none;
+ }
+ /* 第 3 帧：常态 */
+-#specialScreen .spFrameBase {
++#spContent .spFrameBase {
+   background-position: 0 66.667%;
+ }
+ /* 第 4 帧：悬停黄框 / 按下时也保留 */
+-#specialScreen .spFrameHover {
++#spContent .spFrameHover {
+   background-position: 0 100%;
+   opacity: 0;
+ }
+-#specialScreen .spHead:hover .spFrameHover,
+-#specialScreen .spHead.down .spFrameHover {
++#spContent .spHead:hover .spFrameHover,
++#spContent .spHead.down .spFrameHover {
+   opacity: 1;
+ }
+ /* 按下：第 2 帧换到最上面（黄框仍是上面那层） */
+-#specialScreen .spHead.down .spFrameBase {
++#spContent .spHead.down .spFrameBase {
+   background-position: 0 33.333%;
+ }
+ 
+ /* ---------- 固定字模图（tools/bake_ui_text.py 烤的 sp_*.png） ----------
+    标题 15px，正文/读数 12px；数字和 ¥ . 用已有的 cost_* 素材，字母 token 用 cost_token */
+-#specialScreen .spTitle img {
++#spContent .spTitle img {
+   height: 15px;
+   width: auto;
+   display: block;
+@@ -325,20 +333,20 @@
+ 
+ /* ---------- 「配置角色」标题右边：切换角色 / 新建角色 ----------
+    底板直接用对话界面发送按钮的三态图（btn_3state.png，100% 300%） */
+-#specialScreen .spTitleRow {
++#spContent .spTitleRow {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   margin: 0 0 16px 0;
+ }
+-#specialScreen .spTitleRow .spTitle {
++#spContent .spTitleRow .spTitle {
+   margin: 0;
+ }
+-#specialScreen .spRoleBtns {
++#spContent .spRoleBtns {
+   display: flex;
+   gap: 5px;
+ }
+-#specialScreen .spRoleBtn {
++#spContent .spRoleBtn {
+   position: relative;
+   width: 46px;
+   height: 15px;
+@@ -357,7 +365,7 @@
+   color: #f4fcff;
+   text-shadow: 0 1px 2px rgba(0, 18, 36, .95);
+ }
+-#specialScreen .spRoleBtn::before {
++#spContent .spRoleBtn::before {
+   content: "";
+   position: absolute;
+   inset: 0;
+@@ -366,37 +374,37 @@
+   opacity: var(--ui-alpha, 1);
+   pointer-events: none;
+ }
+-#specialScreen .spRoleBtn:active::before {
++#spContent .spRoleBtn:active::before {
+   background-position: 0 50%;
+ }
+-#specialScreen .spRoleBtn:hover {
++#spContent .spRoleBtn:hover {
+   filter: brightness(1.18);
+ }
+-#specialScreen .spRoleBtn img {
++#spContent .spRoleBtn img {
+   height: 8.5px;
+   width: auto;
+   display: block;
+   pointer-events: none;
+ }
+-#specialScreen .spLabel img,
+-#specialScreen .spVal img,
+-#specialScreen .spItemLabel img,
+-#specialScreen .spSaved img {
++#spContent .spLabel img,
++#spContent .spVal img,
++#spContent .spItemLabel img,
++#spContent .spSaved img {
+   height: 12px;
+   width: auto;
+   vertical-align: middle;
+ }
+ /* 「每轮 token 预估：」= sp_turn_pre + cost_token + sp_turn_post */
+-#specialScreen .spTok {
++#spContent .spTok {
+   height: 15px;
+   margin: 0 3px;
+ }
+ /* 读数里数字之间的空隙用 span 表示 */
+-#specialScreen .spGap {
++#spContent .spGap {
+   display: inline-block;
+   width: 4px;
+ }
+-#specialScreen .spSave img {
++#spContent .spSave img {
+   height: 9px;
+   width: auto;
+   display: block;
+@@ -406,27 +414,30 @@
+ /* ---------- 读数：数字用 cost_* 素材，符号是 sp_* ----------
+    cost_* 的字身只占画布的 62.5%，sp_* 占 87.5%，所以数字要放得比符号大一点，
+    两者看起来才一样高（布局那几条已经并进上面 .spVal 的规则里） */
+-#specialScreen .spVal img {
++#spContent .spVal img {
+   height: 16px;
+   width: auto;
+ }
+-#specialScreen .spVal img.sym {
++#spContent .spVal img.sym {
+   height: 12px;
+ }
+ 
+-/* ---------- 角色切换面板 ---------- */
+-#specialScreen .spCharPick {
+-  position: absolute; inset: 0; z-index: 400;
++/* ---------- 角色切换面板 ----------
++   内容区搬进 OPTION 3 之后，这个浮层仍要盖住整个舞台（不是只盖 645×292 的内容区），
++   否则设置页的标签还能点到。position:fixed 的包含块是带 transform 的 #stage，
++   所以它铺满的就是 800×450 舞台。 */
++#spContent .spCharPick {
++  position: fixed; inset: 0; z-index: 400;
+   display: none; align-items: center; justify-content: center;
+   background: rgba(0, 6, 14, .58);
+ }
+-#specialScreen .spCharPick.show { display: flex; }
++#spContent .spCharPick.show { display: flex; }
+ /* 标题在框外；列表在框内滚动；取消也在框外，避免压住边框花纹 */
+-#specialScreen .spcpWrap {
++#spContent .spcpWrap {
+   display: flex; flex-direction: column; align-items: center;
+   width: 400px; max-height: 84vh;
+ }
+-#specialScreen .spcpBox {
++#spContent .spcpBox {
+   position: relative;
+   width: 100%; aspect-ratio: 544 / 216; box-sizing: border-box;
+   display: flex; flex-direction: column; overflow: hidden;
+@@ -435,31 +446,31 @@
+   padding: 32px 41px 29px;
+   color: #eaf7ff; font-family: "Microsoft YaHei", "Droid Sans Fallback", sans-serif;
+ }
+-#specialScreen .spcpTitle {
++#spContent .spcpTitle {
+   display: block; height: 14px; width: auto;
+   margin: 0 auto 6px;
+   filter: drop-shadow(0 1px 2px rgba(0,0,0,.8));
+ }
+ /* 导出模式下标题换成动态文字（「选择要导出的角色」），由 sp-char.js 用字模渲染。
+    字号 14px = 字模高度，和烤好的「切换角色」标题（14px）一样高 */
+-#specialScreen .spcpTitleText {
++#spContent .spcpTitleText {
+   font-size: 14px;
+ }
+-#specialScreen .spcpTitleText img {
++#spContent .spcpTitleText img {
+   height: 14px; width: auto; display: block; margin: 0 auto;
+ }
+-#specialScreen .spcpList {
++#spContent .spcpList {
+   display: flex; flex-direction: column; gap: 4px; align-items: center;
+   justify-content: safe center;   /* 少角色时居中，多角色时从顶部开始滚 */
+   flex: 1 1 auto; min-height: 0; padding: 2px 4px;
+   overflow-y: auto; overflow-x: hidden;
+   scrollbar-width: thin; scrollbar-color: rgba(120,210,255,.55) rgba(8,40,64,.35);
+ }
+-#specialScreen .spcpList::-webkit-scrollbar { width: 5px; }
+-#specialScreen .spcpList::-webkit-scrollbar-track { background: rgba(8,40,64,.35); border-radius: 3px; }
+-#specialScreen .spcpList::-webkit-scrollbar-thumb { background: rgba(120,210,255,.55); border-radius: 3px; }
+-#specialScreen .spcpList::-webkit-scrollbar-thumb:hover { background: rgba(150,230,255,.75); }
+-#specialScreen .spcpItem {
++#spContent .spcpList::-webkit-scrollbar { width: 5px; }
++#spContent .spcpList::-webkit-scrollbar-track { background: rgba(8,40,64,.35); border-radius: 3px; }
++#spContent .spcpList::-webkit-scrollbar-thumb { background: rgba(120,210,255,.55); border-radius: 3px; }
++#spContent .spcpList::-webkit-scrollbar-thumb:hover { background: rgba(150,230,255,.75); }
++#spContent .spcpItem {
+   position: relative;
+   flex: 0 0 auto;             /* 不许被压扁：装不下就滚动 */
+   /* 原版条目底板 sys_00110：烘成三段（左右帽 + 中间段），
+@@ -478,32 +489,32 @@
+   display: flex; align-items: center; justify-content: center;
+   appearance: none; -webkit-appearance: none;
+ }
+-#specialScreen .spcpItem:hover {
++#spContent .spcpItem:hover {
+   filter: brightness(1.15) drop-shadow(0 0 6px rgba(120,225,255,.5));
+ }
+-#specialScreen .spcpItem:not(.active) { opacity: .62; }
+-#specialScreen .spcpItem:not(.active):hover { opacity: 1; }
+-#specialScreen .spcpItem.active {
++#spContent .spcpItem:not(.active) { opacity: .62; }
++#spContent .spcpItem:not(.active):hover { opacity: 1; }
++#spContent .spcpItem.active {
+   filter: brightness(1.22) drop-shadow(0 0 9px rgba(135,235,255,.8));
+ }
+-#specialScreen .spcpName {
++#spContent .spcpName {
+   font-size: 13px; line-height: 1; letter-spacing: 2px;
+   color: #f2fcff; text-shadow: 0 1px 3px rgba(0,12,24,.95);
+ }
+-#specialScreen .spcpName img { height: 13px; width: auto; display: block; pointer-events: none; }
+-#specialScreen .spcpMsg {
++#spContent .spcpName img { height: 13px; width: auto; display: block; pointer-events: none; }
++#spContent .spcpMsg {
+   height: 32px; display: flex; align-items: center; justify-content: center;
+   color: #bfe6f7; font-size: 11px;
+ }
+-#specialScreen .spcpCancel {
++#spContent .spcpCancel {
+   margin: 10px auto 0;
+   width: 76px; height: 18px; padding: 0; box-sizing: border-box;
+   background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+   border: 0; cursor: pointer; isolation: isolate; display: block;
+ }
+-#specialScreen .spcpCancel:active { background-position: 0 50%; }
+-#specialScreen .spcpCancel:hover { filter: brightness(1.12); }
+-#specialScreen .spcpCancel img {
++#spContent .spcpCancel:active { background-position: 0 50%; }
++#spContent .spcpCancel:hover { filter: brightness(1.12); }
++#spContent .spcpCancel img {
+   height: 8px; width: auto; display: block; margin: 0 auto; pointer-events: none;
+ }
+ 
+@@ -581,7 +592,7 @@
+ #thinkBtn:hover::before { background-position: 0 50%; }
+ #sendBtn:active::before,
+ #thinkBtn:active::before { background-position: 0 100%; }
+-#specialScreen .spSave:hover { background-position: 0 50%; }
+-#specialScreen .spSave:active { background-position: 0 100%; }
+-#specialScreen .spRoleBtn:hover::before { background-position: 0 50%; }
+-#specialScreen .spRoleBtn:active::before { background-position: 0 100%; }
++#spContent .spSave:hover { background-position: 0 50%; }
++#spContent .spSave:active { background-position: 0 100%; }
++#spContent .spRoleBtn:hover::before { background-position: 0 50%; }
++#spContent .spRoleBtn:active::before { background-position: 0 100%; }
+diff --git a/program/src/ui/special.js b/program/src/ui/special.js
+index 488ba11..91d35bb 100644
+--- a/program/src/ui/special.js
++++ b/program/src/ui/special.js
+@@ -13,7 +13,9 @@
+  *   · 前端按类型给 accept 提示，真正的类型校验在后端 special_files.py
+  *   · 选好的文件上传后落到 char/<kind>/ 下，成功后闪一下「已保存」
+  *
+- * 排版坐标是 800x450 舞台坐标；文字全部走统一字模。
++ * 2026-12-02：内容搬进「系统设置 → OPTION 3」（index.html 的 #optContent3，
++ * 内容容器 id 是 #spContent）；特别模式不再有独立界面 —— 标题菜单点「特别模式」
++ * 只是把主菜单原地换成三个按钮（电子小说 / Voice Drama / 返回，逻辑在 wt-nav.js）。
+  */
+ (function () {
+   var $ = function (id) { return document.getElementById(id); };
+@@ -168,12 +170,14 @@
+ 
+   window.__spPrice = function () { return priceState; };
+ 
+-  window.__openSpecial = function () {
+-    var s = window.__showUIScreen
+-      ? window.__showUIScreen("specialScreen")
+-      : document.getElementById("specialScreen");
+-    if (s && !s.classList.contains("show")) s.classList.add("show");
++  /* ---------- 进入 / 离开 OPTION 3 的内容区 ----------
++     内容在 index.html 的 #optContent3 > #spContent 里；
++     opt.js 切到 OPTION 3 / 切走时分别调 __spEnter / __spLeave。 */
++  function spRoot() { return document.getElementById("spContent"); }
+ 
++  function spEnter() {
++    var s = spRoot();
++    if (!s) return;
+     if (!window.__spBound) {
+       window.__spBound = true;
+       ["ctx", "trigger", "recent", "entries"].forEach(function (k) {
+@@ -193,8 +197,24 @@
+     renderNameView();                // 先摆默认名，读到 char/name.txt 再覆盖
+     loadName();
+     /* 隐藏时 uitext 不会处理标签，显示后补扫一遍 */
+-    if (s && window.__uiTextScan) window.__uiTextScan(s);
+-  };
++    if (window.__uiTextScan) window.__uiTextScan(s);
++  }
++
++  /* 切走时收起还开着的面板/浮层，下次进来不带上次的状态 */
++  function spLeave() {
++    closePanels(null);
++    try { if (window.closeCharPicker) window.closeCharPicker(); } catch (e) {}
++    try {
++      var spm = window.WA2 && window.WA2.spModel;
++      if (spm && spm.close) spm.close();
++    } catch (e) {}
++  }
++
++  window.__spEnter = spEnter;
++  window.__spLeave = spLeave;
++
++  /* 注意：__openSpecial 不在这里定义 —— 标题菜单的「特别模式」现在是
++     wt-nav.js 里的子菜单切换，配置内容从「设置 → OPTION 3」进（见 __spEnter）。 */
+ 
+   /* sp-* 模块（sliders/char/panels）是本文件拆出去的，它们要用这里的函数和状态 */
+   window.__spExported = true;
+diff --git a/program/src/ui/unifont.css b/program/src/ui/unifont.css
+index 9cbfb4f..59aa940 100644
+--- a/program/src/ui/unifont.css
++++ b/program/src/ui/unifont.css
+@@ -29,7 +29,7 @@ input::placeholder, textarea::placeholder {
+ }
+ 
+ /* 深色面板：同字体同白 */
+-#specialScreen, #specialScreen *,
++#spContent, #spContent *,
+ #optScreen, #optScreen * {
+   font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", sans-serif !important;
+   font-weight: 400 !important;
+@@ -38,7 +38,7 @@ input::placeholder, textarea::placeholder {
+ }
+ 
+ /* 强调项更亮 */
+-#specialScreen b, #optScreen b {
++#spContent b, #optScreen b {
+   color: #ffffff !important;
+   font-weight: 700 !important;
+ }
+diff --git a/program/src/ui/wt-firstrun.js b/program/src/ui/wt-firstrun.js
+index fe7bbd9..449dca9 100644
+--- a/program/src/ui/wt-firstrun.js
++++ b/program/src/ui/wt-firstrun.js
+@@ -48,11 +48,16 @@
+     box = null;
+   }
+ 
+-  /* 每项对应去哪儿改：opt=设置页 / special=特别模式 / asset=素材检查 */
++  /* 每项对应去哪儿改：opt=设置页 / special=设置页的 OPTION 3（特别模式内容）/ asset=素材检查 */
+   function goto(fix) {
+     try {
+-      if (fix === "opt" && window.WA2 && WA2.screens) { WA2.screens.show("opt"); return; }
+-      if (fix === "special" && window.WA2 && WA2.screens) { WA2.screens.show("special"); return; }
++      if (fix === "opt" && window.__openOptions) { window.__openOptions(); return; }
++      if (fix === "special") {
++        /* 特别模式的配置内容现在在设置页 OPTION 3（特别模式界面本身已清空） */
++        if (window.__openOptions) window.__openOptions();
++        if (window.__optTab) window.__optTab(3);
++        return;
++      }
+       if (fix === "asset") {
+         close();
+         if (window.__openAssetWizard) window.__openAssetWizard();
+diff --git a/program/src/ui/wt-nav.js b/program/src/ui/wt-nav.js
+index 27a3592..be0a415 100644
+--- a/program/src/ui/wt-nav.js
++++ b/program/src/ui/wt-nav.js
+@@ -48,7 +48,8 @@
+             return;
+           }
+           if (act === "config") { if (window.__openOptions) window.__openOptions(); return; }
+-          if (act === "special") { if (window.__openSpecial) window.__openSpecial(); return; }
++          /* 特别模式：不打开新界面，把主菜单原地换成三个按钮（电子小说 / Voice Drama / 返回） */
++          if (act === "special") { titlePage("special"); return; }
+ 
+       /* 进游戏前关掉所有浮层（统一走 screens.js，别在这里各自 remove("show")） */
+     if (window.__closeScreens) window.__closeScreens();
+@@ -95,6 +96,62 @@
+     if (e.target.closest("button")) playSE("hover");
+   });
+ 
++  /* ---------- 标题页的几页菜单 ----------
++     主菜单 →（特别模式）子菜单 →（电子小说 / Voice Drama）两页列表，
++     都是**原地换显示**：不弹浮层、不离开标题页，底框 / 悬停金字 / 点击音效全共用。
++     电子小说 / Voice Drama 两页目前只有按钮（点了只响点击音，内容以后接）。 */
++  var TITLE_PAGES = {
++    main:    { id: "mainMenu",    disp: "flex"  },
++    special: { id: "specialMenu", disp: "flex"  },
++    novel:   { id: "novelMenu",   disp: "block" },
++    vd:      { id: "vdMenu",      disp: "flex"  }
++  };
++  var titlePageName = "main";        /* 当前显示的是哪一页（初始是主菜单） */
++  function titlePage(name) {
++    if (!TITLE_PAGES[name]) name = "main";
++    titlePageName = name;
++    Object.keys(TITLE_PAGES).forEach(function (k) {
++      var el = $(TITLE_PAGES[k].id);
++      if (!el) return;
++      var on = (k === name);
++      el.style.display = on ? TITLE_PAGES[k].disp : "none";
++      el.setAttribute("aria-hidden", on ? "false" : "true");
++    });
++  }
++  function currentTitlePage() { return titlePageName; }
++  window.__titlePage = titlePage;
++  window.__curTitlePage = currentTitlePage;
++  /* 给 #special / #novel / #vd 调试路由和 ui_snap 用 */
++  window.__openSpecial = function () { titlePage("special"); return false; };
++  window.__closeSpecial = function () { titlePage("main"); };
++  window.__openNovel = function () { titlePage("novel"); return false; };
++  window.__openVD = function () { titlePage("vd"); return false; };
++
++  /* 每页的点击/悬停：按 data-act 分派 */
++  function bindTitleNav(nav) {
++    if (!nav) return;
++    nav.addEventListener("click", function (e) {
++      var btn = e.target.closest("button");
++      if (!btn) return;
++      playSE("click");
++      var act = btn.dataset.act;
++      if (act === "special") titlePage("special");
++      else if (act === "sback") titlePage("main");
++      else if (act === "novel") titlePage("novel");
++      else if (act === "vdrama") titlePage("vd");
++      else if (act === "nback" || act === "vdback") titlePage("special");
++      /* 两页底部菜单里的「系统设置」（sopt / vdopt）= 打开设置界面 */
++      else if (act === "sopt" || act === "vdopt") { if (window.__openOptions) window.__openOptions(); }
++      /* 电子小说页底部菜单的「继续游戏」= 和主菜单那个一样开读档界面 */
++      else if (act === "continue") { if (window.__openScreen) window.__openScreen("save", "load"); }
++      /* novel-item / vd-item 先只有点击音（电子小说 / Voice Drama 内容以后接） */
++    });
++    nav.addEventListener("mouseover", function (e) {
++      if (e.target.closest("button")) playSE("hover");
++    });
++  }
++  ["specialMenu", "novelMenu", "vdMenu"].forEach(function (id) { bindTitleNav($(id)); });
++
+   (function () {
+     const b = $("cfgBtn");
+     if (b) b.addEventListener("click", () => {
+@@ -110,6 +167,7 @@
+   /* 回标题：菜单「返回标题」和 ESC 共用 */
+   function backToTitle() {
+     playSE("cancel");
++    titlePage("main");            /* 回标题一律回主菜单，不留在特别模式 / 列表页 */
+     showScreen("titleScreen");
+     toggleBacklog(false);
+     /* 选择分支整层由它自己收（含状态机与按钮等待态），别只摘 show */
+@@ -121,9 +179,12 @@
+ 
+   ($("backBtn")||{addEventListener:function(){}}).addEventListener("click", backToTitle);
+ 
+-  /* ESC：对话界面直接回标题（回想 / 浮层先各自关掉，不抢） */
++  /* ESC：列表页 → 子菜单 → 主菜单；对话界面直接回标题（回想 / 浮层先各自关掉，不抢） */
+   document.addEventListener("keydown", (e) => {
+     if (e.key !== "Escape") return;
++    var _page = currentTitlePage();
++    if (_page === "novel" || _page === "vd") { titlePage("special"); return; }
++    if (_page === "special") { titlePage("main"); return; }
+     if (backlogOpen) return;
+     /* 选择分支开着：这一下归它自己关（它的 keydown 已经拦了，这里是兜底） */
+     if (window.WA2 && WA2.choices && WA2.choices.isOpen && WA2.choices.isOpen()) return;
+diff --git a/program/src/ui/wt-update.js b/program/src/ui/wt-update.js
+index 77e834e..6d1ffd9 100644
+--- a/program/src/ui/wt-update.js
++++ b/program/src/ui/wt-update.js
+@@ -3,6 +3,8 @@
+  * 两种模式（后端 /api/update 的 `auto` 决定）：
+  *   auto=true  源码安装（git clone / 解压的源码包）→ 点一下**自己更新**
+  *   auto=false 打包版 exe（代码冻在 exe 里）      → 点一下**打开下载页**，没法原地更新
++ *               （打包版不能自动更新是硬限制；没换新包之前每次启动都会再提醒，
++ *                想安静就右键这条提示「忽略这个版本」）
+  *
+  * 提醒策略在后端（api_update.py）：`webview.start(private_mode=True)` 每次启动都是
+  * 全新的 WebView2 数据目录，localStorage 存不住 —— 「看过没有」记在数据根的
+@@ -11,7 +13,8 @@
+  *
+  * 流程：
+  *   1. GET /api/update  → 有新版且该提示 → 往 #menuBar 插一条 chip
+- *   2. 点 chip → auto：POST /api/update/apply；否则打开 url 并发 POST /api/update/ack
++ *   2. 点 chip → auto：POST /api/update/apply；否则打开 url（**不写 ack**，
++ *      下次启动还会提醒）；右键 chip = 忽略这个版本（写 ack，不再提醒）
+  *   3. 轮询 GET /api/update/status，chip 上显示「正在更新 42% · 覆盖代码与文档」
+  *   4. 成功：「已更新到 x.y · 关掉重开生效」；失败：退回「点此打开下载页」
+  *
+@@ -49,6 +52,21 @@
+       if (!state.url) return;
+       openPage();
+     });
++    /* 右键 = 忽略这个版本（唯一会写 ack 的地方；点开下载页本身不写，
++       不然「点了但没下载」下次启动就不再提醒了） */
++    el.addEventListener("contextmenu", function (e) {
++      e.preventDefault();
++      e.stopPropagation();
++      if (state.updating || state.done || !state.latest) return;
++      ack();
++      state.shouldShow = false;
++      el.classList.add("done");
++      el.title = "已忽略 " + state.latest + " 的更新提示";
++      setText("已忽略 " + state.latest + " 的更新提示");
++      setTimeout(function () {
++        if (!state.updating && !state.done && el.parentNode) el.style.display = "none";
++      }, 3000);
++    });
+     var firstBtn = bar.querySelector(".mbWinBtn");
+     if (firstBtn) bar.insertBefore(el, firstBtn); else bar.appendChild(el);
+     return el;
+@@ -80,18 +98,21 @@
+     var el = ensureChip();
+     if (el) {
+       el.classList.remove("done");
+-      el.title = state.auto ? "发现新版本，点击直接更新"
+-                            : "打包版没法原地更新：下载新压缩包，解压后替换整个文件夹";
++      el.title = !state.auto
++        ? "打包版没法原地更新：点此打开下载页（下次启动还会提醒）；右键忽略这个版本"
++        : (state.portable
++            ? "打包版：点一下自动下载新版本，退出后替换文件并重启"
++            : "发现新版本，点击直接更新");
+     }
+     setText(label(info));
+   }
+ 
+-  /* 打开下载页：用 fetch 而不是 location.href —— 后者会把整个界面导航到一个 JSON 页面上 */
++  /* 打开下载页：用 fetch 而不是 location.href —— 后者会把整个界面导航到一个 JSON 页面上。
++     这里**故意不写 ack**：没真换上新的 exe 之前，下次启动还要继续提醒。 */
+   function openPage() {
+     var el = ensureChip();
+-    if (el) { el.classList.add("done"); el.title = "已在浏览器打开下载页"; }
+-    setText("已打开下载页 · 解压后替换整个文件夹（存档在 characters/ 里不受影响）");
+-    ack();
++    if (el) { el.classList.add("done"); el.title = "已打开下载页（下次启动仍会提醒；右键可忽略这个版本）"; }
++    setText("已打开下载页 · 解压后替换整个文件夹（下次启动还会提醒）");
+     fetch("/api/open_url?url=" + encodeURIComponent(state.url), { cache: "no-store" })
+       .catch(function () {});
+   }
+@@ -143,7 +164,21 @@
+         if (p.ok === true) {
+           state.updating = false;
+           state.done = true;
++          if (p.uptodate) {
++            /* 本地就是最新（比如作者本机有未推送提交）：没动任何文件 */
++            setText(p.message || "已是最新版本");
++            var el3 = chip();
++            if (el3) { el3.classList.add("done"); el3.title = "没有需要更新的内容"; }
++            return;
++          }
+           var newV = p.version || state.latest;
++          if (state.portable) {
++            /* 打包版：新包下好就退出，交给批处理替换并自动重开 */
++            setText("新版本已就绪，正在退出并替换文件…");
++            var el2 = chip();
++            if (el2) { el2.classList.add("done"); el2.title = "正在退出并替换文件，稍后会自动重开"; }
++            return;
++          }
+           setText("已更新到 " + newV + " · 关掉窗口重开生效");
+           var el = chip();
+           if (el) { el.classList.add("done"); el.title = "更新完成，请重新启动程序"; }
+diff --git a/program/src/updater.py b/program/src/updater.py
+index 2b2ebce..362f17f 100644
+--- a/program/src/updater.py
++++ b/program/src/updater.py
+@@ -80,11 +80,27 @@ def _git_ok():
+     return True, exe
+ 
+ 
++def _src_dir():
++    """包内/仓库里的源码目录（exe 版由 launcher.py 从这里加载代码）"""
++    return os.path.join(ROOT, "program", "src")
++
++
++def frozen_src_mode():
++    """打包版但源码在包内 program/src（可打补丁的形态）"""
++    return _frozen() and os.path.isdir(_src_dir())
++
++
+ def detect():
+     """能不能自动更新、走哪条路"""
+     whitelist = list(WL_DIRS) + [f for f in WL_FILES]
+     if _frozen():
+-        # 打包版：exe 里的代码没法原地替换，只能整包换新的 exe / 压缩包
++        if frozen_src_mode():
++            # 打包版 + 包内源码：exe 只带依赖，代码从 <exe目录>/program/src 加载 →
++            # 补丁能打、更新只要下几 MB 代码（不用整包换）
++            return {"ok": True, "mode": "portable-src", "can_auto": True, "git": False,
++                    "git_detail": "打包版（源码在包内 program/src）：下载最新代码覆盖即可",
++                    "root": ROOT, "zip_url": ZIP_URL, "whitelist": whitelist}
++        # 老形态的打包版：代码全在 exe 里，没有源码可覆盖
+         return {"ok": True, "mode": "portable", "can_auto": False, "git": False,
+                 "git_detail": "打包版（exe）：代码在 exe 内部，只能整包替换",
+                 "root": ROOT, "zip_url": ZIP_URL, "whitelist": whitelist}
+@@ -144,12 +160,12 @@ def _restore(dst, made):
+ 
+ 
+ # ---------------------------------------------------------------- zip 模式
+-def _download_zip(url, dst_dir):
++def _download_zip(url, dst_dir, timeout=120, tag=""):
+     import urllib.request
+     os.makedirs(dst_dir, exist_ok=True)
+     zp = os.path.join(dst_dir, "master.zip")
+     req = urllib.request.Request(url, headers={"User-Agent": "WA2-Kazusa-Bot"})
+-    with urllib.request.urlopen(req, timeout=120) as r, io.open(zp, "wb") as f:
++    with urllib.request.urlopen(req, timeout=timeout) as r, io.open(zp, "wb") as f:
+         total = int(r.headers.get("Content-Length") or 0)
+         got = 0
+         while True:
+@@ -159,13 +175,13 @@ def _download_zip(url, dst_dir):
+             f.write(buf)
+             got += len(buf)
+             if total:
+-                _set(percent=min(60, int(got * 60 / total)),
+-                     message="下载中 %.1f / %.1f MB" % (got / 1048576.0, total / 1048576.0))
++                _set(percent=min(70, int(got * 70 / total)),
++                     message=(tag + " %.1f / %.1f MB" % (got / 1048576.0, total / 1048576.0)))
+     return zp
+ 
+ 
+-def _apply_zip(zip_url=None):
+-    if _frozen():
++def _apply_zip(zip_url=None, allow_frozen=False):
++    if _frozen() and not allow_frozen:
+         raise RuntimeError("打包版（exe）不能原地更新：请下载新的压缩包")
+     tmp = tempfile.mkdtemp(prefix="wa2_upd_")
+     try:
+@@ -252,14 +268,28 @@ def _apply_git():
+         # 不用 --depth=1：浅克隆会切断历史，「本地有没有未推送提交」就判断不出来了
+         subprocess.run([exe, "-C", ROOT, "fetch", "origin", "master"],
+                        check=True, capture_output=True, timeout=300)
+-        # 本地有没有没推上去的提交？有就不动它
++        # 本地和远端分叉到哪一步：ahead=本地有没推的提交，behind=远端有本地没有的
+         try:
+             ahead = int(_git_out(exe, "rev-list", "--count", "FETCH_HEAD..HEAD") or "0")
+         except Exception:
+             ahead = 0
++        try:
++            behind = int(_git_out(exe, "rev-list", "--count", "HEAD..FETCH_HEAD") or "0")
++        except Exception:
++            behind = 0
++        if ahead > 0 and behind == 0:
++            # 本地已经包含远端 master（自己就是更新源）：没有可拉的东西，别 reset，
++            # 也别当失败——以前这里直接拒绝，前端就显示「更新失败 → 打开下载页」，
++            # 作者本机（有未推送提交）每次点更新都白跳一趟下载页。
++            msg = "已是最新（本地领先 GitHub %d 个提交，没动任何文件）" % ahead
++            _set(stage="完成", percent=100, uptodate=True, message=msg)
++            return {"ok": True, "mode": "git", "version": _local_version(),
++                    "backup": dst, "uptodate": True, "message": msg}
+         if ahead > 0:
+-            _set(stage="停止", percent=100, message="本机有 %d 个未推送的提交，未更新" % ahead)
+-            raise RuntimeError("本机有 %d 个未推送的提交，先推送再更新（或用 zip 安装版）" % ahead)
++            _set(stage="停止", percent=100,
++                 message="本机与远端分叉（未推送 %d / 落后 %d），未更新" % (ahead, behind))
++            raise RuntimeError("本机与远端分叉（未推送 %d / 落后 %d），先推送或手动合并再更新"
++                               % (ahead, behind))
+         _set(stage="切换", percent=70, message="git reset --hard origin/master")
+         subprocess.run([exe, "-C", ROOT, "reset", "--hard", "FETCH_HEAD"],
+                        check=True, capture_output=True, timeout=120)
+@@ -272,6 +302,265 @@ def _apply_git():
+     return {"ok": True, "mode": "git", "version": ver, "backup": dst}
+ 
+ 
++# ---------------------------------------------------------------- 打包版「整包自更新」
++# 打包版（exe）改不了自己的代码，但可以整包换：
++#   下载新的便携包 zip → 解压 → 起一个批处理，等本进程退出后把整个包覆盖过去 → 重启 exe。
++# 用户数据一个都不碰：characters/（存档/角色）、config.json、prefs/memory/fewshot、
++# logs/、cache/、update_seen.json、work_scratch/ 都在 robocopy 的排除表里。
++PORTABLE_KEEP_DIRS = ("characters", "logs", "cache", "work_scratch", "sessions")
++PORTABLE_KEEP_FILES = ("config.json", "prefs.json", "memory.json", "fewshot.json",
++                       "update_seen.json")
++
++
++def _http_url(url):
++    return isinstance(url, str) and url.lower().startswith(("http://", "https://"))
++
++
++def portable_supported(zip_url):
++    """打包版能不能整包自更新：有 http(s) 下载地址就支持（地址来自 version.json 的 portable_url）"""
++    return _frozen() and _http_url(zip_url)
++
++
++def cleanup_stale():
++    """上上次自更新留下的临时目录（下载的 zip / 解压出来的新包）在启动时清掉。"""
++    d = os.path.join(WORK, "portable_update")
++    if os.path.isdir(d) and not progress().get("running"):
++        shutil.rmtree(d, ignore_errors=True)
++
++
++def _portable_stage(zip_path, tmp):
++    """解压便携包 zip，返回 (新包根目录, exe 文件名)。"""
++    _set(stage="解压", percent=72, message="解压新版本")
++    x = os.path.join(tmp, "x")
++    shutil.rmtree(x, ignore_errors=True)
++    with zipfile.ZipFile(zip_path) as z:
++        z.extractall(x)
++    tops = [d for d in os.listdir(x) if os.path.isdir(os.path.join(x, d))]
++    if not tops:
++        raise RuntimeError("压缩包里没有顶层目录")
++    new_root = os.path.join(x, tops[0])
++    me = os.path.basename(os.path.abspath(sys.executable))
++    exe = os.path.join(new_root, me)
++    if not os.path.isfile(exe):
++        cand = [f for f in os.listdir(new_root) if f.lower().endswith(".exe")]
++        if not cand:
++            raise RuntimeError("新包里找不到 exe")
++        exe = cand[0]
++    return new_root, os.path.basename(exe)
++
++
++def _write_portable_batch(tmp):
++    """生成替换用的批处理（**纯 ASCII**：路径都从命令行参数 %1~%4 传进来）。
++
++    为什么不在 bat 里写死路径：bat 是文本文件，cmd 按当前代码页（有的机器是
++    65001）逐行读，路径里的中文（比如「和纱_…」）会和文件编码打架，robocopy 直接
++    找不到源目录（实测踩过）。命令行参数在 Windows 内部是 UTF-16，不受代码页影响。
++
++    为什么不用 tasklist 等 PID 退出：`tasklist | find PID` 在无控制台的分离进程里
++    会一直转（实测卡了十几分钟），改成「robocopy 失败就重试」——exe 还没退干净时
++    覆盖 exe 会失败（errorlevel≥8），等 1 秒再试，最多 40 次。
++    robocopy 只覆盖/新增，不删用户文件；最终失败就保留旧包原样。
++    """
++    lines = [
++        "@echo off",
++        "setlocal",
++        'set "NEW=%~1"',
++        'set "APP=%~2"',
++        'set "EXE=%~3"',
++        'set "TMPD=%~4"',
++        "set TRIES=0",
++        ":copy",
++        'robocopy "%NEW%" "%APP%" /E /COPY:DAT /R:2 /W:1 /XD characters logs cache '
++        'work_scratch sessions /XF config.json prefs.json memory.json fewshot.json '
++        'update_seen.json >nul',
++        "if not errorlevel 8 goto ok",
++        "set /a TRIES+=1",
++        "if %TRIES% GEQ 40 goto fail",
++        "ping -n 2 127.0.0.1 >nul",
++        "goto copy",
++        ":ok",
++        'if "%WA2_UPD_NO_RESTART%"=="1" goto done',
++        'start "" "%APP%\\%EXE%"',
++        ":done",
++        'del /f /q "%TMPD%\\master.zip" >nul 2>&1',
++        "exit /b 0",
++        ":fail",
++        "exit /b 1",
++    ]
++    bat = os.path.join(tmp, "apply_update.bat")
++    with io.open(bat, "w", encoding="ascii", errors="replace", newline="\r\n") as f:
++        f.write("\r\n".join(lines) + "\r\n")
++    return bat
++
++
++def _spawn_detached(bat, new_root, exe_name):
++    """把批处理甩到一边跑：不继承我们的控制台、不随进程退出被杀。"""
++    flags = 0
++    for name in ("DETACHED_PROCESS", "CREATE_NEW_PROCESS_GROUP", "CREATE_NO_WINDOW"):
++        flags |= int(getattr(subprocess, name, 0))
++    subprocess.Popen(["cmd.exe", "/c", bat, new_root, ROOT, exe_name, os.path.dirname(bat)],
++                     cwd=ROOT, close_fds=True, creationflags=flags)
++
++
++def apply_portable(zip_url=None):
++    """打包版整包自更新：下载 → 解压 → 起批处理 → 本进程退出让它替换并重启。"""
++    if not _frozen():
++        raise RuntimeError("只有打包版才走整包自更新")
++    if not _http_url(zip_url):
++        raise RuntimeError("没有下载地址：version.json 的 portable_url 是空的")
++    if progress().get("running"):
++        return progress()
++    _set(running=True, stage="下载", percent=1, message="准备下载新版本",
++         ok=None, error="", version="", mode="portable", started=time.time())
++    tmp = os.path.join(WORK, "portable_update")
++    shutil.rmtree(tmp, ignore_errors=True)
++    os.makedirs(tmp, exist_ok=True)
++
++    def run():
++        try:
++            zp = _download_zip(zip_url, tmp, timeout=3600, tag="下载新版本")
++            new_root, exe_name = _portable_stage(zp, tmp)
++            _set(stage="替换", percent=92, message="新版本已下好，程序即将退出并替换文件")
++            bat = _write_portable_batch(tmp)
++            _spawn_detached(bat, new_root, exe_name)
++            _set(running=False, ok=True, percent=100, version="",
++                 message="新版本已就绪，正在退出更新")
++            time.sleep(2.0)          # 留一点时间让前端读到「已就绪」
++            os._exit(0)              # 进程退干净，批处理才能覆盖 exe
++        except Exception as e:
++            _set(running=False, ok=False, error="%s: %s" % (type(e).__name__, e),
++                 message="更新失败")
++            shutil.rmtree(tmp, ignore_errors=True)
++            try:
++                import applog
++                applog.warn("打包版自更新失败: %s" % e)
++            except Exception:
++                pass
++
++    global _THREAD
++    _THREAD = threading.Thread(target=run, daemon=True)
++    _THREAD.start()
++    return progress()
++
++
++def _write_restart_batch(tmp):
++    """只负责「等本进程退干净 → 重新启动 exe」的批处理（纯 ASCII，路径走参数）。"""
++    lines = [
++        "@echo off",
++        "setlocal",
++        'set "APP=%~1"',
++        'set "EXE=%~2"',
++        "ping -n 4 127.0.0.1 >nul",
++        'start "" "%APP%\\%EXE%"',
++        'del "%~f0" >nul 2>&1',
++    ]
++    bat = os.path.join(tmp, "restart.bat")
++    with io.open(bat, "w", encoding="ascii", errors="replace", newline="\r\n") as f:
++        f.write("\r\n".join(lines) + "\r\n")
++    return bat
++
++
++def schedule_restart(delay=1.5, hard_exit=False):
++    """更新完自动重启：起个分离的批处理，等本进程退出后重新拉 exe。"""
++    tmp = os.path.join(WORK, "restart")
++    shutil.rmtree(tmp, ignore_errors=True)
++    os.makedirs(tmp, exist_ok=True)
++    bat = _write_restart_batch(tmp)
++    exe_name = os.path.basename(os.path.abspath(sys.executable))
++    flags = 0
++    for name in ("DETACHED_PROCESS", "CREATE_NEW_PROCESS_GROUP", "CREATE_NO_WINDOW"):
++        flags |= int(getattr(subprocess, name, 0))
++    subprocess.Popen(["cmd.exe", "/c", bat, ROOT, exe_name], cwd=ROOT,
++                     close_fds=True, creationflags=flags)
++    if hard_exit:
++        def _bye():
++            time.sleep(max(0.2, float(delay)))
++            os._exit(0)
++        threading.Thread(target=_bye, daemon=True).start()
++
++
++# ---------------------------------------------------------------- 界面文件同步
++# 打包版的界面文件在 _internal/ui2（build 时把 src/ui + res/assets 拷进去），
++# 而「代码版更新/打补丁」只动 program/src —— 12-02 那次用户实测：
++# 一键更新后后端是 12-02.1，但「环境设置 → 文本语言（对话框/回想）」还是没有，
++# 因为 menubar.js 还在旧的 ui2 里。所以更新/打补丁之后要把 src/ui 的界面文件
++# 同步进 ui2（**只同步源码类文件，不碰 ui2/assets 那 1.4GB 素材**），再重启。
++UI_SKIP = ("assets", "text_cache", "__pycache__", ".DS_Store")
++
++
++def ui_dst():
++    """打包版界面目录：_MEIPASS/ui2（onedir 就是 <exe>/_internal/ui2）；源码模式返回空。"""
++    if not _frozen():
++        return ""
++    base = getattr(sys, "_MEIPASS", "") or ROOT
++    d = os.path.join(base, "ui2")
++    return d if os.path.isdir(d) else ""
++
++
++def mirror_ui(dst=None):
++    """把 program/src/ui 下的界面文件同步进打包版 ui2；返回同步了几个文件。"""
++    dst = dst or ui_dst()
++    src = os.path.join(ROOT, "program", "src", "ui")
++    if not (dst and os.path.isdir(src) and os.path.isdir(dst)):
++        return 0
++    n = 0
++    for fn in os.listdir(src):
++        p = os.path.join(src, fn)
++        if not os.path.isfile(p) or fn in UI_SKIP:
++            continue
++        try:
++            shutil.copy2(p, os.path.join(dst, fn))
++            n += 1
++        except Exception:
++            pass
++    if n:
++        try:
++            import applog
++            applog.info("更新后同步界面文件 %d 个 → %s" % (n, dst))
++        except Exception:
++            pass
++    return n
++
++
++# ---------------------------------------------------------------- 打补丁
++def patch_supported():
++    """能不能给这个安装形态打补丁（源码安装 / 带 program/src 的打包版）"""
++    return (not _frozen()) or frozen_src_mode()
++
++
++def patch_root():
++    """补丁打到哪：补丁里的路径都是 program/src/... 这种，根就是仓库根/包根"""
++    if _frozen():
++        if not frozen_src_mode():
++            raise RuntimeError("这个包没有源码（代码冻在 exe 里），打不了补丁：请换整包更新")
++        return ROOT
++    return ROOT
++
++
++def backup_for_patch():
++    dst, _made = _backup_paths(["program/src", "program/tools"])
++    return dst
++
++
++def apply_patch_text(text):
++    """把 unified diff（other/docs/patches/*.patch 那种）打到源码目录上。
++
++    先备份到 work_scratch/patch_backup_<时间>/；patchkit 会「先全部算完再落盘」，
++    所以打不上时一个文件都不会改。返回 {"ok", "files", "failed", "modified", "backup", ...}。
++    """
++    if not patch_supported():
++        raise RuntimeError("这个包没有源码（代码冻在 exe 里），打不了补丁：请换整包更新")
++    import patchkit
++    root = patch_root()
++    backup = backup_for_patch()
++    res = patchkit.apply_to(root, text)
++    res["backup"] = backup
++    res["root"] = root
++    if res.get("ok"):
++        res["ui"] = mirror_ui()          # 补丁改了 src/ui 的话，同步进打包版 ui2
++    return res
++
++
+ def _local_version():
+     if _frozen():
+         return _ver.VERSION          # 打包版没有 version.json，版本号就在 exe 里
+@@ -287,11 +576,12 @@ def _local_version():
+ def apply(zip_url=None, wait=False):
+     """开始更新（默认后台线程）。返回进度快照。"""
+     global _THREAD
+-    if _frozen():
+-        # 打包版没有源码树：绝不假装更新（以前会往 exe 上一级目录乱写一套 program/src）
++    if _frozen() and not frozen_src_mode():
++        # 老形态的便携包（代码全在 exe 里）：没有源码可覆盖，绝不假装更新
+         _set(running=False, stage="停止", percent=0, ok=False,
+              message="请下载新版本压缩包",
+-             error="打包版（exe）不能原地更新：请下载新的压缩包，解压后替换整个文件夹")
++             error="这个包没有源码（代码在 exe 里），打不了补丁 / 不能原地更新："
++                   "请下载新的整包，或用带 program/src 的源码版包")
+         return progress()
+     if progress().get("running"):
+         return progress()
+@@ -302,9 +592,16 @@ def apply(zip_url=None, wait=False):
+ 
+     def run():
+         try:
+-            res = _apply_git() if ok else _apply_zip(zip_url)
++            res = _apply_git() if ok else _apply_zip(zip_url, allow_frozen=True)
++            extra = {"uptodate": True} if res.get("uptodate") else {}
+             _set(running=False, ok=True, version=res.get("version", ""),
+-                 percent=100, message=res.get("message") or "完成")
++                 percent=100, message=res.get("message") or "完成", **extra)
++            if not ok and frozen_src_mode():
++                # 源码版便携包：代码换好了，界面文件还在 ui2 里 —— 一起同步 + 自动重启
++                n_ui = mirror_ui()
++                _set(message="已更新到 %s（界面文件同步 %d 个），正在重启程序"
++                     % (res.get("version") or "", n_ui))
++                schedule_restart(delay=1.5, hard_exit=True)
+         except Exception as e:
+             _set(running=False, ok=False, error="%s: %s" % (type(e).__name__, e),
+                  message="更新失败")
+diff --git a/program/src/version.py b/program/src/version.py
+index 89fc0a6..5984859 100644
+--- a/program/src/version.py
++++ b/program/src/version.py
+@@ -1,7 +1,7 @@
+ # -*- coding: utf-8 -*-
+ """版本号与更新检查的常量（发布时改这里 + 仓库根目录 version.json）。"""
+ 
+-VERSION = "2026-12-02.1"                     # 本机版本：YYYY-MM-DD.N
++VERSION = "2026-12-02.2"                     # 本机版本：YYYY-MM-DD.N
+ # 发布时**必须**和仓库根 version.json 一起改（tools/test_update.py 会验一致性）。
+ # 2026-11-22.1 那次只写了更新日志、没 bump 这两个文件，结果远端 version.json 一直停在
+ # 2026-11-10.1，所有老客户端最多只能「看到」11.10 —— 用户实测反馈的「只弹到 11.10」。
+diff --git a/program/tests/cases.md b/program/tests/cases.md
+index a463159..489fba6 100644
+--- a/program/tests/cases.md
++++ b/program/tests/cases.md
+@@ -57,6 +57,7 @@
+ | K33 | 回想字模懒烘焙 | 载入 3500+ 行的存档后打开回想：只请求/渲染视口内（上下各预取 300px）的元素，后端 `/api/text` 增量请求数 <50（不是上万）；滚到别处再回顶部会补烤新进视口的行；关掉再打开不重复请求（已烤的图复用）；`rebuildBacklog` 前调 `__uiTextReset()`，重建后再打开仍正常；其他界面（设置/存读档）文字照常出图 | 真机 `ui_probe` 手动（读 `rendered` / 后端 `/api/text` 请求数，不截图） |
+ | K34 | 逐字字模图集 + 前端拼字 | 图集在 `cache/glyphs/`：字符集覆盖当前存档 ≥99.9%、每字 32×32/64 列、体积 <10MB、索引与图集行数一致；**字形必须来自运行时 `assets/subfont.tga` 补丁字模（891 字），索引带 `patch_coverage`/`patch_sig`，格子与服务端 `/api/text` 逐像素一致（dialog/回想/动作三种参数下 alpha/RGB 差都是 0）**；前端 `wt-glyphs` 拼出来的图**几何与 `/api/text` 完全一致**（宽度=字数×28+4、高度=行数×32），dialog/回想/动作/名字牌/选项都走本地拼字（打开 4500 行回想 `/api/text` 请求为 0）；缺字/图集失败自动回退 `/api/text`；染色和打字机翻页正常；**回想里重复文字（如「和纱」「你」）每处必须是独立 `<img>`，滚动到哪都不丢名字**（缓存存 dataURL、每次新建 Image；存 Image 节点会因 appendChild 移动语义互相抢图） | `test_glyph_atlas.py`（15 项）、`test_glyphs.js`（18 项）+ 真机 `ui_probe` 逐像素对比/滚动查名字（不截图） |
+ 
++| K43 | 特别模式内容并入设置页 OPTION 3 | 设置页 OPTION 3 的内容区就是特别模式那两栏（4 个记忆参数滑条 + 每轮消耗、角色切换/新建 + 5 个资源框 + 模型对话框）：切到 OPTION 3 才显示、切走时收起面板/角色浮层/模型框；两栏都落在内容区 645×292 里（6 个框里展开任意一个下拉面板也不溢出）；标题页点「特别模式」= 主菜单原地换成 `#specialMenu`（电子小说 / Voice Drama / 返回：前两个先空着、点了没反应，返回换回主菜单；底框/悬停/音效和主菜单四项同一套，文字图由 `make_menu_assets.py` 烘）；原来的 `#specialScreen` 界面已删除；内容容器是设置页 OPTION 3 里的 `#spContent`；角色切换浮层仍铺满整个舞台；OPTION 1/2 的控件与切换不受影响 | 真机 `ui_probe`（读矩形 / 元素数 / `naturalWidth` / 报错列表，不截图） |
+ ## 边界（极端输入不炸，行为仍可预期）
+ 
+ | 编号 | 场景 | 期望 | 自动化 |
+@@ -102,6 +103,7 @@
+ | K40 | 记忆书容量与自愈 | 用户 2026-11-23 报「感觉忘记上下文了」：机制在跑，但旧 `merge_entries()` 在 40 条上限处 `rest[-max_entries:]` 把最老条目扔了，而 `covered` 只增不减 → 长存档里 87% 的剧情既不在原文窗口也不在任何摘要里（实测 2061 条：covered 1838，条目 from 1788 起）。现在：合并不丢 + 超上限压成 kind=summary 卷宗（level 分层）+ covered 用 `derived_covered()` 从条目推导 + `holes()` 报空洞；读档空洞 ≥60 条后台自动补齐并写回存档 memory（`session_memory_update` 带条数校验）。`test_memory.py` **52 项**钉住（不丢/空洞/压缩不丢内容/指针钳制/自愈写回）；重建老存档用 `tools/memory_rebuild.py --slot auto [--dry]`。 |
+ | K41 | 模型路由 | 用户 2026-11-23 报「配的是 OpenCode，DeepSeek 官网还在扣钱」：前端只读且从没人写 `localStorage.app_active_model`，聊天每轮不带 model/base_url → 回落全局 config.json；角色配置 `characters/<角色>/model.json` 的 chat 段从没接到聊天；辅助调用（记忆书/关系阶段/选项/翻译）直接读 `cloud_cfg()`。`tools/test_model_route.py` **15 项**钉住：请求 > 角色配置 > 全局、不完整配置不采用、`aux_cfg` 跟随、OpenCode 网关要 `User-Agent`+`x-opencode-session`（否则 Cloudflare 1010）。调试面板/`/api/debug/state` 的 `route` 显示实际模型与来源。 |
+ | K42 | 自创标签 / 场景时间词 | 用户 2026-11-23 截图：`<KAGURA_HESOYO>天亮前的房间里…</KAGURA_HESOYO>` 原样显示进字幕（模型自编标签，解析器只认白名单）；另报「房间睡觉突然切到浴室」——模型写 `<scene>自己的公寓（深夜）</scene>`，素材房间变体只标「晚上」→ 精确比较扣分后输给没标时间的浴室图。`text_parse.strip_unknown_tags()` 清白名单外标签、保留正文（回复与历史发送前都过一遍）；`scene_cg._time_equiv()` 深夜≈晚上≈黑夜、清晨≈早上、黄昏≈傍晚，且没提房间细节时默认「房间」。`test_text_parse.py` +6 项、`test_scene_cg.py` +5 项。 |
++| K44 | 打包版打补丁（2026-12-02） | 用户要求「给 exe 写一个能打补丁的接口」。两件事：① 打包入口换成 `program/src/launcher.py`——启动时若 `<exe目录>/program/src` 存在，就装 `sys.meta_path` finder 让应用模块从磁盘源码加载（补丁才生效），没有外部源码再回退冻结版；PyInstaller 只负责把依赖打进 `_internal`。② `program/src/patchkit.py`：内置 unified diff applier（不依赖 git/patch.exe），支持改/新增/删除、行号偏移容错，**先全部算完再落盘**，任一文件上下文不符就整体失败、一个文件都不改。接口 `POST /api/patch/apply`（`{url|file|text}`），源码版便携包打到包内 `program/src` 并自动重启，打前备份到 `work_scratch/patch_backup_<时间>/`。自测 `tools/test_patchkit.py` **18 项** + `test_update.py` 的 `apply_patch_text` 5 项；真 exe 验过：打补丁改 `version.py` → 重启后版本号变了；一键更新到 12-02.1 后 `_internal/ui2/menubar.js` 有「文本语言」项（界面文件同步生效）、`mode` 仍 `portable-src`、`/api/patch/apply` 路由还在（launcher 给公开版 main.py 补的）。 |
+ ## 发版前手动过一遍
+ 
+ 1. `program\启动程序.bat`：标题栏、背景、立绘、字模、按钮音效、窗口按钮
+diff --git a/program/tools/README.md b/program/tools/README.md
+index 3f4f979..0e6b234 100644
+--- a/program/tools/README.md
++++ b/program/tools/README.md
+@@ -26,6 +26,7 @@
+ | `bake_page_cursor.py` | 对话框末尾的翻页图标（原版 page_02 的 120 帧 → 横向精灵图） | 换图标 / 重新烤素材 |
+ | `rename_sprites.py` | 立绘改名：编号目录 / kaz 文件名 → 中文衣服名 / 表情名，并重写 index.json | 整理立绘命名 |
+ | `make_special_ui.py` | 生成特别模式用图：滑条/恢复按钮/配置项底框与箭头 | 换素材 / 缺图 |
++| `make_menu_assets.py` | 特别模式菜单字图：三个主按钮（电子小说 / Voice Drama / 返回）+ 电子小说页 9 部 + Voice Drama 页 6 篇 + 系统设置；从解包 T0100 裁（左白右金），找不到才用字模烘主按钮 | 改标题子菜单 / 换素材 |
+ | `check_assets.py` | 素材自检（缺什么、该放哪） | 换机器 / 缺素材 |
+ | `preview_assets.py` | 预览 tga/bmp 素材与坐标 | 调界面坐标 |
+ | `setup_assets.py` | 下载可自动获取的模型依赖 | 首次部署 |
+diff --git a/program/tools/arch_map.py b/program/tools/arch_map.py
+index 37721d0..936d6f7 100644
+--- a/program/tools/arch_map.py
++++ b/program/tools/arch_map.py
+@@ -24,6 +24,8 @@ OUT = os.path.join(ROOT, "..", "other", "docs", "架构", "映射表.md")
+ # 一级/二级归属（按文件名）。加新文件一定要在这里登记，否则表里显示「未登记」。
+ LEVELS = {
+     "main.py": ("一级 · 后端服务", "主入口（HTTP 服务 + 窗口 + 启动）"),
++    "launcher.py": ("一级 · 启动器", "打包版入口：优先从包内 program/src 加载代码（补丁能生效），没有就回退冻结版"),
++    "patchkit.py": ("二级 · 更新", "内置 unified diff 打补丁器（给 exe/源码版打 other/docs/patches/*.patch，不依赖 git）"),
+     "text_parse.py": ("二级 · 核心", "回复标签解析、日文清理（纯函数）"),
+     "emotion.py": ("二级 · 核心", "情绪迟滞：立绘表情/参考音频别一句话一跳（settle/last/reset）"),
+     "applog.py": ("二级 · 核心", "日志文件"),
+@@ -106,7 +108,7 @@ UI_LEVELS = {
+     "wt-mood.js": ("二级 · 前端/情绪", "情绪判断与 BGM 情绪（WA2.mood）"),
+     "wt-gdi.js": ("二级 · 前端/渲染", "字模渲染兜底（WA2.gdi）"),
+     "wt-lang.js": ("二级 · 前端/语言", "对话框/回想的中日文本显示切换（WA2.lang）"),
+-    "wt-nav.js": ("二级 · 前端/导航", "标题/退出/思考条（WA2.nav）"),
++    "wt-nav.js": ("二级 · 前端/导航", "标题/特别模式子菜单/退出/思考条（WA2.nav）"),
+     "opt-widgets.js": ("二级 · 前端/设置控件", "设置页页签内容（WA2.optWidgets）"),
+     "opt-model.js": ("二级 · 前端/设置模型", "模型/连接配置（WA2.optModel）"),
+     "sp-sliders.js": ("二级 · 前端/特别参数", "滑条与配置读写（WA2.spSliders）"),
+@@ -117,8 +119,8 @@ UI_LEVELS = {
+     "game.js": ("一级 · 前端/对话", "对话演出：请求/解析/打字机/立绘/回想/音量"),    "mb-cast.js": ("一级 · 前端/标题栏", "多角色控制台：连接状态/阵容/队列/开关/长度"),
+ 
+     "menubar.js": ("一级 · 前端/菜单", "顶部菜单：场景/服装/时期/窗口"),
+-    "special.js": ("一级 · 前端/特别模式", "参数滑条/角色/语音/世界书"),
+-    "opt.js": ("一级 · 前端/设置", "模型/连接/选项"),
++    "special.js": ("一级 · 前端/特别模式", "OPTION 3 内容区：参数滑条/角色/语音/世界书（__spEnter/__spLeave）"),
++    "opt.js": ("一级 · 前端/设置", "设置页：OPTION 1/2 控件、标签切换（OPTION 3 挂特别模式内容）"),
+     "screens.js": ("二级 · 前端/壳", "界面开关、右键/ESC、通用退出"),
+     "savepages.js": ("二级 · 前端/存档", "存档网格/缩略图/页签"),
+     "savetabs4.js": ("二级 · 前端/存档", "存档页签资源"),
+diff --git a/program/tools/bake_ui_text.py b/program/tools/bake_ui_text.py
+index 2ca0057..63b42a1 100644
+--- a/program/tools/bake_ui_text.py
++++ b/program/tools/bake_ui_text.py
+@@ -45,6 +45,8 @@ ITEMS = {
+     "log_act_on":   ("动作：开", 11, True, None),
+     "log_act_off":  ("动作：关", 11, True, None),
+     "log_send":     ("发送", 11, True, None),
++    # 「选择分支」和发送/动作同一排按钮：也烤成固定字模（7.6px 字号 → 显示 8.5px）
++    "log_choice":   ("选择分支", 11, True, None),
+ 
+     # ---- 特别模式（都是无描边的界面字） ----
+     # 数字/字母不在这里重烤：数字用 cost_d0~cost_d9，字母（token）用 cost_token，
+diff --git a/program/tools/build_portable.py b/program/tools/build_portable.py
+index b646241..6220863 100644
+--- a/program/tools/build_portable.py
++++ b/program/tools/build_portable.py
+@@ -22,6 +22,13 @@ import sys
+ import time
+ import zipfile
+ 
++# 控制台是 GBK 时，脚本里那几个 ✗/→ 字符会把 print 打崩（构建到一半崩过）
++try:
++    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
++    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
++except Exception:
++    pass
++
+ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # program/
+ SRC = os.path.join(BASE, "src")
+ RES = os.path.join(BASE, "res")
+@@ -89,7 +96,7 @@ args = [PY, "-m", "PyInstaller", "--noconfirm", "--onedir", "--windowed",
+         "--collect-all", "webview", "--collect-all", "PIL",
+         "--collect-submodules", "PIL", "--hidden-import", "clr_loader",
+         "--hidden-import", "fontTools", "--hidden-import", "tts_client",
+-        "--hidden-import", "applog", "main.py"]
++        "--hidden-import", "applog", "--hidden-import", "main", "launcher.py"]
+ r = subprocess.run(args, cwd=APP, capture_output=True, text=True,
+                    encoding="utf-8", errors="replace")
+ built = os.path.join(APP, "dist", NAME, NAME + ".exe")
+@@ -104,6 +111,38 @@ if not ok:
+ shutil.rmtree(OUTDIR, ignore_errors=True)
+ shutil.copytree(os.path.join(APP, "dist", NAME), OUTDIR)
+ 
++# 5a. 把**源码**也放进包：exe 由 launcher.py 启动，优先加载 <exe目录>/program/src 里的代码。
++#     这样补丁（git diff）能直接打到这个目录上（updater 的 portable-src 模式 + /api/patch/apply）。
++_IGN = ["__pycache__", "*.pyc",
++        # 这几个是开发机上的运行时数据，不能带进包（config.json 里还有旧测试 key）
++        "config.json", "config.example.json", "*.bak",
++        "story_index*.json.gz", "prefs.json", "memory.json", "fewshot.json"]
++for _rel in ("src", "tools"):
++    _src = os.path.join(BASE, _rel)
++    _dst = os.path.join(OUTDIR, "program", _rel)
++    if not os.path.isdir(_src):
++        continue
++    _ign = list(_IGN)
++    if _rel == "tools":
++        # 自测脚本里本来就写着「假 key」当测试数据，扫描会当成真 key 中止打包；
++        # 运行时不跑它们，补丁里要新增也能由 patchkit 建出来 —— 不打包最省事
++        _ign += ["test_*.py", "归档"]
++    shutil.copytree(_src, _dst, dirs_exist_ok=True,
++                    ignore=shutil.ignore_patterns(*_ign))
++_docs = os.path.normpath(os.path.join(BASE, "..", "other", "docs"))
++if os.path.isdir(_docs):
++    shutil.copytree(_docs, os.path.join(OUTDIR, "other", "docs"), dirs_exist_ok=True,
++                    ignore=shutil.ignore_patterns("patches", "examples"))
++
++# 5b. 更新能力自身模块另存一份 update_keep/：launcher 会**永远优先**用这份，
++#     否则「一键更新」拉 GitHub 公开代码时会把它们覆盖掉（更新能力自己把自己冲没）。
++_keep = os.path.join(OUTDIR, "update_keep")
++os.makedirs(_keep, exist_ok=True)
++for _f in ("updater.py", "api_update.py", "patchkit.py"):
++    _p = os.path.join(SRC, _f)
++    if os.path.isfile(_p):
++        shutil.copy2(_p, os.path.join(_keep, _f))
++
+ 
+ def _copy_into(src, name):
+     if not os.path.exists(src):
+diff --git a/program/tools/check_assets.py b/program/tools/check_assets.py
+index ed7cb62..e223715 100644
+--- a/program/tools/check_assets.py
++++ b/program/tools/check_assets.py
+@@ -26,7 +26,7 @@ ENV = os.path.join(ROOT, "build_env")
+ ITEMS = [
+     # ---- 界面素材（res/assets，开发时由 WA2_ASSETS_DIR 指过来）----
+     ("res/assets/ui", "dir", True, "界面图集：对话框、按钮、页签、存档界面件"),
+-    ("res/assets/menu", "dir", True, "主菜单五项的两态图"),
++    ("res/assets/menu", "dir", True, "主菜单 / 特别模式子菜单按钮的两态文字图"),
+     ("res/assets/tb", "dir", True, "工具栏按钮"),
+     ("res/assets/tb2", "dir", True, "工具栏按钮（第二套）"),
+     ("res/assets/sprites", "dir", False, "立绘兜底目录（自带素材；现在立绘在角色的 portrait/ 里）"),
+diff --git a/program/tools/make_menu_assets.py b/program/tools/make_menu_assets.py
+new file mode 100644
+index 0000000..9026581
+--- /dev/null
++++ b/program/tools/make_menu_assets.py
+@@ -0,0 +1,287 @@
++# -*- coding: utf-8 -*-
++"""特别模式菜单用图：全部从解包素材 T0100 裁（电子小说 / Voice Drama / 返回，以及两页列表）。
++
++标题菜单的按钮文字是**贴图**（assets/menu/*.png：白字 + 深色描边，悬停金色），
++所以这里也走同一套：白/金两张、透明底、高度统一 30px（CSS 里按 21.5px 显示）。
++
++字从哪来：**从解包素材 T0100 裁**（推荐）
++    特别模式（WA2 Special Contents）的菜单字在 `T0100.tga`（800x1040）：
++    两列 = 常态（左，白字）/ 悬停（右，金字），每行一条菜单项；
++    汉化补丁把这张图整体换成了中文。行号是「按 alpha 切出来的行带」下标：
++        0 Mini AfterStory   1 电子小说   2 Voice Drama   3 追加剧情
++        4/5 幸せへと戻る道 / 進む道   6-9 小说标题
++        10 有两条（歌を忘れた偶像 带读音 + 雪菜姫の受難…）
++        11 台風一過  12 もう、ホワイトアルバム  13-18 Voice Drama 六篇
++        19 不倶戴天の君へ  20 继续游戏  21 系统设置  22 返回  23 结束游戏  24 届かない恋
++    解包位置是本机的 `other/dev/game_pak/gh/gcn_unpack/T0100.tga`（gcn.pak 解出来的）；
++    别的机器用环境变量 `WA2_T0100` 指过去。找不到 T0100 时：
++      · 三个主按钮（电子小说 / Voice Drama / 返回）退回用补丁字模现烘；
++      · 两页列表的字是日文标题，没法用中文补丁字模烘，直接跳过（保留旧图）。
++
++用法：
++    python tools/make_menu_assets.py            # 生成全部（自动选源）
++    python tools/make_menu_assets.py --check    # 只报告会用哪个源，不写文件
++"""
++import argparse
++import os
++import sys
++
++from PIL import Image, ImageDraw, ImageFont
++
++BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++REPO = os.path.dirname(BASE)
++SRC = os.path.join(BASE, "src")
++OUT = os.path.join(BASE, "res", "assets", "menu")
++
++TARGET_H = 30            # 和现有 assets/menu/*.png 同高（CSS 再缩到 21.5px 显示）
++INK_H = 23               # 字身墨迹高度：现有 start.png 就是 23（量过），新标签按它对齐
++GOLD = (254, 238, 144)   # 悬停金色（烘字兜底用；从 T0100 裁时直接用右列原色）
++LATIN_FONT = r"C:/Windows/Fonts/timesbi.ttf"   # Times New Roman Bold Italic
++LATIN_SIZE = 30
++STROKE = 2
++
++# ---- 特别模式子菜单三个主按钮（T0100 行号 / 烘字兜底文字）----
++ITEMS = {
++    "novel": {"row": (1, 0),  "kind": "cn",    "text": "电子小说"},
++    "voice": {"row": (2, 0),  "kind": "latin", "text": "Voice Drama"},
++    "back":  {"row": (22, 0), "kind": "cn",    "text": "返回"},
++}
++
++# ---- 电子小说页：9 部（名字, T0100 行号）。左列 5 部 / 右列 4 部，最后一部居中 ----
++# 行号写 (band, sub)，或者 (band, sub, y0, y1) 再在行内裁一条（n8 下面有一行小读音
++# 「アイドル」，只取正文，否则整条被读音撑高、缩得比别的标题小一圈）
++NOVEL_ITEMS = [
++    ("n0", "彼の神様、あいつの救世主", (6, 0)),
++    ("n1", "届かない恋、届いた", (24, 0)),
++    ("n2", "雪が解け、そして雪が降るまで", (7, 0)),
++    ("n3", "雪菜姫の受難と大臣の悪巧み", (10, 1)),
++    ("n4", "祭りの後～雪菜の三十分～", (8, 0)),
++    ("n5", "台風一過の小春日和", (11, 0)),
++    ("n6", "Twinkle Snow～夢想～", (9, 0)),
++    ("n7", "もう、ホワイトアルバムの季節じゃない", (12, 0)),
++    ("n8", "歌を忘れた偶像", (10, 0, 401, 424)),
++]
++
++# ---- Voice Drama 页：六篇 + 系统设置 / 返回 ----
++VD_ITEMS = [
++    ("v0", "祭りの前～ふたりの二十四時間～", (13, 0)),
++    ("v1", "祭りの日～舞台の下の物語～", (14, 0)),
++    ("v2", "一泊二日の凱旋", (15, 0)),
++    ("v3", "再会と贖罪のニューイヤー", (16, 0)),
++    ("v4", "2016年の大晦日", (17, 0)),
++    ("v5", "幸せの日～ベッドの上の物語～", (18, 0)),
++]
++FOOTER_ITEMS = [
++    ("sopt", "系统设置", (21, 0)),   # 系统设置
++]
++
++T0100_CANDIDATES = [
++    os.environ.get("WA2_T0100", ""),
++    os.path.join(REPO, "other", "dev", "game_pak", "gh", "gcn_unpack", "T0100.tga"),
++]
++
++
++# ---------------------------------------------------------------- 从 T0100 裁
++def find_t0100():
++    for p in T0100_CANDIDATES:
++        if p and os.path.isfile(p):
++            return p
++    return None
++
++
++def t0100_bands(im):
++    """按 alpha 切行带；返回 [(y0, y1), ...]（行距约 40px）。"""
++    a = im.split()[3]
++    out = []
++    inband = False
++    for y in range(im.height):
++        has = any(a.getpixel((x, y)) > 8 for x in range(0, im.width, 2))
++        if has and not inband:
++            start = y
++            inband = True
++        elif not has and inband:
++            out.append((start, y - 1))
++            inband = False
++    if inband:
++        out.append((start, im.height - 1))
++    return out
++
++
++def t0100_subs(im, band):
++    """一条行带里可能有两条（第 10 条：偶像题名带读音 + 雪菜姫）。
++
++    中缝不一定全空——「歌を忘れた偶像」上面还有一行小读音（アイドル），
++    所以按「行像素量掉到峰值 25% 以下的中间低带」切，低带并给上一条（读音属于题名）。
++    """
++    a = im.split()[3]
++    y0, y1 = band
++    counts = []
++    for y in range(y0, y1 + 1):
++        counts.append(sum(1 for x in range(0, im.width, 2) if a.getpixel((x, y)) > 8))
++    mx = max(counts) or 1
++    low = [i for i, c in enumerate(counts) if c <= mx * 0.25]
++    runs = []
++    i = 0
++    while i < len(low):
++        j = i
++        while j + 1 < len(low) and low[j + 1] == low[j] + 1:
++            j += 1
++        if low[i] > 1 and low[j] < len(counts) - 2 and (low[j] - low[i] + 1) >= 3:
++            runs.append((low[i], low[j]))
++        i = j + 1
++    subs = []
++    start = y0
++    for a0, b0 in runs:
++        subs.append((start, y0 + b0))
++        start = y0 + b0 + 1
++    subs.append((start, y1))
++    return [(x, y) for x, y in subs if y >= x]
++
++
++def t0100_crop(im, subs, hover):
++    """取一条：常态取左半（白字），悬停取右半（金字）。"""
++    y0, y1 = subs
++    x0, x1 = (im.width // 2, im.width) if hover else (0, im.width // 2)
++    band = im.crop((x0, y0, x1, y1 + 1))
++    bb = band.split()[3].getbbox()
++    return band.crop(bb) if bb else band
++
++
++def align_ink(im, target=INK_H):
++    """把字身（亮度 >128 的白/金色核心）缩到 target 高，再上下留白到 TARGET_H。"""
++    lum = im.convert("L").point(lambda v: 255 if v > 128 else 0)
++    bb = lum.getbbox()
++    if not bb:
++        return im
++    k = float(target) / (bb[3] - bb[1])
++    im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
++    out = Image.new("RGBA", (im.width, max(TARGET_H, im.height)), (0, 0, 0, 0))
++    out.alpha_composite(im, (0, max(0, (out.height - im.height) // 2)))
++    return out
++
++
++def same_size(off, on):
++    """常态/悬停两张对齐到同一尺寸（悬停时按钮宽度不变，底框不会左右跳）。"""
++    w = max(off.width, on.width)
++    h = max(off.height, on.height)
++
++    def pad(im):
++        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
++        out.alpha_composite(im, ((w - im.width) // 2, (h - im.height) // 2))
++        return out
++
++    return pad(off), pad(on)
++
++
++# ---------------------------------------------------------------- 烘字兜底
++def runtime_assets():
++    """补丁字模所在的运行时素材目录（dev 是 build_env/assets；打包版在 _internal/assets）。"""
++    for p in (os.path.join(BASE, "build_env", "assets"), os.path.join(SRC, "assets")):
++        if os.path.isfile(os.path.join(p, "subfont.tga")):
++            return p
++    return None
++
++
++def bbox(im):
++    bb = im.split()[3].getbbox()
++    return im.crop(bb) if bb else im
++
++
++def render_cn(text, sub_render):
++    return align_ink(bbox(sub_render.render_line(text)))
++
++
++def render_latin(text):
++    font = ImageFont.truetype(LATIN_FONT, LATIN_SIZE)
++    canvas = Image.new("RGBA", (len(text) * 40 + 40, LATIN_SIZE * 2), (0, 0, 0, 0))
++    ImageDraw.Draw(canvas).text((10, 10), text, (255, 255, 255, 255), font,
++                                stroke_width=STROKE, stroke_fill=(0, 0, 0, 255))
++    return align_ink(bbox(canvas))
++
++
++def tint(im, color):
++    r, g, b = color
++    out = im.copy()
++    src = im.load()
++    dst = out.load()
++    for y in range(im.height):
++        for x in range(im.width):
++            pr, pg, pb, pa = src[x, y]
++            dst[x, y] = (pr * r // 255, pg * g // 255, pb * b // 255, pa)
++    return out
++
++
++def all_items():
++    """(资源名, 行号, 中文/英文兜底文字) —— 主按钮 + 两页列表 + 页脚。"""
++    for name, cfg in ITEMS.items():
++        yield name, cfg["row"], cfg.get("text") or ""
++    for name, _title, row in NOVEL_ITEMS + VD_ITEMS + FOOTER_ITEMS:
++        yield name, row, ""
++
++
++def save_pair(off, on, name):
++    os.makedirs(OUT, exist_ok=True)
++    off.save(os.path.join(OUT, name + ".png"))
++    on.save(os.path.join(OUT, name + "_on.png"))
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--check", action="store_true", help="只检查依赖/选源，不写文件")
++    ap.add_argument("--bake", action="store_true", help="强制用字模烘，不读 T0100")
++    args = ap.parse_args()
++
++    t0100 = None if args.bake else find_t0100()
++    if t0100:
++        print("字来源：解包图集", t0100)
++        im = Image.open(t0100).convert("RGBA")
++        bands = t0100_bands(im)
++        print("  尺寸", im.size, "找到", len(bands), "条行带")
++        if args.check:
++            return 0
++        for name, row, _text in all_items():
++            if isinstance(row, tuple):
++                band, sub = row[0], row[1]
++                ytrim = row[2:4] if len(row) >= 4 else None
++            else:
++                band, sub, ytrim = row, 0, None
++            subs = t0100_subs(im, bands[band])
++            if sub >= len(subs):
++                print("  跳过 %s：行 %s 只有 %d 段" % (name, row, len(subs)))
++                continue
++            subband = (ytrim[0], ytrim[1] - 1) if ytrim else subs[sub]
++            off = align_ink(t0100_crop(im, subband, False))
++            on = align_ink(t0100_crop(im, subband, True))
++            off, on = same_size(off, on)
++            save_pair(off, on, name)
++            print("  %-8s %-10s %s" % (name, str(row), off.size))
++        print("已写入", OUT)
++        return 0
++
++    # ---- 兜底：用补丁字模烘（只有三个主按钮有中/英文字，列表是日文标题，跳过）----
++    assets = runtime_assets()
++    if not assets:
++        print("找不到补丁字模：program/build_env/assets/subfont.tga 不存在，先跑一次程序或 run_dev.py")
++        return 1
++    sys.path.insert(0, SRC)
++    import sub_render  # noqa: E402
++
++    sub_render.ASSETS = assets
++    sub_render._ATLASES = None
++    sub_render._CHARMAP = None
++    if sub_render.atlas_coverage() < 100:
++        print("补丁字模没加载起来（覆盖率 %d）" % sub_render.atlas_coverage())
++        return 1
++    print("字来源：字模烘字（没找到 T0100；%d 字，%s）" % (sub_render.atlas_coverage(), assets))
++    if args.check:
++        return 0
++    for name, cfg in ITEMS.items():
++        img = render_cn(cfg["text"], sub_render) if cfg["kind"] == "cn" else render_latin(cfg["text"])
++        save_pair(img, tint(img, GOLD), name)
++        print("  %-8s %-14s %s" % (name, cfg["text"], img.size))
++    print("已写入", OUT)
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/program/tools/run_smoke.py b/program/tools/run_smoke.py
+index cf1d1eb..d909181 100644
+--- a/program/tools/run_smoke.py
++++ b/program/tools/run_smoke.py
+@@ -92,6 +92,7 @@ STEPS = [
+     ("核心", "演出/切片配置 44 项", "py", ["tools/test_perfcfg.py"], 120),
+     ("核心", "剧情检索 27 项", "py", ["tools/test_story_rag.py"], 120),
+     ("核心", "一键更新 44 项", "py", ["tools/test_update.py"], 120),
++    ("核心", "打补丁器 18 项", "py", ["tools/test_patchkit.py"], 60),
+     ("核心", "选择分支 45 项", "py", ["tools/test_choice.py"], 120),
+     ("核心", "新游戏清历史 7 项", "py", ["tools/test_newgame.py"], 60),
+     ("核心", "选择分支前端 20 项", "node", ["tools/test_choices_prefs.js"], 60),
+diff --git a/program/tools/test_patchkit.py b/program/tools/test_patchkit.py
+new file mode 100644
+index 0000000..1245e15
+--- /dev/null
++++ b/program/tools/test_patchkit.py
+@@ -0,0 +1,182 @@
++# -*- coding: utf-8 -*-
++"""内置打补丁器（patchkit.py）的自测：不联网、只在临时目录里写。
++
++跑法：
++    cd program
++    build_env/venv/Scripts/python.exe tools/test_patchkit.py
++
++验的是：
++  1. 解析 git diff（改 / 新增 / 删除三种）
++  2. 修改：内容改对
++  3. 新增：文件建出来、内容对
++  4. 删除：文件没了
++  5. 上下文对不上 → 整体失败，一个文件都不改（先把所有 hunk 算完再落盘）
++  6. 偏移容错：补丁行号差一点也能按上下文找到
++  7. 路径带 .. / 绝对路径 → 拒绝（不许跑出根目录）
++  8. 多文件里只要一个失败，其余也不落盘
++"""
++import io
++import os
++import shutil
++import sys
++import tempfile
++
++sys.stdout.reconfigure(encoding="utf-8", errors="replace")
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++PROGRAM = os.path.dirname(HERE)
++sys.path.insert(0, os.path.join(PROGRAM, "src"))
++
++import patchkit  # noqa: E402
++
++FAILS = []
++
++
++def check(name, cond, extra=""):
++    print(("  ok   " if cond else "  FAIL ") + name +
++          (("  " + str(extra)[:300]) if extra and not cond else ""))
++    if not cond:
++        FAILS.append(name)
++
++
++def write(p, text):
++    os.makedirs(os.path.dirname(p), exist_ok=True)
++    io.open(p, "w", encoding="utf-8", newline="").write(text)
++
++
++def read(p):
++    return io.open(p, encoding="utf-8", newline="").read() if os.path.exists(p) else None
++
++
++MOD_DIFF = """diff --git a/program/src/a.py b/program/src/a.py
++--- a/program/src/a.py
+++++ b/program/src/a.py
++@@ -1,3 +1,4 @@
++ one
++-two
+++two2
++ three
+++four
++"""
++
++NEW_DIFF = """diff --git a/program/src/new.py b/program/src/new.py
++new file mode 100644
++--- /dev/null
+++++ b/program/src/new.py
++@@ -0,0 +1,2 @@
+++hello
+++world
++"""
++
++DEL_DIFF = """diff --git a/program/src/gone.py b/program/src/gone.py
++deleted file mode 100644
++--- a/program/src/gone.py
+++++ /dev/null
++@@ -1 +0,0 @@
++-bye
++"""
++
++
++def main():
++    root = tempfile.mkdtemp(prefix="pk_")
++    try:
++        write(os.path.join(root, "program", "src", "a.py"), "one\ntwo\nthree\n")
++        write(os.path.join(root, "program", "src", "gone.py"), "bye\n")
++
++        print("[解析]")
++        ps = patchkit.parse(MOD_DIFF + NEW_DIFF + DEL_DIFF)
++        check("解析出 3 个文件条目", len(ps) == 3, len(ps))
++        check("改文件识别正确", ps[0].old == "program/src/a.py", ps[0].old)
++        check("新增识别正确", ps[1].create is True and ps[1].new == "program/src/new.py", ps[1].new)
++        check("删除识别正确", ps[2].delete is True, ps[2].delete)
++        try:
++            patchkit.parse("diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ bad @@\n")
++            bad_raises = False
++        except ValueError:
++            bad_raises = True
++        check("坏 hunk 头会报错", bad_raises)
++
++        print("[应用]")
++        r = patchkit.apply_to(root, MOD_DIFF + NEW_DIFF + DEL_DIFF)
++        check("整体 ok", r.get("ok") is True, r)
++        check("改文件内容对", read(os.path.join(root, "program", "src", "a.py"))
++              == "one\ntwo2\nthree\nfour\n",
++              read(os.path.join(root, "program", "src", "a.py")))
++        check("新增文件建出来", read(os.path.join(root, "program", "src", "new.py"))
++              == "hello\nworld\n",
++              read(os.path.join(root, "program", "src", "new.py")))
++        check("删除的文件没了",
++              not os.path.exists(os.path.join(root, "program", "src", "gone.py")))
++        check("统计里有 新增1 / 删除1 / 修改2",
++              (r.get("created") == ["program/src/new.py"]
++               and r.get("deleted") == ["program/src/gone.py"] and len(r.get("modified")) == 2), r)
++
++        print("[对不上就别动]")
++        write(os.path.join(root, "program", "src", "b.py"), "x\ny\nz\n")
++        bad = """diff --git a/program/src/b.py b/program/src/b.py
++--- a/program/src/b.py
+++++ b/program/src/b.py
++@@ -1,3 +1,3 @@
++ totally
++ different
++ context
++-here
+++nope
++"""
++        ok_diff = """diff --git a/program/src/b.py b/program/src/b.py
++--- a/program/src/b.py
+++++ b/program/src/b.py
++@@ -1,3 +1,3 @@
++ x
++-y
+++Y
++ z
++"""
++        r2 = patchkit.apply_to(root, bad + ok_diff)
++        check("有一个文件对不上 → 整体失败", r2.get("ok") is False, r2)
++        check("失败时 b.py 没被改", read(os.path.join(root, "program", "src", "b.py")) == "x\ny\nz\n",
++              read(os.path.join(root, "program", "src", "b.py")))
++        check("失败原因里点了文件名",
++              any("b.py" in str(f.get("file") or "") for f in r2.get("failed") or []), r2.get("failed"))
++
++        print("[行号偏移容错]")
++        write(os.path.join(root, "program", "src", "c.py"), "head\nalpha\nbeta\ngamma\ntail\n")
++        shifted = """diff --git a/program/src/c.py b/program/src/c.py
++--- a/program/src/c.py
+++++ b/program/src/c.py
++@@ -2,3 +2,3 @@
++ alpha
++-beta
+++BETA
++ gamma
++"""
++        r3 = patchkit.apply_to(root, shifted)
++        check("行号差一点也能打上", r3.get("ok") is True and
++              read(os.path.join(root, "program", "src", "c.py"))
++              == "head\nalpha\nBETA\ngamma\ntail\n", (r3, read(os.path.join(root, "program", "src", "c.py"))))
++
++        print("[不许跑出根目录]")
++        evil = """diff --git a/../evil.py b/../evil.py
++new file mode 100644
++--- /dev/null
+++++ b/../evil.py
++@@ -0,0 +1 @@
+++evil
++"""
++        r4 = patchkit.apply_to(root, evil)
++        check(".. 路径被拒", r4.get("ok") is False, r4)
++        check("根目录外没写出文件",
++              not os.path.exists(os.path.join(os.path.dirname(root), "evil.py")))
++    finally:
++        shutil.rmtree(root, ignore_errors=True)
++
++    print()
++    if FAILS:
++        print("失败 %d 项：%s" % (len(FAILS), " / ".join(FAILS)))
++        return 1
++    print("全部通过")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/program/tools/test_update.py b/program/tools/test_update.py
+index b185095..b31bfdb 100644
+--- a/program/tools/test_update.py
++++ b/program/tools/test_update.py
+@@ -249,7 +249,10 @@ def _run(tmp):
+         updater.reset_progress()
+         updater.apply(wait=True)
+         pg3 = updater.progress()
+-        check("有未推送提交 → 不更新", pg3.get("ok") is False, pg3)
++        # 保护开发者：本地有未推送提交、但远端没有新东西 → 什么都不动，报「已是最新」
++        check("有未推送提交但远端没新东西 → 不算失败", pg3.get("ok") is True, pg3)
++        check("这种情况标成「已是最新」", pg3.get("uptodate") is True, pg3)
++        check("进度消息写的是已是最新", "最新" in str(pg3.get("message") or ""), pg3)
+         check("未推送的提交还在", os.path.exists(os.path.join(clone, "program", "src", "local_only.py")))
+     else:
+         print("  skip  git 模式（这台机器没装 git）")
+@@ -282,12 +285,25 @@ def _run(tmp):
+     updater._frozen = lambda: True
+     try:
+         d4 = updater.detect()
+-        check("打包版识别为 portable", d4.get("mode") == "portable", d4)
+-        check("打包版 can_auto=False", d4.get("can_auto") is False, d4)
+-        check("打包版给出拒绝原因", "打包版" in (d4.get("git_detail") or ""), d4)
+-        updater.apply(wait=True)
+-        p4 = updater.progress()
+-        check("打包版 apply 直接拒绝", p4.get("ok") is False and "打包版" in (p4.get("error") or ""), p4)
++        d4 = updater.detect()
++        # 新形态（2026-12-02 起）：包内有 program/src → 可打补丁、可下代码更新
++        check("源码版打包版识别为 portable-src", d4.get("mode") == "portable-src", d4)
++        check("源码版打包版 can_auto=True", d4.get("can_auto") is True, d4)
++        check("源码版打包版能打补丁", updater.patch_supported() is True)
++        # 旧形态（代码全在 exe 里，包内没有 program/src）→ 只能整包换
++        old_src = updater._src_dir
++        updater._src_dir = lambda: os.path.join(tmp, "nowhere", "program", "src")
++        try:
++            d5 = updater.detect()
++            check("老形态识别为 portable", d5.get("mode") == "portable", d5)
++            check("老形态 can_auto=False", d5.get("can_auto") is False, d5)
++            check("老形态拒绝原因写清楚", "exe" in (d5.get("git_detail") or ""), d5)
++            check("老形态不能打补丁", updater.patch_supported() is False)
++            updater.apply(wait=True)
++            p4 = updater.progress()
++            check("老形态 apply 直接拒绝", p4.get("ok") is False, p4)
++        finally:
++            updater._src_dir = old_src
+         check("打包版没动本地文件", read(os.path.join(prog, "src", "keep.py")) == "# 新版本\n")
+         # ROOT 不许指到 exe 上一级
+         fake_dir = os.path.join(tmp, "app")
+@@ -318,6 +334,131 @@ def _run(tmp):
+     check("不传 from 时显示到 to 为止的全部日志",
+           len(api_update.pick_changelogs(docs, "", "2026-11-23.2")) == 3)
+ 
++    print("[更新提示策略] 打包版没更新就一直提醒；右键忽略才停；源码安装隔几天再提醒")
++    seen = os.path.join(tmp, "update_seen.json")
++    orig_seen_path = api_update._seen_path
++    api_update._seen_path = lambda: seen
++
++    class _H:
++        """只给 _decide_show 用的最小 handler（要 self.path / 不用 _json）"""
++        def __init__(self, path="/api/update"):
++            self.path = path
++
++    try:
++        h = _H()
++        f = api_update.UpdateApi._decide_show
++        check("打包版第一次：弹", f(h, "2999-01-01.0", True) is True)
++        check("打包版第二次启动：还弹（没换新包）", f(h, "2999-01-01.0", True) is True)
++        rec = json.load(io.open(seen, encoding="utf-8"))
++        check("打包版提醒不写 ack", rec.get("ack") is False, rec)
++        # 右键「忽略这个版本」= 前端调 /api/update/ack
++        api_update._write_seen({"version": "2999-01-01.0", "notified_at": int(time.time()),
++                                "ack": True, "acked_at": int(time.time())})
++        check("右键忽略后：打包版不再弹", f(h, "2999-01-01.0", True) is False)
++        check("手动检查更新（force）仍然弹", f(_H("/api/update?force=1"), "2999-01-01.0", True) is True)
++        # 源码安装：同一版本刚提示过 → 不当场再弹（隔 REMIND_DAYS 天）
++        os.remove(seen)
++        check("源码安装第一次：弹", f(h, "2999-01-02.0", False) is True)
++        check("源码安装同一版本马上再查：不弹", f(h, "2999-01-02.0", False) is False)
++        api_update._write_seen({"version": "2999-01-02.0",
++                                "notified_at": int(time.time()) - api_update.REMIND_DAYS * 86400 - 5,
++                                "ack": False})
++        check("源码安装过了 REMIND_DAYS：再弹", f(h, "2999-01-02.0", False) is True)
++    finally:
++        api_update._seen_path = orig_seen_path
++
++    print("[打包版整包自更新] 下载好的新包解压 → 批处理等退出后替换 → 用户数据不动")
++    orig_frozen2 = updater._frozen
++    orig_root, orig_work = updater.ROOT, updater.WORK
++    try:
++        updater._frozen = lambda: True
++        check("解包版：有 https 地址就支持自更新",
++              updater.portable_supported("https://x/y/wa2.zip") is True)
++        check("解包版：地址为空就不支持", updater.portable_supported("") is False)
++
++        sb = os.path.join(tmp, "sb")
++        app = os.path.join(sb, "app")
++        write(os.path.join(app, "和纱.exe"), "OLD EXE")
++        write(os.path.join(app, "_internal", "old.dll"), "old")
++        write(os.path.join(app, "config.json"), '{"api_key":"user-key"}')
++        write(os.path.join(app, "prefs.json"), '{"ui_alpha":0.8}')
++        write(os.path.join(app, "characters", "c1", "sessions", "s1.json"), '{"messages":[]}')
++        write(os.path.join(app, "logs", "a.log"), "log")
++        write(os.path.join(app, "update_seen.json"), '{"ack":true}')
++        new = os.path.join(sb, "newpkg", "和纱_9999-01-01.0_test")
++        write(os.path.join(new, "和纱.exe"), "NEW EXE")
++        write(os.path.join(new, "_internal", "new.dll"), "new")
++        write(os.path.join(new, "config.json"), '{"api_key":""}')
++        write(os.path.join(new, "新增文件.txt"), "x")
++        # 先验证 _portable_stage 能认出包根 / exe
++        zp = os.path.join(sb, "pkg.zip")
++        with zipfile.ZipFile(zp, "w") as z:
++            for dp, _dn, fns in os.walk(os.path.join(sb, "newpkg")):
++                for fn in fns:
++                    p2 = os.path.join(dp, fn)
++                    z.write(p2, os.path.relpath(p2, os.path.join(sb, "newpkg")))
++        work2 = os.path.join(app, "work_scratch")
++        updater.ROOT, updater.WORK = app, work2
++        tmp2 = os.path.join(work2, "portable_update")
++        os.makedirs(tmp2, exist_ok=True)
++        root2, exe2 = updater._portable_stage(zp, tmp2)
++        check("解压新包：找到包根", os.path.basename(root2) == "和纱_9999-01-01.0_test", root2)
++        check("解压新包：找到 exe", exe2 == "和纱.exe", exe2)
++        bat = updater._write_portable_batch(tmp2)
++        check("批处理写出来了", os.path.isfile(bat))
++        r = subprocess.run(["cmd.exe", "/c", bat, root2, app, exe2, tmp2],
++                           env=dict(os.environ, WA2_UPD_NO_RESTART="1"),
++                           capture_output=True, text=True, timeout=120)
++        check("批处理替换成功", r.returncode == 0, (r.returncode, (r.stdout or "")[-300:]))
++        check("exe 换成新的", read(os.path.join(app, "和纱.exe")) == "NEW EXE")
++        check("新包的 _internal 文件进来了",
++              os.path.isfile(os.path.join(app, "_internal", "new.dll")))
++        check("新包带的新文件进来了", os.path.isfile(os.path.join(app, "新增文件.txt")))
++        check("用户 config.json 没被覆盖",
++              read(os.path.join(app, "config.json")) == '{"api_key":"user-key"}')
++        check("存档没动", os.path.isfile(os.path.join(app, "characters", "c1", "sessions", "s1.json")))
++        check("日志没动", os.path.isfile(os.path.join(app, "logs", "a.log")))
++        check("update_seen 没动", read(os.path.join(app, "update_seen.json")) == '{"ack":true}')
++        check("zip 已清掉", not os.path.isfile(os.path.join(tmp2, "master.zip")))
++    finally:
++        updater._frozen = orig_frozen2
++        updater.ROOT, updater.WORK = orig_root, orig_work
++
++    print("[打补丁接口] apply_patch_text：先备份再落盘，打不上一个文件都不改")
++    orig_root2, orig_work2 = updater.ROOT, updater.WORK
++    try:
++        pr = os.path.join(tmp, "patchroot")
++        write(os.path.join(pr, "program", "src", "x.py"), "a\nb\nc\n")
++        updater.ROOT, updater.WORK = pr, os.path.join(pr, "work_scratch")
++        good = """diff --git a/program/src/x.py b/program/src/x.py
++--- a/program/src/x.py
+++++ b/program/src/x.py
++@@ -1,3 +1,3 @@
++ a
++-b
+++B
++ c
++"""
++        rp = updater.apply_patch_text(good)
++        check("打补丁成功", rp.get("ok") is True, rp)
++        check("文件改对了", read(os.path.join(pr, "program", "src", "x.py")) == "a\nB\nc\n",
++              read(os.path.join(pr, "program", "src", "x.py")))
++        check("留了备份目录", bool(rp.get("backup")) and os.path.isdir(rp.get("backup")), rp.get("backup"))
++        bad = """diff --git a/program/src/x.py b/program/src/x.py
++--- a/program/src/x.py
+++++ b/program/src/x.py
++@@ -1,3 +1,3 @@
++ nope
++-totally
+++different
++ context
++"""
++        rp2 = updater.apply_patch_text(bad)
++        check("打不上时整体失败", rp2.get("ok") is False, rp2)
++        check("失败时文件没动", read(os.path.join(pr, "program", "src", "x.py")) == "a\nB\nc\n")
++    finally:
++        updater.ROOT, updater.WORK = orig_root2, orig_work2
++
+     print()
+     if FAILS:
+         print("失败 %d 项：%s" % (len(FAILS), " / ".join(FAILS)))
+diff --git a/program/tools/ui_snap.py b/program/tools/ui_snap.py
+index b90b503..daa54b3 100644
+--- a/program/tools/ui_snap.py
++++ b/program/tools/ui_snap.py
+@@ -132,14 +132,57 @@ STEPS = [
+ })()
+ """, 1400),
+ 
+-    # 特别模式
++    # 特别模式的配置内容（在设置页 OPTION 3 的 #spContent 里）
++    ("option3", """
++(function(){
++  window.__snapPrep();
++  try { window.__closeScreens && window.__closeScreens(); } catch (e) {}
++  if (window.__openOptions) window.__openOptions();
++  if (window.__optTab) window.__optTab(3);
++  return true;
++})()
++""", 1400),
++
++    # 特别模式子菜单（标题页把主菜单换成的三个按钮；__openSpecial 做的就是这件事）
+     ("special", """
+ (function(){
+   window.__snapPrep();
+   try { window.__closeScreens && window.__closeScreens(); } catch (e) {}
++  try {
++    var i = document.getElementById("introScreen"); if (i) i.classList.remove("active");
++    var t = document.getElementById("titleScreen"); if (t) t.classList.add("active");
++  } catch (e) {}
+   if (window.__openSpecial) window.__openSpecial();
+   return true;
+ })()
++""", 1400),
++
++    # 电子小说页（点子菜单里的「电子小说」换上的两列 9 部）
++    ("novel", """
++(function(){
++  window.__snapPrep();
++  try { window.__closeScreens && window.__closeScreens(); } catch (e) {}
++  try {
++    var i = document.getElementById("introScreen"); if (i) i.classList.remove("active");
++    var t = document.getElementById("titleScreen"); if (t) t.classList.add("active");
++  } catch (e) {}
++  if (window.__openNovel) window.__openNovel();
++  return true;
++})()
++""", 1400),
++
++    # Voice Drama 页（六篇 + 系统设置 / 返回，单列居中）
++    ("vd", """
++(function(){
++  window.__snapPrep();
++  try { window.__closeScreens && window.__closeScreens(); } catch (e) {}
++  try {
++    var i = document.getElementById("introScreen"); if (i) i.classList.remove("active");
++    var t = document.getElementById("titleScreen"); if (t) t.classList.add("active");
++  } catch (e) {}
++  if (window.__openVD) window.__openVD();
++  return true;
++})()
+ """, 1400),
+ ]
+ 
+diff --git a/version.json b/version.json
+index 16e6bb0..23fd473 100644
+--- a/version.json
++++ b/version.json
+@@ -1,6 +1,6 @@
+ {
+-  "version": "2026-12-02.1",
++  "version": "2026-12-02.2",
+   "url": "https://github.com/yiyusen1229-eng/ai-chat-ui-arch/tree/master/other/docs/patches",
+   "portable_url": "",
+-  "notes": "存档内剧情重演、回想字模懒烘焙、语音缓存/停顿修复、对话框与回想中日双语切换、版本号与更新日志弹窗；另含回想检索、选择分支 403、打包脱敏修复"
++  "notes": "特别模式改版（原地子菜单；电子小说 / Voice Drama 两页照原版截图排）、选择分支固定字模；更新能力重做：打包版一键更新、exe 也能打补丁（/api/patch/apply）、更新后界面文件一起更新"
+ }

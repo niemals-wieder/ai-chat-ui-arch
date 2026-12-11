@@ -1,0 +1,262 @@
+diff --git a/README.md b/README.md
+index 103032a..5e8b654 100644
+--- a/README.md
++++ b/README.md
+@@ -28,6 +28,17 @@
+ > **非官方、非商业、个人技术验证项目。**
+ > 本仓库**只包含源代码与文档**：不含任何游戏素材，不含任何模型权重，不含游戏本体。
+ 
++## 2026-12-04-22:37:36更新（2026-12-04.2 热修：存档槽标题循环滚动）
++
++- 修**存档槽小说名循环滚动**：第二张标题图曾被 CSS 一起压成 `36×1` 像素，表现为「滑完之后有个
++  压扁的字飘过、然后整行突然重新出现从头滑」。现在第二张和第一张同尺寸，标题会一直从右边
++  无缝滑进来，不再跳。
++- 资源补丁内容不变（剧本数据 / 素材同 12-04.1），为版本对齐重打：
++  `资源补丁_2026-12-04.2_2026-12-04_22-37-36.zip`（84.6MB / 548 文件）。
++- 自测 `run_smoke.py` **71/71**。完整日志见
++  [`other/docs/更新日志_2026-12-04_22-37-36.md`](other/docs/更新日志_2026-12-04_22-37-36.md)，
++  补丁见 [`other/docs/patches/2026-12-04_22-37-36_更新补丁.patch`](other/docs/patches/2026-12-04_22-37-36_更新补丁.patch)。
++
+ ## 2026-12-04-22:28:10更新（2026-12-04.1：电子小说语音修复 / 打字机连续平滑 / 存档槽原作 UI 标题）
+ 
+ - **电子小说语音修复**（本轮重点）：
+diff --git a/other/docs/更新日志_2026-12-04_22-37-36.md b/other/docs/更新日志_2026-12-04_22-37-36.md
+new file mode 100644
+index 0000000..ab6db7b
+--- /dev/null
++++ b/other/docs/更新日志_2026-12-04_22-37-36.md
+@@ -0,0 +1,48 @@
++# 更新日志 · 2026-12-04（2026-12-04.2 热修）
++
++> 从 2026-12-04.1（`96a82a9`）到本版的改动：只修**存档槽小说名的循环滚动**一个 CSS bug。
++> 12-04.1 的完整内容见 [`更新日志_2026-12-04_22-28-10.md`](更新日志_2026-12-04_22-28-10.md)。
++
++## 存档槽小说名循环滚动修复
++
++**现象（用户实测）**：标题滑完之后，会出现一个**压得很扁的字**在顶上飘过，然后整行突然重新出现、
++从头开始滑；应该是一直从右边接着滑进来。
++
++**根因**：`save-screen.css` 里「第二张同图 + 中间间距」那条规则把 `.stB` 和 `.stGap` 写在了
++同一个分组选择器里：
++
++```css
++.storytitle.loopable .stB,
++.storytitle.loopable .stGap { flex: 0 0 36px; width: 36px; height: 1px; }  /* ← .stB 也被压了 */
++```
++
++第二份标题图被强制成 `36px × 1px` —— 循环接缝处看到的就是那个「压扁的字」；接缝过后
++track 位移归零，第一张图从左边缘重新出现，看起来就像「突然重新开始」。
++
++**修法**：`.stB` 只负责显示，保持和第一张一样的尺寸；只有 `.stGap`（两张图之间的空白）
++才是 `36px` 宽、`1px` 高。
++
++**探针（真 WebView2）**：两张标题图都是 `164×15px`；16 秒采样 396 个不同位移，
++`translateX` 从 `0` 平滑到 `-196.9px`（= 图宽 164 + 间距 36）后由第二张接上、继续滑，
++没有跳变、没有压扁。
++
++## 资源补丁
++
++剧本数据 / 素材本身没有变化，但为让版本号对齐，重打了同名新版本：
++
++- `资源补丁_2026-12-04.2_2026-12-04_22-37-36.zip`
++- 84.6 MB / 548 文件（背景 / 立绘 / CG / BGM / menu UI + 15 部剧本；剧本数据带 12-04.1 起的逐句 emotion）
++
++## 自测
++
++`run_smoke.py` **71/71** 通过。
++
++## 附：改动文件
++
++```
++README.md
++version.json · program/src/version.py
++program/src/ui/save-screen.css · program/src/ui/index.html
++other/docs/更新日志_2026-12-04_22-37-36.md
++other/docs/patches/2026-12-04_22-37-36_更新补丁.patch
++```
+diff --git a/program/src/ui/index.html b/program/src/ui/index.html
+index a5d679d..bde59a5 100644
+--- a/program/src/ui/index.html
++++ b/program/src/ui/index.html
+@@ -4,15 +4,15 @@
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>WHITE ALBUM2 Extension~ どこまでも続く道~</title>
+-<link rel="stylesheet" href="screens-base.css?v=20261204222100">
+-<link rel="stylesheet" href="opt-screen.css?v=20261204222100">
+-<link rel="stylesheet" href="save-screen.css?v=20261204222100">
+-<link rel="stylesheet" href="game450.css?v=20261204222100">
+-<link rel="stylesheet" href="unifont.css?v=20261204222100">
+-<link rel="stylesheet" href="opt.css?v=20261204222100">
+-  <link rel="stylesheet" href="menubar.css?v=20261204222100">
+-<link rel="stylesheet" href="special.css?v=20261204222100">
+-<link rel="stylesheet" href="choice.css?v=20261204222100">
++<link rel="stylesheet" href="screens-base.css?v=20261204223823">
++<link rel="stylesheet" href="opt-screen.css?v=20261204223823">
++<link rel="stylesheet" href="save-screen.css?v=20261204223823">
++<link rel="stylesheet" href="game450.css?v=20261204223823">
++<link rel="stylesheet" href="unifont.css?v=20261204223823">
++<link rel="stylesheet" href="opt.css?v=20261204223823">
++  <link rel="stylesheet" href="menubar.css?v=20261204223823">
++<link rel="stylesheet" href="special.css?v=20261204223823">
++<link rel="stylesheet" href="choice.css?v=20261204223823">
+ </head>
+ <body>
+ <div id="stage">
+@@ -367,58 +367,58 @@
+ </div>
+ 
+ <script>function fitStage(){var st=document.getElementById("stage");if(!st)return;var sx=innerWidth/800, sy=innerHeight/450;st.style.transform="translate(-50%,-50%) scale("+sx+","+sy+")";}window.fitStage=fitStage;addEventListener("resize",fitStage);fitStage();</script>
+-<script src="wt-core.js?v=20261204222100"></script>
+-<script src="wt-lang.js?v=20261204222100"></script>
+-<script src="wt-glyphs.js?v=20261204222100"></script>
+-<script src="wt-perf.js?v=20261204222100"></script>
+-<script src="wt-perfcfg.js?v=20261204222100"></script>
+-<script src="wt-fade.js?v=20261204222100"></script>
+-<script src="wt-update.js?v=20261204222100"></script>
+-<script src="wt-audio.js?v=20261204222100"></script>
+-<script src="wt-sprite.js?v=20261204222100"></script>
+-<script src="wt-hotreload.js?v=20261204222100"></script>
+-<script src="wt-voice.js?v=20261204222100"></script>
+-<script src="wt-text.js?v=20261204222100"></script>
+-<script src="wt-backlog.js?v=20261204222100"></script>
+-<script src="wt-choices.js?v=20261204222100"></script>
+-<script src="wt-chat.js?v=20261204222100"></script>
+-  <script src="wt-play.js?v=20261204222100"></script>
+-  <script src="wt-auto.js?v=20261204222100"></script>
+-  <script src="wt-replay.js?v=20261204222100"></script>
+-  <script src="wt-story.js?v=20261204222100"></script>
+-  <script src="wt-storyfx.js?v=20261204222100"></script>
+-  <script src="wt-session.js?v=20261204222100"></script>
+-<script src="wt-cost.js?v=20261204222100"></script>
+-<script src="wt-mood.js?v=20261204222100"></script>
+-<script src="wt-gdi.js?v=20261204222100"></script>
+-<script src="wt-nav.js?v=20261204222100"></script>
+-<script src="wt-window.js?v=20261204222100"></script>
+-<script src="wt-firstrun.js?v=20261204222100"></script>
+-<script src="wt-export.js?v=20261204222100"></script>
+-<script src="config.js?v=20261204222100"></script>
+-<script src="opt-widgets.js?v=20261204222100"></script>
+-<script src="opt-model.js?v=20261204222100"></script>
+-<script src="opt.js?v=20261204222100"></script>
+-  <script src="savetabs4.js?v=20261204222100"></script>
+-  <script src="savepages.js?v=20261204222100"></script>
+-  <script src="screens.js?v=20261204222100"></script>
+-<script src="mem-screen.js?v=20261204222100"></script>
+-  <script src="sp-sliders.js?v=20261204222100"></script>
+-<script src="sp-char.js?v=20261204222100"></script>
+-<script src="sp-panels.js?v=20261204222100"></script>
+-  <script src="sp-model.js?v=20261204222100"></script>
+-<script src="sp-pack.js?v=20261204222100"></script>
+-<script src="special.js?v=20261204222100"></script>
+-<script src="game.js?v=20261204222100"></script>
+-<script src="sound.js?v=20261204222100"></script>
+-<script src="zoom.js?v=20261204222100"></script>
+-<script src="debug.js?v=20261204222100"></script>
+-<script src="scale.js?v=20261204222100"></script>
+-<script src="menubar.js?v=20261204222100"></script>
+-  <script src="mb-cast.js?v=20261204222100"></script>
+-<script src="asset-wizard.js?v=20261204222100"></script>
+-<script src="cleanup.js?v=20261204222100"></script>
+-<script src="uitext.js?v=20261204222100"></script>
++<script src="wt-core.js?v=20261204223823"></script>
++<script src="wt-lang.js?v=20261204223823"></script>
++<script src="wt-glyphs.js?v=20261204223823"></script>
++<script src="wt-perf.js?v=20261204223823"></script>
++<script src="wt-perfcfg.js?v=20261204223823"></script>
++<script src="wt-fade.js?v=20261204223823"></script>
++<script src="wt-update.js?v=20261204223823"></script>
++<script src="wt-audio.js?v=20261204223823"></script>
++<script src="wt-sprite.js?v=20261204223823"></script>
++<script src="wt-hotreload.js?v=20261204223823"></script>
++<script src="wt-voice.js?v=20261204223823"></script>
++<script src="wt-text.js?v=20261204223823"></script>
++<script src="wt-backlog.js?v=20261204223823"></script>
++<script src="wt-choices.js?v=20261204223823"></script>
++<script src="wt-chat.js?v=20261204223823"></script>
++  <script src="wt-play.js?v=20261204223823"></script>
++  <script src="wt-auto.js?v=20261204223823"></script>
++  <script src="wt-replay.js?v=20261204223823"></script>
++  <script src="wt-story.js?v=20261204223823"></script>
++  <script src="wt-storyfx.js?v=20261204223823"></script>
++  <script src="wt-session.js?v=20261204223823"></script>
++<script src="wt-cost.js?v=20261204223823"></script>
++<script src="wt-mood.js?v=20261204223823"></script>
++<script src="wt-gdi.js?v=20261204223823"></script>
++<script src="wt-nav.js?v=20261204223823"></script>
++<script src="wt-window.js?v=20261204223823"></script>
++<script src="wt-firstrun.js?v=20261204223823"></script>
++<script src="wt-export.js?v=20261204223823"></script>
++<script src="config.js?v=20261204223823"></script>
++<script src="opt-widgets.js?v=20261204223823"></script>
++<script src="opt-model.js?v=20261204223823"></script>
++<script src="opt.js?v=20261204223823"></script>
++  <script src="savetabs4.js?v=20261204223823"></script>
++  <script src="savepages.js?v=20261204223823"></script>
++  <script src="screens.js?v=20261204223823"></script>
++<script src="mem-screen.js?v=20261204223823"></script>
++  <script src="sp-sliders.js?v=20261204223823"></script>
++<script src="sp-char.js?v=20261204223823"></script>
++<script src="sp-panels.js?v=20261204223823"></script>
++  <script src="sp-model.js?v=20261204223823"></script>
++<script src="sp-pack.js?v=20261204223823"></script>
++<script src="special.js?v=20261204223823"></script>
++<script src="game.js?v=20261204223823"></script>
++<script src="sound.js?v=20261204223823"></script>
++<script src="zoom.js?v=20261204223823"></script>
++<script src="debug.js?v=20261204223823"></script>
++<script src="scale.js?v=20261204223823"></script>
++<script src="menubar.js?v=20261204223823"></script>
++  <script src="mb-cast.js?v=20261204223823"></script>
++<script src="asset-wizard.js?v=20261204223823"></script>
++<script src="cleanup.js?v=20261204223823"></script>
++<script src="uitext.js?v=20261204223823"></script>
+ <script>
+ /* __hashRoute: 用 #opt / #opt3 / #save / #blog / #special / #novel / #vd 直接打开界面(调试/对比用) */
+ window.addEventListener("load", function () {
+diff --git a/program/src/ui/save-screen.css b/program/src/ui/save-screen.css
+index f876aab..20c2bc5 100644
+--- a/program/src/ui/save-screen.css
++++ b/program/src/ui/save-screen.css
+@@ -167,9 +167,13 @@
+   height: 15px; width: auto; max-width: none; display: block;
+   flex: 0 0 auto;
+ }
+-/* 第二张同图 + 间距只在放不下（.loopable）时显示，用来接上循环 */
++/* 第二张同图 + 间距只在放不下（.loopable）时显示，用来接上循环。
++   ⚠ .stB 必须保持「和第一张一样大」——以前这条选择器把 .stB 也写成了 36px×1px，
++   结果滚到后面会出现一个压扁的字从顶上飘过、然后重新开始（用户 2026-12-04 报）。
++   只有 .stGap（两张图之间的空白）才是 36px 宽、1px 高。 */
++#saveScreen .saveSlot .storytitle .stB,
+ #saveScreen .saveSlot .storytitle .stGap { display: none; }
+-#saveScreen .saveSlot .storytitle.loopable .stB,
++#saveScreen .saveSlot .storytitle.loopable .stB { display: block; }
+ #saveScreen .saveSlot .storytitle.loopable .stGap {
+   display: block; flex: 0 0 36px; width: 36px; height: 1px;
+ }
+diff --git a/program/src/version.py b/program/src/version.py
+index 5e002f5..5ccd4d3 100644
+--- a/program/src/version.py
++++ b/program/src/version.py
+@@ -1,7 +1,7 @@
+ # -*- coding: utf-8 -*-
+ """版本号与更新检查的常量（发布时改这里 + 仓库根目录 version.json）。"""
+ 
+-VERSION = "2026-12-04.1"                     # 本机版本：YYYY-MM-DD.N
++VERSION = "2026-12-04.2"                     # 本机版本：YYYY-MM-DD.N
+ # 发布时**必须**和仓库根 version.json 一起改（tools/test_update.py 会验一致性）。
+ # 2026-11-22.1 那次只写了更新日志、没 bump 这两个文件，结果远端 version.json 一直停在
+ # 2026-11-10.1，所有老客户端最多只能「看到」11.10 —— 用户实测反馈的「只弹到 11.10」。
+diff --git a/version.json b/version.json
+index f4cb0f0..3616d0b 100644
+--- a/version.json
++++ b/version.json
+@@ -1,6 +1,6 @@
+ {
+-  "version": "2026-12-04.1",
++  "version": "2026-12-04.2",
+   "url": "https://github.com/yiyusen1229-eng/ai-chat-ui-arch/tree/master/other/docs/patches",
+   "portable_url": "",
+-  "notes": "电子小说语音成片修复：剧本逐句 emotion 标注（3109 条有声行，calm 100%→32%）、语音进程池复用/后台预热/波浪线字符兜底（修「很多台词没声」「音色不对」「上一句没说完下一句开始」）、回放自动播放节奏与翻页等待（修「突然跳过一大段」）；全局打字机改成连续平滑推进（修「一下全出来 / 一卡一卡」）；存档槽改用原作 UI 标题字图 + 无缝循环滚动 + 右侧留白；同步更新资源补丁（含重标后的 15 部剧本数据）。"
++  "notes": "12-04.1 热修：存档槽小说名的循环滚动 —— 第二张标题图被 CSS 压成 36×1 像素，滚到后面会出现一个压扁的字、然后重新开始；现在第二张与第一张同尺寸，无缝循环、标题持续从右边滑入。其余同 2026-12-04.1（电子小说语音修复 / 打字机连续平滑 / 存档槽原作 UI 标题）。"
+ }
