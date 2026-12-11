@@ -369,6 +369,55 @@
   }
 
 
+  /* ================= 顶部菜单：BGM（选当前播放的曲子） ================= */
+  function bgmCatalog() {
+    var C = {};
+    try { C = (window.App && window.App.catalogGet) ? window.App.catalogGet() : {}; } catch (e) {}
+    return (C && C.bgm) || [];
+  }
+
+  function refreshBgmMenu(menu) {
+    menu.innerHTML = "";
+    var list = bgmCatalog();
+    if (!list.length) {
+      menu.appendChild(el("div", "mi-row", "曲库加载中…"));
+      return;
+    }
+    var now = {};
+    try { now = (WA2.audio && WA2.audio.nowPlaying) ? WA2.audio.nowPlaying() : {}; } catch (e) {}
+    var curFile = now.file || "";
+    list.forEach(function (it) {
+      var name = it.name || it.file || "";
+      var row = el("div", "mi-row", name);
+      if (curFile && it.file && curFile.indexOf(it.file) >= 0) row.classList.add("checked");
+      row.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        try { if (WA2.audio && WA2.audio.setBgm) WA2.audio.setBgm(it.name || it.file, 700); } catch (e) {}
+        closeAll();
+        try { if (window.__toast) window.__toast("BGM：" + name, 1500); } catch (e) {}
+      });
+      menu.appendChild(row);
+    });
+  }
+
+  function makeBgmMenu() {
+    var item = el("div", "mbItem", "BGM");
+    var menu = el("div", "mbMenu mbBgmMenu");
+    item.appendChild(menu);
+    item.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      var wasOpen = item.classList.contains("open");
+      closeAll();
+      if (!wasOpen) {
+        refreshBgmMenu(menu);
+        item.classList.add("open");
+        document.body.classList.add("mbOpen");
+      }
+    });
+    return item;
+  }
+
+
   /* 选择分支数量：写进 prefs（后端落盘 prefs.json），选项条下次打开就用新值。
      设置模块的入口是 `window.App.setPref`（它会同时写 localStorage、POST /api/prefs、
      派发 app:prefs 事件）；**没有 `WA2.prefs`**。以前先试 `WA2.prefs.setPref`，
@@ -440,6 +489,7 @@
         } }
     ]));
     bar.appendChild(makeSceneMenu());
+    bar.appendChild(makeBgmMenu());
     bar.appendChild(makeMenu("系统", [
       /* 电子小说逐句匹配调试面板（立绘 / 参考音频 / 名字标注） */
       { label: "电子小说匹配面板", action: function () {

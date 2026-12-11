@@ -119,6 +119,14 @@
     try { bgm.pause(); } catch (e) {}
   }
 
+  /* 现在实际在放哪首（给标题栏 BGM 菜单显示当前项用） */
+  function nowPlaying() {
+    var src = "";
+    try { src = bgm.currentSrc || bgm.src || ""; } catch (e) {}
+    var file = src ? src.split("/").pop().split("?")[0] : "";
+    return { name: state.current || "", file: file, src: src };
+  }
+
   /* ---------- 音频设备变化（#7）----------
      拔耳机 / 切蓝牙之后，正在播的 <audio> 还挂在已经不存在的设备上，表现是
      「进度在走、没声音」或者干脆停住。处理办法：
@@ -219,7 +227,7 @@
 
   /* 对外接口：函数从模块内部取，状态用 getter 暴露（见下面的 defineProperty） */
   var _exp = {};
-  var _names = ["applyVolume", "bgmSrc", "bgmVolume", "catalog", "pauseBgm", "playSE", "prefs", "setBgm", "voiceVolume",
+  var _names = ["applyVolume", "bgmSrc", "bgmVolume", "catalog", "nowPlaying", "pauseBgm", "playSE", "prefs", "setBgm", "voiceVolume",
                 "suspendForDevice", "rebuildAfterDevice", "onDeviceChange"];
   for (var _i = 0; _i < _names.length; _i++) {
     try { var _f = eval(_names[_i]); if (typeof _f === "function") { _exp[_names[_i]] = _f; window[_names[_i]] = _f; } } catch (e) {}
@@ -240,7 +248,7 @@
   } catch (e) {}
   WA2.register("audio", _exp);
   /* __export_all__ */
-  ["applyVolume", "bgmSrc", "bgmVolume", "catalog", "pauseBgm", "playSE", "prefs", "setBgm", "voiceVolume", "DEV", "BGM_KEY", "P", "SE_BASE", "WA2", "_exp", "_names", "a", "b", "bgm", "bv", "fadeIn", "fadeOut", "from", "id", "item", "key", "m", "master", "seCache", "src", "state", "to", "v", "vol"].forEach(function (n) {
+  ["applyVolume", "bgmSrc", "bgmVolume", "catalog", "nowPlaying", "pauseBgm", "playSE", "prefs", "setBgm", "voiceVolume", "DEV", "BGM_KEY", "P", "SE_BASE", "WA2", "_exp", "_names", "a", "b", "bgm", "bv", "fadeIn", "fadeOut", "from", "id", "item", "key", "m", "master", "seCache", "src", "state", "to", "v", "vol"].forEach(function (n) {
     try { var v = eval(n); if (v !== undefined) { window[n] = v; } } catch (e) {}
   });
 })();

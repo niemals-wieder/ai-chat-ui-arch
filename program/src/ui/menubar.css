@@ -62,6 +62,8 @@
   -webkit-app-region: no-drag;
 }
 .mbItem.open .mbMenu { display: block; }
+/* BGM 曲库列表比较长：限高、可滚 */
+.mbMenu.mbBgmMenu { max-height: 70vh; overflow-y: auto; }
 
 .mbMenu .mi-row {
   padding: 5px 26px 5px 28px;

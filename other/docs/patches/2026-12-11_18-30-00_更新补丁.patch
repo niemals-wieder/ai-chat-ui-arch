@@ -1,0 +1,162 @@
+diff --git a/program/src/ui/index.html b/program/src/ui/index.html
+index e9bc7dc..fa82d66 100644
+--- a/program/src/ui/index.html
++++ b/program/src/ui/index.html
+@@ -10,7 +10,7 @@
+ <link rel="stylesheet" href="game450.css?v=20261211150313">
+ <link rel="stylesheet" href="unifont.css?v=20261211150313">
+ <link rel="stylesheet" href="opt.css?v=20261211150313">
+-  <link rel="stylesheet" href="menubar.css?v=20261211150313">
++  <link rel="stylesheet" href="menubar.css?v=20261211182000">
+ <link rel="stylesheet" href="special.css?v=20261211150313">
+ <link rel="stylesheet" href="choice.css?v=20261211150313">
+ </head>
+@@ -374,7 +374,7 @@
+ <script src="wt-perfcfg.js?v=20261211150313"></script>
+ <script src="wt-fade.js?v=20261211150313"></script>
+ <script src="wt-update.js?v=20261211150313"></script>
+-<script src="wt-audio.js?v=20261211150313"></script>
++<script src="wt-audio.js?v=20261211182000"></script>
+ <script src="wt-sprite.js?v=20261211150313"></script>
+ <script src="wt-hotreload.js?v=20261211150313"></script>
+ <script src="wt-voice.js?v=20261211150313"></script>
+@@ -415,7 +415,7 @@
+ <script src="zoom.js?v=20261211150313"></script>
+ <script src="debug.js?v=20261211150313"></script>
+ <script src="scale.js?v=20261211150313"></script>
+-<script src="menubar.js?v=20261211150313"></script>
++<script src="menubar.js?v=20261211182000"></script>
+   <script src="mb-cast.js?v=20261211150313"></script>
+ <script src="asset-wizard.js?v=20261211150313"></script>
+ <script src="cleanup.js?v=20261211150313"></script>
+diff --git a/program/src/ui/menubar.css b/program/src/ui/menubar.css
+index 25073d1..ed89b74 100644
+--- a/program/src/ui/menubar.css
++++ b/program/src/ui/menubar.css
+@@ -62,6 +62,8 @@
+   -webkit-app-region: no-drag;
+ }
+ .mbItem.open .mbMenu { display: block; }
++/* BGM 曲库列表比较长：限高、可滚 */
++.mbMenu.mbBgmMenu { max-height: 70vh; overflow-y: auto; }
+ 
+ .mbMenu .mi-row {
+   padding: 5px 26px 5px 28px;
+diff --git a/program/src/ui/menubar.js b/program/src/ui/menubar.js
+index e5dda6f..6b328d0 100644
+--- a/program/src/ui/menubar.js
++++ b/program/src/ui/menubar.js
+@@ -369,6 +369,55 @@
+   }
+ 
+ 
++  /* ================= 顶部菜单：BGM（选当前播放的曲子） ================= */
++  function bgmCatalog() {
++    var C = {};
++    try { C = (window.App && window.App.catalogGet) ? window.App.catalogGet() : {}; } catch (e) {}
++    return (C && C.bgm) || [];
++  }
++
++  function refreshBgmMenu(menu) {
++    menu.innerHTML = "";
++    var list = bgmCatalog();
++    if (!list.length) {
++      menu.appendChild(el("div", "mi-row", "曲库加载中…"));
++      return;
++    }
++    var now = {};
++    try { now = (WA2.audio && WA2.audio.nowPlaying) ? WA2.audio.nowPlaying() : {}; } catch (e) {}
++    var curFile = now.file || "";
++    list.forEach(function (it) {
++      var name = it.name || it.file || "";
++      var row = el("div", "mi-row", name);
++      if (curFile && it.file && curFile.indexOf(it.file) >= 0) row.classList.add("checked");
++      row.addEventListener("click", function (ev) {
++        ev.stopPropagation();
++        try { if (WA2.audio && WA2.audio.setBgm) WA2.audio.setBgm(it.name || it.file, 700); } catch (e) {}
++        closeAll();
++        try { if (window.__toast) window.__toast("BGM：" + name, 1500); } catch (e) {}
++      });
++      menu.appendChild(row);
++    });
++  }
++
++  function makeBgmMenu() {
++    var item = el("div", "mbItem", "BGM");
++    var menu = el("div", "mbMenu mbBgmMenu");
++    item.appendChild(menu);
++    item.addEventListener("click", function (ev) {
++      ev.stopPropagation();
++      var wasOpen = item.classList.contains("open");
++      closeAll();
++      if (!wasOpen) {
++        refreshBgmMenu(menu);
++        item.classList.add("open");
++        document.body.classList.add("mbOpen");
++      }
++    });
++    return item;
++  }
++
++
+   /* 选择分支数量：写进 prefs（后端落盘 prefs.json），选项条下次打开就用新值。
+      设置模块的入口是 `window.App.setPref`（它会同时写 localStorage、POST /api/prefs、
+      派发 app:prefs 事件）；**没有 `WA2.prefs`**。以前先试 `WA2.prefs.setPref`，
+@@ -440,6 +489,7 @@
+         } }
+     ]));
+     bar.appendChild(makeSceneMenu());
++    bar.appendChild(makeBgmMenu());
+     bar.appendChild(makeMenu("系统", [
+       /* 电子小说逐句匹配调试面板（立绘 / 参考音频 / 名字标注） */
+       { label: "电子小说匹配面板", action: function () {
+diff --git a/program/src/ui/wt-audio.js b/program/src/ui/wt-audio.js
+index ca15a89..3cb62b3 100644
+--- a/program/src/ui/wt-audio.js
++++ b/program/src/ui/wt-audio.js
+@@ -119,6 +119,14 @@
+     try { bgm.pause(); } catch (e) {}
+   }
+ 
++  /* 现在实际在放哪首（给标题栏 BGM 菜单显示当前项用） */
++  function nowPlaying() {
++    var src = "";
++    try { src = bgm.currentSrc || bgm.src || ""; } catch (e) {}
++    var file = src ? src.split("/").pop().split("?")[0] : "";
++    return { name: state.current || "", file: file, src: src };
++  }
++
+   /* ---------- 音频设备变化（#7）----------
+      拔耳机 / 切蓝牙之后，正在播的 <audio> 还挂在已经不存在的设备上，表现是
+      「进度在走、没声音」或者干脆停住。处理办法：
+@@ -219,7 +227,7 @@
+ 
+   /* 对外接口：函数从模块内部取，状态用 getter 暴露（见下面的 defineProperty） */
+   var _exp = {};
+-  var _names = ["applyVolume", "bgmSrc", "bgmVolume", "catalog", "pauseBgm", "playSE", "prefs", "setBgm", "voiceVolume",
++  var _names = ["applyVolume", "bgmSrc", "bgmVolume", "catalog", "nowPlaying", "pauseBgm", "playSE", "prefs", "setBgm", "voiceVolume",
+                 "suspendForDevice", "rebuildAfterDevice", "onDeviceChange"];
+   for (var _i = 0; _i < _names.length; _i++) {
+     try { var _f = eval(_names[_i]); if (typeof _f === "function") { _exp[_names[_i]] = _f; window[_names[_i]] = _f; } } catch (e) {}
+@@ -240,7 +248,7 @@
+   } catch (e) {}
+   WA2.register("audio", _exp);
+   /* __export_all__ */
+-  ["applyVolume", "bgmSrc", "bgmVolume", "catalog", "pauseBgm", "playSE", "prefs", "setBgm", "voiceVolume", "DEV", "BGM_KEY", "P", "SE_BASE", "WA2", "_exp", "_names", "a", "b", "bgm", "bv", "fadeIn", "fadeOut", "from", "id", "item", "key", "m", "master", "seCache", "src", "state", "to", "v", "vol"].forEach(function (n) {
++  ["applyVolume", "bgmSrc", "bgmVolume", "catalog", "nowPlaying", "pauseBgm", "playSE", "prefs", "setBgm", "voiceVolume", "DEV", "BGM_KEY", "P", "SE_BASE", "WA2", "_exp", "_names", "a", "b", "bgm", "bv", "fadeIn", "fadeOut", "from", "id", "item", "key", "m", "master", "seCache", "src", "state", "to", "v", "vol"].forEach(function (n) {
+     try { var v = eval(n); if (v !== undefined) { window[n] = v; } } catch (e) {}
+   });
+ })();
+diff --git a/program/src/version.py b/program/src/version.py
+index e80da9d..530f1c2 100644
+--- a/program/src/version.py
++++ b/program/src/version.py
+@@ -1,7 +1,7 @@
+ # -*- coding: utf-8 -*-
+ """版本号与更新检查的常量（发布时改这里 + 仓库根目录 version.json）。"""
+ 
+-VERSION = "2026-12-11.5"                     # 本机版本：YYYY-MM-DD.N
++VERSION = "2026-12-11.6"                     # 本机版本：YYYY-MM-DD.N
+ # 发布时**必须**和仓库根 version.json 一起改（tools/test_update.py 会验一致性）。
+ # 2026-11-22.1 那次只写了更新日志、没 bump 这两个文件，结果远端 version.json 一直停在
+ # 2026-11-10.1，所有老客户端最多只能「看到」11.10 —— 用户实测反馈的「只弹到 11.10」。
