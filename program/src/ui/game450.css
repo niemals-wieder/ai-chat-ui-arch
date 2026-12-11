@@ -698,6 +698,8 @@ body.autoOn #autoHud #autoOnLabel { display: block; }
 body.storyOn #inputBar { display:none; }
 /* 剧本自己的立绘层（wt-storyfx 动态插的 #storyFx）显示时，聊天用的单张立绘别碍事 */
 body.storyOn #spriteWrap { display:none; }
+/* 退出剧本回标题：聊天立绘要藏住（restore()/交叉淡化会在标题淡入时把它又 show 出来） */
+body.storyExit #spriteWrap { display:none; }
 
 /* ---- 电子小说逐句匹配调试面板（wt-storydbg.js）---- */
 #storyDbgPanel {

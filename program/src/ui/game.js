@@ -264,6 +264,8 @@ window.__reloadSprites = function () {
 function showScreen(id) {
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
   $(id).classList.add("active");
+  /* 进对话画面时解除「退出剧本后临时藏聊天立绘」的状态 */
+  if (id === "gameScreen") document.body.classList.remove("storyExit");
 }
 
 /* ---------- GDI 字体渲染(复刻游戏原生方案) ---------- */

@@ -157,6 +157,18 @@
     window.__storyPrevBgm = "";
     try { if (window.setBgm) window.setBgm(_prev, 600); } catch (e) {}
     try { document.body.classList.remove("storyOn"); } catch (e) {}
+    /* 退出剧本回标题：聊天立绘可能被 replay.stop() 的 restore() 还原出来，
+       标题淡入那 0.5 秒会闪一下；用 storyExit 先把它藏住，下次进 gameScreen 再解除。 */
+    try { document.body.classList.add("storyExit"); } catch (e) {}
+    /* 退出剧本回标题：把聊天用的单张立绘也收掉。
+       replay.stop() 的 restore() 会把进剧本前的小春立绘还原出来，标题页淡入那 0.5 秒里
+       会看到立绘闪一下（用户 2026-12-12 报「ESC 退出还出现小春立绘」）。 */
+    try {
+      var _sp = document.getElementById("sprite");
+      if (_sp) { _sp.classList.remove("show"); _sp.removeAttribute("src"); }
+      var _sg = document.getElementById("spriteGhost");
+      if (_sg) { _sg.style.opacity = "0"; _sg.removeAttribute("src"); }
+    } catch (e) {}
     window.__storyLines = null;
     /* 回想的行是切换数据源重建的：退出时让它按真 history 重来一遍 */
     try { if (WA2.backlog && WA2.backlog.rebuildBacklog) WA2.backlog.rebuildBacklog(); } catch (e) {}

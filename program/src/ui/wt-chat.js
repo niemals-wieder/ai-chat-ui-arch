@@ -171,8 +171,12 @@
         _rendered = true;
         /* 导入剧本的逐句演出（背景/立绘/CG/BGM）和文字、语音同一刻应用：
            以前在 replay.step() 里先换立绘、文字却要等语音合成完才出，看起来就是
-           「立绘先跳、文本后到」，不同步（用户 2026-12-03 报）。 */
-        try { if (d && d.fx && WA2.storyfx && WA2.storyfx.apply) WA2.storyfx.apply(d.fx); } catch (e) {}
+           「立绘先跳、文本后到」，不同步（用户 2026-12-03 报）。
+           已经按 ESC 退出剧本（storyOn 被移除）后，迟到的这一帧不要再画到标题画面上。 */
+        try {
+          if (d && d.fx && WA2.storyfx && WA2.storyfx.apply &&
+              document.body.classList.contains("storyOn")) WA2.storyfx.apply(d.fx);
+        } catch (e) {}
         try {
           const _want = window.__lockOutfit ? "" : (window.__nextOutfit || "");
           /* 被「锁定场景/锁定服装」挡住时要说一声 —— 否则表现就是「场景和立绘不自动切换」，

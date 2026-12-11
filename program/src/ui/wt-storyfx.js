@@ -28,6 +28,10 @@
   function ensureLayers() {
     var st = stage();
     if (!st) return null;
+    var bg2 = $("bgLayer2") || $("bgLayer");
+    /* 必须插进 #gameScreen（背景层的父节点）里，插在背景后面、文字/工具栏前面；
+       以前拿 #stage 当父节点判断，条件不成立就 append 到 #stage 最末尾 → 立绘跑到 UI 最上层。 */
+    var host = (bg2 && bg2.parentNode) || $("gameScreen") || st;
     var box = $("storyFx");
     if (!box) {
       box = document.createElement("div");
@@ -44,10 +48,11 @@
                          "opacity:0;transition:opacity .35s;";
       box.appendChild(sp);
       box.appendChild(cg);
-      /* 插在 #bgLayer2 后面：DOM 顺序在 spriteWrap / msgWrap 之前，天然压在背景上、字幕下 */
-      var bg2 = $("bgLayer2") || $("bgLayer");
-      if (bg2 && bg2.parentNode === st) st.insertBefore(box, bg2.nextSibling);
-      else st.appendChild(box);
+      if (bg2) host.insertBefore(box, bg2.nextSibling);
+      else host.appendChild(box);
+    } else if (box.parentNode !== host) {
+      /* 旧版本可能已经把它 append 到 #stage 顶层了：挪回 #gameScreen 里 */
+      host.insertBefore(box, bg2 ? bg2.nextSibling : null);
     }
     return box;
   }
