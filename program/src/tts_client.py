@@ -2026,17 +2026,13 @@ def _name_pairs():
 
 
 def _has_pause_mark(text):
-    """这句里有没有**必须切段才停得住**的停顿：只认「结巴读点」。
+    """这句里有没有结巴/重复读点（「そ、そう」）：这种要 cut5 切段才停得住。
 
-    2026-12-03 修（用户报「现在语音比 11 月差好多，没有抑扬顿挫、没感情了」）：
-    12-02 那次为了让「……老、老公大人」有停顿，把「…」也算成停顿标记 ——
-    但语料里 96% 的台词都带「…」（和纱 save 40：2300 句里 2206 句），
-    结果几乎所有句子都走 cut5 + 0.28 秒切段：一句话被剁成几段、
-    每段单独合成、段间塞静音，句子级的语调弧线全没了 —— 听起来就是平、没感情。
-    现在只把「结巴/重复的读点」（_smooth_ja 保留下来的「、」）当停顿标记，
-    省略号交回模型自己处理（模型本来就会在…处停）；普通句子回到 11 月的 cut5/0.15。
+    普通读点（「はい、そう」）不返回 True —— 2026-12-11 起读点保留，
+    短句走 cut0，交给模型自己停。2026-12-03 曾把省略号/普通读点也算停顿，
+    结果几乎所有句子都被 cut5+0.28 剁碎、语调变平，所以这里只认重复读点。
     """
-    return bool(text and "、" in text)
+    return bool(text and re.search(r"(.)[、，,](?=\1)", text))
 
 
 def sanitize_ja(text):
@@ -2053,31 +2049,24 @@ def sanitize_ja(text):
 
 
 def _smooth_ja(text):
-    """日语朗读前的「去读点」清理（2026-11-24 用户报「一句词一段词地吐」）。
+    """日语朗读前的清理：保留读点，只收敛空白 / 连续标点。
 
-    模型写的日语几乎每个词后面都带「、」（"宝物、ね。……そう、呼べるのは、まだ、先の話だろ"），
-    GPT-SoVITS 把「、」当停顿、cut5 又会按标点切段 —— 于是一句话被切成十几个碎片，
-    每段之间还插 fragment_interval 的静音，听起来就是"一顿一顿地吐词"。
-    实测同一句（32 字）：
-        原句 cut5  → 12.9 秒，11 段长停顿（共 5.6 秒）
-        去读点 cut5 → 6.3 秒，3 段停顿（共 1.2 秒）
-    所以合成前把**词间读点**去掉；句末「。！？」和「……」留着（那是句间停顿，正常）。
-
-    2026-12-02 补充：结巴 / 重复里的「、」是**真停顿**（读点前后同一个字，例如「そ、そう」），
-    不能一起去 —— 去了就变成"老老公"，用户报「这种句子中间本来应该有停顿，结果完全没有」。
-    这里只保留「读点前后是同一个字」的那种（重复/结巴），其余词间读点照旧去掉。
+    2026-11-24 曾把词间读点全删（当时报「一句词一段词地吐」），
+    但 2026-12-11 用户报「标点后面没停顿，最起码逗号该停一下」——
+    读点删了，模型自然也不会在逗号处停。现在保留「、」（中文逗号统一成「、」），
+    短句合成走 cut0 让模型自己停；只有结巴重复读点才 cut5 切段。
     """
     if not text:
         return text
     text = sanitize_ja(text)
-    # 1) 先给「停顿型读点」打保护标记：前面一个字和后面一个字相同（老、老 / だ、だ）
-    s = re.sub(r"(.)[、，,](?=\1)", lambda m: m.group(1) + "\u0001", text)
-    # 2) 其余词间读点去掉（2026-11-24 的"一顿一顿"就是它们造成的）
-    s = s.replace("、", "").replace("，", "").replace(",", "")
-    # 3) 标记还原成读点，让模型在这里停
-    s = s.replace("\u0001", "、")
+    # 2026-12-11：以前这里把词间读点全删了，结果「、」处完全不停
+    # （用户报「标点符号后面没停顿，最起码逗号该停一下」）。现在读点保留，
+    # 短句交给模型自己停；只做空白 / 连续标点收敛，避免又变成一顿一顿。
+    s = text.replace("，", "、").replace(",", "、")
     # 连续句子标点收敛（"。。。！"→"。"），别让模型在那里拖长
     s = re.sub(r"[。．!?！？]{2,}", lambda m: m.group(0)[0], s)
+    # 连续读点收敛（"、、"→"、"），别让模型在这里停两次
+    s = re.sub(r"[、]{2,}", "、", s)
     # 日文里的空格会让模型断词，去掉（换行也同样处理）
     s = re.sub(r"[ \t\r\n]+", "", s)
     return s
@@ -2160,7 +2149,7 @@ def _synthesize_inner(text, lang, timeout, emo, port=0, ref_override=""):
     global _last_err, _ready, _LAST_CACHE_KEY
     if lang == "ja":
         text = normalize_ja_names(text)
-        text = _smooth_ja(text)          # 去词间读点：不然一句被切成十几段（见函数注释）
+        text = _smooth_ja(text)          # 保留读点：逗号处要停，见函数注释
     if emo in ("calm", "soft", "neutral", "calm(平静)", "soft(温柔)", ""):
         if _looks_like_moan(text):
             emo = "气喘吁吁"
@@ -2275,15 +2264,15 @@ def _synthesize_inner(text, lang, timeout, emo, port=0, ref_override=""):
                 "top_k": prm["top_k"],
                 "top_p": prm["top_p"],
                 "temperature": prm["temperature"],
-                # 短句整句合成：cut5 会把「〜して、〜」从词中间切开，被切断的实词会丢。
-                # 2026-11-24：日语已经在上游去掉词间读点（_smooth_ja），这里只剩句末标点，
-                # 用 cut5 按句子切、再配 0.15 的句间停顿，比原来 0.3 的一顿一顿更连贯。
-                # 2026-12-02：省略号 / 保留下来的结巴读点要切段才会真的停（cut0 会连读）。
+                # 2026-12-11：读点保留后，短句用 cut0 让模型在「、」处自然停；
+                # 长句只在句末切（cut3），避免又回到「按逗号切成一顿一顿」。
+                # 结巴/重复读点仍用 cut5 切段，切段才停得住。
                 "text_split_method": (
                     "cut5" if (lang == "ja" and _has_pause_mark(text))
-                    else ("cut5" if (lang == "ja" and re.search(r"[。！？]", text))
-                          else ("cut0" if len(text) <= 40 else "cut5"))),
-                # 句间静音：省略号/结巴停顿给长一点（0.28s），普通句间 0.15 保持连贯
+                    else ("cut3" if (lang == "ja" and len(text) > 70 and re.search(r"[。！？]", text))
+                          else ("cut5" if (lang == "ja" and len(text) > 120)
+                                else ("cut5" if (lang != "ja" and len(text) > 40) else "cut0")))),
+                # 句间静音：结巴停顿给长一点（0.28s），普通句间 0.15 保持连贯
                 "fragment_interval": (0.28 if (lang == "ja" and _has_pause_mark(text)) else 0.15),
                 "batch_size": 1,
                 "speed_factor": prm["speed_factor"],

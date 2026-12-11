@@ -290,7 +290,7 @@ def main():
     stutter = TC._smooth_ja("……そ、そうだよ")
     wordy = TC._smooth_ja("宝物、ね。……そう、呼べるのは、まだ、先の話だろ")
     check("结巴读点保留", stutter == "……そ、そうだよ", stutter)
-    check("词间读点照旧去掉", wordy == "宝物ね。……そう呼べるのはまだ先の話だろ", wordy)
+    check("词间读点保留", wordy == "宝物、ね。……そう、呼べるのは、まだ、先の話だろ", wordy)
     check("结巴保留读点算停顿标记",
           TC._has_pause_mark("……そ、そう") and not TC._has_pause_mark("今日はいい天気ですね"))
     # 2026-12-03：省略号不再算停顿标记（否则 96% 带「…」的台词都会被 cut5/0.28 剁碎，语调变平）
@@ -336,6 +336,37 @@ def main():
     check("送进模型的文本保留结巴读点",
           "そ、そ" in (_q.get("text") or [""])[0], _q.get("text"))
     shutil.rmtree(d7, ignore_errors=True)
+
+    print("[14.5] 普通逗号句不强制切段（cut0，交给模型自己停）")
+    d75 = tempfile.mkdtemp(prefix="wa2_comma_")
+    TC._TTS_CACHE_DIR = d75
+    captured2 = {}
+    real_ready5, real_ensure5, real_post5 = TC._ready, TC._ensure_char_model, TC._post
+    real_peak5, real_pick5 = getattr(TC, "_wav_peak", None), TC.pick_ref
+    TC._ready = True
+    TC._ensure_char_model = lambda: True
+    TC._wav_peak = lambda b: 10000
+    TC.pick_ref = lambda emo, target=None: (os.path.join(d75, "ref.wav"), "")
+
+    def fake_post5(url, timeout=None, port=0):
+        captured2["url"] = url
+        return b"FAKE"
+
+    TC._post = fake_post5
+    try:
+        TC._synthesize_inner("はい、そうですね。", "ja", 3000, "calm", port=0)
+    finally:
+        TC._ready, TC._ensure_char_model, TC._post = real_ready5, real_ensure5, real_post5
+        if real_peak5 is not None:
+            TC._wav_peak = real_peak5
+        TC.pick_ref = real_pick5
+    from urllib.parse import urlparse as _up5, parse_qs as _pq5
+    _q5 = _pq5(_up5(captured2.get("url", "")).query) if captured2.get("url") else {}
+    check("逗号句 text_split_method=cut0",
+          (_q5.get("text_split_method") or [""])[0] == "cut0", _q5.get("text_split_method"))
+    check("送进模型的文本保留逗号",
+          "、" in (_q5.get("text") or [""])[0], _q5.get("text"))
+    shutil.rmtree(d75, ignore_errors=True)
 
     print("[13] 默认读音表：角色没有 pronunciation.json 也要读对名字")
     TC._NAME_CACHE = {"path": "", "mtime": 0, "pairs": []}

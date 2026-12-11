@@ -62,20 +62,26 @@ def main():
     CAPTURED.clear()
     TC.synthesize(long_text, "ja", emo="气喘吁吁")
     q = CAPTURED.get("q") or {}
-    # 去读点后长度才是判定依据（这句去完读点只剩 30 多字 → cut0 整句合成，语调最自然）
-    check("去掉读点后 ≤40 字、又没有句末标点的句子用 cut0",
+    # 保留读点后，短句一律 cut0 交给模型自己停（2026-12-11「逗号不停顿」修复）
+    check("≤70 字且没有结巴读点的句子用 cut0",
           (q.get("text_split_method") or [""])[0] == "cut0",
           (len((q.get("text") or [""])[0]), q.get("text_split_method")))
     CAPTURED.clear()
     TC.synthesize("これは、テスト。もう、いいのか。", "ja", emo="calm")
     q = CAPTURED.get("q") or {}
-    check("有「。」的句子用 cut5（按句切）",
-          (q.get("text_split_method") or [""])[0] == "cut5",
+    check("有「。」的短句也用 cut0（不再按逗号切碎）",
+          (q.get("text_split_method") or [""])[0] == "cut0",
           (q.get("text_split_method"), q.get("text")))
-    check("句间停顿收紧到 0.15s", (q.get("fragment_interval") or [""])[0] == "0.15",
+    check("句间停顿 0.15s", (q.get("fragment_interval") or [""])[0] == "0.15",
           q.get("fragment_interval"))
-    check("发出去的文本已去掉词间读点",
-          "、" not in (q.get("text") or [""])[0], (q.get("text") or [""])[0])
+    check("发出去的文本保留读点",
+          "、" in (q.get("text") or [""])[0], (q.get("text") or [""])[0])
+    CAPTURED.clear()
+    TC.synthesize("これは、テストです。" * 9, "ja", emo="calm")
+    q = CAPTURED.get("q") or {}
+    check(">70 字且带句末标点用 cut3（只在句末切）",
+          (q.get("text_split_method") or [""])[0] == "cut3",
+          (len((q.get("text") or [""])[0]), q.get("text_split_method")))
 
     print("[3] 情绪参数表覆盖公开提示词里的全部标签")
     for _emo in ("calm", "soft", "毒舌", "撒娇", "哭腔", "调侃吐槽", "问句",
