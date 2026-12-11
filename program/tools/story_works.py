@@ -225,18 +225,26 @@ def build_assets(works, force, quiet=False):
 QUOTE_HEADS = ("「", "『")
 
 
-def fx_of(ln, prev, assets):
-    """这一行需要的演出字段（只给变化的部分）"""
+def fx_of(ln, prev, assets, next_bg=""):
+    """这一行需要的演出字段（只给变化的部分）
+
+    next_bg：这一行之后第一张真实背景（跳过 b000000~b000003 黑图）。
+    黑图是换场淡出用的占位，不是场景本身；有后续真实背景时直接切过去，
+    否则会一直卡在上一张（用户 2026-12-12 报「存档 100 那段一直停在蛋糕店」）。
+    """
     fx = {}
     bg = (ln.get("bg") or {}).get("file")
     if bg:
         url = "assets/story/bg/" + bg.lower()[:-4] + ".webp"
-        # b000000~b000003 = 引擎的「纯黑」占位图（四个时间变体全是全 0 黑图），
-        # 电子小说里多是换场淡出用的，不是真实场景。用户 2026-12-03 报「背景时不时变纯黑」：
-        # 有上一张背景时就保持，不要洗黑；只有整段第一张背景就是黑（前面什么都没有）才用它。
+        # b000000~b000003 = 引擎的「纯黑」占位图（四个时间变体全是全 0 黑图）。
+        # 以前是「有上一张背景就保持」，结果换场前的黑屏一长就停在旧场景；
+        # 现在优先用后面第一张真实背景，没有后续背景才退回保持上一张。
         _fn = url.rsplit("/", 1)[-1]
         if re.match(r"^b00000[0-9]\.webp$", _fn) and prev.get("bg"):
-            url = ""
+            if next_bg and prev.get("bg") != next_bg:
+                url = next_bg
+            else:
+                url = ""
         if url and prev.get("bg") != url:
             fx["bg"] = url
     # 没有 bg 的行（换场景的第一句 / 缺图）**保持上一张背景**：
@@ -278,6 +286,17 @@ def fx_of(ln, prev, assets):
 
 def build_story(wid, doc, assets):
     lines = doc["lines"]
+    # 每行后面第一张真实背景（跳过硬编码的纯黑占位 b000000~b000003），
+    # 用来在黑屏过渡时直接切到下一个场景，避免卡在旧背景。
+    next_bg = [""] * len(lines)
+    _nxt = ""
+    for _i in range(len(lines) - 1, -1, -1):
+        next_bg[_i] = _nxt
+        _b = (lines[_i].get("bg") or {}).get("file")
+        if _b:
+            _fn = _b.lower()[:-4] + ".webp"
+            if not re.match(r"^b00000[0-9]\.webp$", _fn):
+                _nxt = "assets/story/bg/" + _fn
     manual_spk = story_speakers.load_speakers(wid)
     # 每个说话人固定一张解包立绘（电子小说没有立绘指令，按名字补）
     cast = {}
@@ -304,7 +323,7 @@ def build_story(wid, doc, assets):
         # 没有中文译文的行（补丁字符表乱码 / 翻译工程没覆盖的日文段）：整句跳过，
         # 演出并到下一句（否则那段背景/BGM 会丢）。2026-12-03 用户报「大段日文」就是这些行。
         if ln.get("drop") or not (ln.get("zh") or "").strip():
-            dfx = fx_of(ln, prev, assets)
+            dfx = fx_of(ln, prev, assets, next_bg[li])
             for _k in ("bg", "cg", "bgm", "novel"):
                 if _k in dfx:
                     pending[_k] = dfx[_k]
@@ -360,7 +379,7 @@ def build_story(wid, doc, assets):
             msg["zh"] = shown
             msg["orig"] = jp
         msg["emo"] = story_emotion.DEFAULT_EMOTION   # 占位；收齐后按上下文统一标注
-        fx = fx_of(ln, prev, assets)
+        fx = fx_of(ln, prev, assets, next_bg[li])
         if pending:                   # 前面跳过行的演出叠加到这一句
             fx = dict(pending, **fx)
             pending = {}
