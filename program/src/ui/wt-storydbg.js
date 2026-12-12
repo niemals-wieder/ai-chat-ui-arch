@@ -17,6 +17,7 @@
   var S = {
     stories: [], cur: "", st: null, msgs: [], line: 0,
     sprites: [], refs: null, char: "", auto: true, dirty: {},
+    sprChar: "",             /* 立绘筛选：""=全部，否则角色前缀（kaz/set/koh…） */
     open: false, saveTimer: null, pollTimer: null
   };
 
@@ -187,10 +188,11 @@
       '<button id="dbJump">跳到本句</button><span id="dbMsg" class="db-dim"></span></div>' +
       '<div id="dbLine" class="db-line"></div>' +
       '<div class="db-sec">立绘（解包 story/sprite）</div>' +
+      '<div id="dbSprChars" class="db-row"></div>' +
       '<div id="dbSpr"></div><div class="db-row"><button id="dbSprAdd">+ 加一张</button></div>' +
       '<div class="db-sec">语音参考音频</div>' +
       '<div class="db-row"><select id="dbRefG"></select><select id="dbRefF"></select>' +
-      '<button id="dbRefTest">试听</button></div>' +
+      '<button id="dbRefTest">试听</button><button id="dbSynth" title="用当前参考音频重新合成这句">合成</button></div>' +
       '<audio id="dbAudio" controls preload="none"></audio>' +
       '<div class="db-sec">名字标注</div>' +
       '<div class="db-row"><label>名字<input id="dbName" class="db-in"></label>' +
@@ -228,7 +230,8 @@
     };
     $("dbSprAdd").onclick = function () {
       var arr = effSprites(S.line).slice();
-      arr.push({ f: "assets/story/sprite/" + (S.sprites[0] || ""), x: 0, l: 0, a: 256, w: 0, h: 0 });
+      var pool = spritePool();
+      arr.push({ f: pool[0] || "", x: 0, l: 0, a: 256, w: 0, h: 0 });
       markLine(S.line, { sprites: arr });
       renderSprites();
     };
@@ -244,6 +247,7 @@
       $("dbAudio").src = "/api/storydbg/ref_audio?g=" + encodeURIComponent(g) + "&f=" + encodeURIComponent(f);
       try { $("dbAudio").play(); } catch (e) {}
     };
+    $("dbSynth").onclick = synthCurrent;
     $("dbName").onchange = function () {
       markLine(S.line, { speaker: this.value });
       loadRefsForLine();
@@ -349,6 +353,72 @@
       if ($("dbRefF") && parts[1]) $("dbRefF").value = parts[1];
     }
   }
+  /* 用当前选中的参考音频，主动重新合成当前句；不依赖回放引擎的自动刷新 */
+  function synthCurrent() {
+    var m = baseMsg(S.line) || {}, r = rec(S.line);
+    var txt = String(m.ja || m.orig || "").trim();
+    if (!txt) { toast("当前句没有日文语音文本"); return; }
+    var g = $("dbRefG") ? $("dbRefG").value : "";
+    var f = $("dbRefF") ? $("dbRefF").value : "";
+    var ref = (g && f) ? (g + "/" + f) : String(r.ref || "");
+    if (!ref) { toast("先在左边选一段参考音频"); return; }
+    var emo = String(m.emo || "calm").trim() || "calm";
+    var who = String((r.cid !== undefined ? r.cid : m.cid) || r.speaker || m.speaker || "").trim();
+    var q = "text=" + encodeURIComponent(txt) + "&lang=ja&emotion=" + encodeURIComponent(emo) +
+            "&ref=" + encodeURIComponent(ref) + "&_=" + Date.now();
+    if (who) q += "&char=" + encodeURIComponent(who);
+    try { if (WA2.voice && WA2.voice.stopSpeak) WA2.voice.stopSpeak(); } catch (e) {}
+    setMsg("正在用当前参考合成…");
+    var a = new Audio("/api/tts?" + q);
+    a.onerror = function () { setMsg("合成失败（看日志）"); toast("合成失败", 2200); };
+    a.onplaying = function () { setMsg("已用当前参考重新合成 " + nowStr()); };
+    a.play().catch(function () { setMsg("浏览器阻止播放，再点一次"); });
+  }
+
+  /* ---------------- 立绘角色筛选 ---------------- */
+  var SPR_CN = {
+    kaz: "和纱", set: "雪菜", har: "春希", tak: "武也", ioo: "依绪", tom: "朋",
+    you: "曜子", koh: "小春", izu: "千晶", mar: "麻理", miy: "美代子",
+    mam: "雪菜母亲", oto: "孝宏", mat: "松冈", ham: "滨田", suz: "铃木",
+    kiz: "木崎", aco: "可南子", hon: "早坂", mih: "美穗子", say: "菜都美"
+  };
+  function sprPrefix(f) {
+    var b = String(f || "").split("/").pop().toLowerCase();
+    var m = b.match(/^([a-z]{3})\d{6}/);
+    return m ? m[1] : "";
+  }
+  function sprCharName(pre) { return SPR_CN[pre] || ("未识别_" + pre); }
+  function spritePool() {
+    if (!S.sprChar) return S.sprites;
+    var a = S.sprites.filter(function (f) { return sprPrefix(f) === S.sprChar; });
+    return a.length ? a : S.sprites;
+  }
+  function renderSpriteChars() {
+    var box = $("dbSprChars");
+    if (!box) return;
+    var cnt = {};
+    (S.sprites || []).forEach(function (f) {
+      var p = sprPrefix(f);
+      if (p) cnt[p] = (cnt[p] || 0) + 1;
+    });
+    var order = Object.keys(cnt).sort(function (a, b) {
+      var na = SPR_CN[a] ? 0 : 1, nb = SPR_CN[b] ? 0 : 1;
+      return (na - nb) || (cnt[b] - cnt[a]) || (a < b ? -1 : 1);
+    });
+    var h = '<button data-spc=""' + (S.sprChar ? "" : ' class="on"') + '>全部（' + (S.sprites || []).length + '）</button>';
+    order.forEach(function (p) {
+      h += '<button data-spc="' + esc(p) + '"' + (S.sprChar === p ? ' class="on"' : '') + '>' +
+           esc(sprCharName(p)) + '（' + cnt[p] + '）</button>';
+    });
+    box.innerHTML = h;
+    [].forEach.call(box.querySelectorAll("button"), function (b) {
+      b.onclick = function () {
+        S.sprChar = b.getAttribute("data-spc") || "";
+        renderSpriteChars();
+        renderSprites();
+      };
+    });
+  }
 
   /* ---------------- 渲染 ---------------- */
   function renderAll() {
@@ -367,6 +437,7 @@
       "<div>" + esc(zh.slice(0, 120)) + "</div>";
   }
   function renderSprites() {
+    renderSpriteChars();
     var box = $("dbSpr");
     var arr = effSprites(S.line);
     box.innerHTML = "";
@@ -375,7 +446,9 @@
       row.className = "db-spr";
       var base = String(s.f || "").split("/").pop();
       var sel = document.createElement("select");
-      sel.innerHTML = S.sprites.map(function (f) {
+      var pool = spritePool();
+      if (s.f && pool.indexOf(s.f) < 0) pool = [s.f].concat(pool);
+      sel.innerHTML = pool.map(function (f) {
         var n = f.split("/").pop();
         return '<option value="' + esc(f) + '"' + (f === s.f ? " selected" : "") + '>' + esc(n) + '</option>';
       }).join("");

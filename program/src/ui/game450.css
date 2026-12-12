@@ -733,6 +733,9 @@ body.storyExit #spriteWrap { display:none; }
   padding: 1px 7px; cursor: pointer; font-size: 12px;
 }
 #storyDbgPanel button:hover { background: #23525a; }
+#storyDbgPanel #dbSprChars { max-height: 74px; overflow-y: auto; }
+#storyDbgPanel #dbSprChars button { padding: 1px 5px; font-size: 11px; }
+#storyDbgPanel #dbSprChars button.on { background: #2f6f68; border-color: #57b3a5; color: #fff; }
 #storyDbgPanel .db-spr { display: flex; align-items: center; gap: 4px; margin: 3px 0; }
 #storyDbgPanel .db-thumb { width: 34px; height: 34px; object-fit: contain; background: #000; border: 1px solid #2f555e; }
 #storyDbgPanel audio { width: 100%; height: 26px; margin: 3px 0; }
