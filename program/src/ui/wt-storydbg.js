@@ -257,8 +257,13 @@
     $("dbRefTest").onclick = function () {
       var g = $("dbRefG").value, f = $("dbRefF").value;
       if (!g || !f) return;
-      $("dbAudio").src = "/api/storydbg/ref_audio?g=" + encodeURIComponent(g) + "&f=" + encodeURIComponent(f);
-      try { $("dbAudio").play(); } catch (e) {}
+      /* 参考列表是按当前句说话人列的，试听也必须去这个角色的 voice/ 里找 */
+      var q = "/api/storydbg/ref_audio?g=" + encodeURIComponent(g) +
+              "&f=" + encodeURIComponent(f) +
+              (S.char ? ("&char=" + encodeURIComponent(S.char)) : "");
+      var a = $("dbAudio");
+      a.src = q;
+      try { a.play(); } catch (e) {}
     };
     $("dbSynth").onclick = synthCurrent;
     $("dbName").onchange = function () {

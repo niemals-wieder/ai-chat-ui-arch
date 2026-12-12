@@ -44,7 +44,8 @@ class StoryDbgApi:
         if p == "/api/storydbg/ref_audio":
             g = (q.get("g") or [""])[0]
             f = (q.get("f") or [""])[0]
-            path, _txt = SD.resolve_ref(g + "/" + f)
+            char = (q.get("char") or [""])[0]
+            path, _txt = SD.resolve_ref(g + "/" + f, char)
             if not path:
                 return self._json({"ok": False, "error": "no ref"}, 404)
             try:
