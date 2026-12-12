@@ -190,6 +190,7 @@
       '<div class="db-sec">立绘（解包 story/sprite）</div>' +
       '<div id="dbSprChars" class="db-row"></div>' +
       '<div id="dbSpr"></div><div class="db-row"><button id="dbSprAdd">+ 加一张</button>' +
+      '<button id="dbSprClear" title="这一句显式清空立绘（空立绘）">清空立绘</button>' +
       '<button id="dbSprFix" title="把这一句所有立绘的 w/h 改回原始尺寸">修正尺寸</button></div>' +
       '<div class="db-sec">语音参考音频</div>' +
       '<div class="db-row"><select id="dbRefG"></select><select id="dbRefF"></select>' +
@@ -236,6 +237,11 @@
       var dim = spriteSize(f, 0, 0);
       arr.push({ f: f, x: 0, l: 0, a: 256, w: dim.w, h: dim.h });
       markLine(S.line, { sprites: arr });
+      renderSprites();
+    };
+    $("dbSprClear").onclick = function () {
+      /* 引擎是「有 sprites 指令才改画面」：必须显式写空数组，下一句才会把上一张清掉 */
+      markLine(S.line, { sprites: [] });
       renderSprites();
     };
     $("dbSprFix").onclick = function () {
