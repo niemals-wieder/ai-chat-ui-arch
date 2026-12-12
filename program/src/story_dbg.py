@@ -187,7 +187,11 @@ def _char_dir(char=""):
             names.append(str(nm))
         if isinstance(c, dict) and c.get("active"):
             act = str(c.get("id") or c.get("name") or "")
-    name = char if char in names else (act or (names[0] if names else "和纱"))
+    # 明确指定了角色时就用它：哪怕这个角色没有 voice 目录，也返回空列表，
+    # 不要退回到当前角色（否则匹配小春台词时列表里全是和纱的参考音频）。
+    if char:
+        return str(char), os.path.join(_root(), "characters", str(char))
+    name = act or (names[0] if names else "和纱")
     return name, os.path.join(_root(), "characters", name)
 
 

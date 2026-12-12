@@ -244,7 +244,10 @@
       $("dbAudio").src = "/api/storydbg/ref_audio?g=" + encodeURIComponent(g) + "&f=" + encodeURIComponent(f);
       try { $("dbAudio").play(); } catch (e) {}
     };
-    $("dbName").onchange = function () { markLine(S.line, { speaker: this.value }); };
+    $("dbName").onchange = function () {
+      markLine(S.line, { speaker: this.value });
+      loadRefsForLine();
+    };
     $("dbCid").onchange = function () { markLine(S.line, { cid: this.value }); };
     $("dbNarr").onchange = function () { markLine(S.line, { noName: !!this.checked }); };
   }
@@ -284,7 +287,7 @@
         return get("/api/storydbg/sprites").then(function (d) { S.sprites = (d && d.sprites) || []; });
       }
       return null;
-    }).then(function () { renderAll(); });
+    }).then(function () { renderAll(); loadRefsForLine(); });
   }
 
   function loadStoryMsgs(sid) {
@@ -301,6 +304,34 @@
       return '<option value="' + esc(x.group) + '">' + esc(x.group) + '（' + x.files.length + '）</option>';
     }).join("");
     fillRefFiles();
+  }
+  /* 参考音频按「当前句说话人」列：匹配小春的句子就列小春的参考，
+     不能再固定用设置里当前角色的 voice 目录。 */
+  var _refCache = {};       // 角色名 -> groups
+  var _refToken = 0;
+  function speakerAt(i) {
+    var r = rec(i);
+    if (r.speaker !== undefined) return String(r.speaker || "").trim();
+    var m = baseMsg(i) || {};
+    return String(m.speaker || "").trim();
+  }
+  function applyRefs(charName, groups) {
+    S.char = charName;
+    S.refs = groups || [];
+    fillRefGroups();
+    renderRef();
+  }
+  function loadRefsForLine() {
+    var spk = speakerAt(S.line);
+    if (!spk) return;                       // 旁白/未标注：保持当前列表
+    if (_refCache[spk]) { applyRefs(spk, _refCache[spk]); return; }
+    var tok = ++_refToken;
+    get("/api/storydbg/refs?char=" + encodeURIComponent(spk)).then(function (d) {
+      if (tok !== _refToken) return;
+      var groups = (d && d.groups) || [];
+      _refCache[spk] = groups;
+      applyRefs(spk, groups);
+    }).catch(function () {});
   }
   function fillRefFiles() {
     var g = $("dbRefG") ? $("dbRefG").value : "";
@@ -408,6 +439,7 @@
     S.line = i;
     saveProgress(i);
     renderAll();
+    loadRefsForLine();
     /* 已经在放这篇：原地 seek（BGM 继续、画面不重进）；还没进这篇才走 __playStoryAt 进回放 */
     if (replayingThis()) {
       try { WA2.replay.seek(i); } catch (e) {}
@@ -427,6 +459,7 @@
             S.line = idx;
             saveProgress(idx);
             renderAll();
+            loadRefsForLine();
           }
         }
       }

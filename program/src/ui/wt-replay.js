@@ -156,8 +156,10 @@
       bg: String(m.bg || ""),
       outfit: String(m.outfit || ""),
       bgm: String(m.bgm || ""),
-      /* 导入剧本里「有台词但原作没给说话人」的行：显示「」但不挂名字牌 */
-      noName: !!m.noName,
+      /* 导入剧本里「有台词但原作没给说话人」的行：显示「」但不挂名字牌。
+         没有 speaker 的台词必须标 noName，否则渲染层会退回当前角色名
+         （用户 2026-12-12 报「匹配时名字变成设置里的角色名」）。 */
+      noName: (m.noName !== undefined) ? !!m.noName : (!m.narr && !m.speaker),
       /* 逐句演出：不在 step() 里先改画面，交给渲染层在「文字/语音真的出现」那一刻应用 */
       fx: m.fx || null
     };
