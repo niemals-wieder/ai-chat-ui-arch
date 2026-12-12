@@ -158,7 +158,15 @@
   position: absolute; left: 250px; right: 18px; top: 11.5px;
   width: auto; height: 15px;
   overflow: hidden; pointer-events: none; white-space: nowrap;
-  /* 两端渐隐蒙版常驻：不滚动的时候也保留；外端不透明度 0 → 向内 16px 到 100 */
+  /* 尾端（右端）渐隐常驻：不滚动时也保留，外端 0 → 向内 16px 到 100；
+     左端不常驻，只在真正滚动时出现。 */
+  -webkit-mask-image: linear-gradient(to right,
+      #000 0, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(to right,
+      #000 0, #000 calc(100% - 16px), transparent 100%);
+}
+/* 滚动时左右两端都渐隐 */
+#saveScreen .saveSlot.marquee .storytitle {
   -webkit-mask-image: linear-gradient(to right,
       transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
   mask-image: linear-gradient(to right,
