@@ -183,12 +183,6 @@ html, body {
 #novelMenu .pagemenu button img, #vdMenu .pagemenu button img {
   display:block; height:21.5px; width:auto;
 }
-/* T0100 里「继续游戏」这一条本身没有其它按钮那种深色描边，白字显得特别亮；
-   补一层暗描边，和系统设置/返回的观感一致（用户 2026-12-12 问）。 */
-#mainMenu button[data-act="continue"] img,
-#novelMenu .pagemenu button[data-act="continue"] img {
-  filter: drop-shadow(0 0 1px rgba(8,24,38,.95)) drop-shadow(0 0 1px rgba(8,24,38,.7));
-}
 #novelMenu .pagemenu button .on, #vdMenu .pagemenu button .on {
   display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
 }
