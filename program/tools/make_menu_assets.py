@@ -225,6 +225,38 @@ def save_pair(off, on, name):
     on.save(os.path.join(OUT, name + "_on.png"))
 
 
+def save_n8_with_sub(im):
+    """n8「歌を忘れた偶像」下面还有原作小字 アイドル（ruby）。
+    主标题按其它标题同样的墨迹大小生成，再在下面拼上小字；返回新增高度由 CSS 补偿。"""
+    outs = []
+    for hover in (False, True):
+        x0, x1 = (im.width // 2, im.width) if hover else (0, im.width // 2)
+        main_src = im.crop((x0, 401, x1, 431))
+        mbb = main_src.split()[3].point(lambda v: 255 if v > 8 else 0).getbbox()
+        if not mbb:
+            continue
+        main = align_ink(main_src.crop(mbb))
+        sub_src = im.crop((x0, 431, x1, 441))
+        sbb = sub_src.split()[3].point(lambda v: 255 if v > 8 else 0).getbbox()
+        if not sbb:
+            continue
+        sub = sub_src.crop(sbb)
+        k = main.width / float(max(1, mbb[2] - mbb[0]))
+        sub = sub.resize((max(1, round(sub.width * k)), max(1, round(sub.height * k))),
+                         Image.LANCZOS)
+        top = 28
+        out = Image.new("RGBA", (main.width, top + sub.height), (0, 0, 0, 0))
+        out.alpha_composite(main, (0, 0))
+        sx = int(round((sbb[0] - mbb[0]) * k))
+        sx = max(0, min(main.width - sub.width, sx))
+        out.alpha_composite(sub, (sx, top))
+        outs.append(out)
+    if len(outs) == 2:
+        off, on = same_size(outs[0], outs[1])
+        save_pair(off, on, "n8")
+        print("  %-8s %-10s %s（含副标题）" % ("n8", "10/0", off.size))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="只检查依赖/选源，不写文件")
@@ -255,6 +287,11 @@ def main():
             off, on = same_size(off, on)
             save_pair(off, on, name)
             print("  %-8s %-10s %s" % (name, str(row), off.size))
+        # n8 的主标题下面还有原作小字「アイドル」：单独合成，主标题大小不变
+        try:
+            save_n8_with_sub(im)
+        except Exception as e:
+            print("  n8 副标题合成失败：", e)
         print("已写入", OUT)
         return 0
 

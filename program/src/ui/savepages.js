@@ -224,9 +224,14 @@
       } else {
         syncTitleOverflow(el);
       }
+      /* n8 的标题图下面带一行小字 アイドル：这一格标题区往下加高，其它标题不受影响 */
+      var _hasSub = /(^|\/)n8\.png$/i.test(asset);
+      ti.classList.toggle("has-sub", _hasSub);
+      el.classList.toggle("has-sub", _hasSub);
     } else if (ti) {
       stopMarquee(el);
       ti.remove();
+      el.classList.remove("has-sub");
     }
   }
 

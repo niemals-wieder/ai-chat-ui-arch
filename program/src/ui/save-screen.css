@@ -158,15 +158,18 @@
   position: absolute; left: 250px; right: 18px; top: 11.5px;
   width: auto; height: 15px;
   overflow: hidden; pointer-events: none; white-space: nowrap;
-}
-/* 循环滚动时左右两端做渐隐蒙版：外端不透明度 0 → 向内 16px 渐变到 100。
-   短标题（不滚）不加，免得把首尾字切淡。 */
-#saveScreen .saveSlot .storytitle.loopable {
+  /* 两端渐隐：外端不透明度 0 → 向内 16px 渐变到 100。
+     滚动的时候是淡入淡出；不滚的短标题也保留同样的边缘蒙版。 */
   -webkit-mask-image: linear-gradient(to right,
       transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
   mask-image: linear-gradient(to right,
       transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
 }
+/* n8 主标题下面还有一行小字 アイドル：只给这一格加高，其它标题的滚动区域不动；
+   首句那行往下让一点，给小字留位置。 */
+#saveScreen .saveSlot .storytitle.has-sub { height: 18px; }
+#saveScreen .saveSlot .storytitle.has-sub img { height: 18px; }
+#saveScreen .saveSlot.has-sub .sent { top: 30.5px; }
 #saveScreen .saveSlot .storytitleTrack {
   display: flex; align-items: flex-start;
   will-change: transform;

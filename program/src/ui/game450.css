@@ -143,6 +143,9 @@ html, body {
 #novelMenu .col button img, #vdMenu .col button img { display:block; height:15px; width:auto; }
 /* 电子小说页标题比原来放大一点（用户 2026-12-12） */
 #novelMenu .col button img { height:16px; }
+/* n8 这张图下面还合成了一行原作小字 アイドル：按主标题 16px 反推整张图的高度，
+   主标题和其它标题一样大，小字完整露出。 */
+#novelMenu .col button[data-story="n8"] img { height:19.2px; }
 #novelMenu .col button .on, #vdMenu .col button .on {
   display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
 }
