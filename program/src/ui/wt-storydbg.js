@@ -39,7 +39,14 @@
 
   /* ---------------- 状态 / 覆盖 ---------------- */
   function linesOf(st) { return (st && st.lines) || {}; }
-  function rec(i) { return linesOf(S.st)[String(i)] || {}; }
+  /* 自动记录关闭时，改动先放在 S.dirty 里；读当前句也要把待保存的合并进来，
+     否则刚选完参考音频，renderRef() 会拿旧的（空）值把下拉框又清掉。 */
+  function rec(i) {
+    var r = linesOf(S.st)[String(i)] || {};
+    var d = S.dirty[i];
+    if (d) r = Object.assign({}, r, d);
+    return r;
+  }
   function baseMsg(i) { return S.msgs[i] || {}; }
   function effSprites(i) {
     var r = rec(i);
