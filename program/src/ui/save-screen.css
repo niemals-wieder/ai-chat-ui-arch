@@ -158,10 +158,7 @@
   position: absolute; left: 250px; right: 18px; top: 11.5px;
   width: auto; height: 15px;
   overflow: hidden; pointer-events: none; white-space: nowrap;
-}
-/* 两端渐隐只在标题**真的滚动时**（悬停槽位、.marquee）出现；
-   没选中/没滚动时蒙版完全透明，保持原图原样。 */
-#saveScreen .saveSlot.marquee .storytitle {
+  /* 两端渐隐蒙版常驻：不滚动的时候也保留；外端不透明度 0 → 向内 16px 到 100 */
   -webkit-mask-image: linear-gradient(to right,
       transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
   mask-image: linear-gradient(to right,
