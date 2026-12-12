@@ -85,7 +85,7 @@
   }
   /* 改了当前句：面板只重画受影响的部分（不重建整块面板，避免闪），
      回放里的当前句也立刻重画（不重载剧本、不动 BGM） */
-  function applyChange(i, patch) {
+  function applyChange(i, patch, opts) {
     try {
       if (patch && patch.sprites !== undefined) renderSprites();
       if (patch && (patch.speaker !== undefined || patch.cid !== undefined || patch.noName !== undefined)) {
@@ -95,9 +95,9 @@
       renderLine();
     } catch (e) {}
     if (!replayingThis()) return;
-    try { WA2.replay.patchLine(i, patch); } catch (e) {}
+    try { WA2.replay.patchLine(i, patch, opts); } catch (e) {}
   }
-  function markLine(i, patch) {
+  function markLine(i, patch, opts) {
     if (!S.cur) return;
     if (S.st && S.st.finalized) { toast("这篇已固定，先「解锁」再改", 2200); return; }
     if (S.auto) {
@@ -108,13 +108,13 @@
           Object.keys(patch).forEach(function (k) { r[k] = patch[k]; });
           S.st.lines[String(i)] = r;
           setMsg("已自动保存 " + nowStr());
-          applyChange(i, patch);
+          applyChange(i, patch, opts);
         } else { setMsg("保存失败：" + ((d && d.error) || "?")); }
       }).catch(function (e) { setMsg("保存失败：" + e); });
     } else {
       S.dirty[i] = Object.assign(S.dirty[i] || {}, patch);
       setMsg("待保存（自动记录已关）");
-      applyChange(i, patch);
+      applyChange(i, patch, opts);
     }
   }
   function saveDirty() {
@@ -228,7 +228,8 @@
     $("dbRefG").onchange = function () { fillRefFiles(); };
     $("dbRefF").onchange = function () {
       var g = $("dbRefG").value, f = $("dbRefF").value;
-      markLine(S.line, { ref: g && f ? (g + "/" + f) : "" });
+      /* 换了参考音频：让当前句立即用新参考重新合成、重新播放 */
+      markLine(S.line, { ref: g && f ? (g + "/" + f) : "" }, { voice: true });
     };
     $("dbRefTest").onclick = function () {
       var g = $("dbRefG").value, f = $("dbRefF").value;

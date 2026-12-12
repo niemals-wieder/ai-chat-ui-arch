@@ -627,7 +627,7 @@
 
   /* 面板改了当前句的覆盖（立绘 / 名字 / 参考音频）：
      把补丁写进回放用的剧本快照，并立刻重画当前句，不用重新载入剧本。 */
-  function patchLine(idx, patch) {
+  function patchLine(idx, patch, opts) {
     if (!state.active || !state.storyLines || !patch) return false;
     var m = state.storyLines[idx];
     if (!m) return false;
@@ -650,7 +650,8 @@
     try { if (WA2.storyfx && WA2.storyfx.seek) WA2.storyfx.seek(state.storyLines, state.idx, true); } catch (e) {}
     var cur = state.idx;
     state.idx = cur - 1;
-    return step({ instant: true, mute: true });
+    /* 参考音频改动要重合成语音，所以 mute:false；其它改动保持 mute，避免每改一个字就重念一遍 */
+    return step({ instant: true, mute: !(opts && opts.voice) });
   }
 
   /* ---------- 事件：只在重演中接管（capture，早于 wt-nav / wt-auto） ---------- */
