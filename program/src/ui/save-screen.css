@@ -159,6 +159,14 @@
   width: auto; height: 15px;
   overflow: hidden; pointer-events: none; white-space: nowrap;
 }
+/* 循环滚动时左右两端做渐隐蒙版：外端不透明度 0 → 向内 16px 渐变到 100。
+   短标题（不滚）不加，免得把首尾字切淡。 */
+#saveScreen .saveSlot .storytitle.loopable {
+  -webkit-mask-image: linear-gradient(to right,
+      transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(to right,
+      transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+}
 #saveScreen .saveSlot .storytitleTrack {
   display: flex; align-items: flex-start;
   will-change: transform;

@@ -127,7 +127,9 @@ html, body {
    （logo 元素 50.4~255.5，实心到 ≈196，这里 top:226）开始，不压 logo。 */
 #novelMenu, #vdMenu { position:absolute; z-index:5; left:0; right:0; top:226px; }
 #novelMenu { display:none; }
-#novelMenu .cols { display:grid; grid-template-columns:296px 296px; padding-left:116px; }
+/* 用户 2026-12-12：9 部标题整体上移一点，并稍微放大；只动标题列，底部菜单列保持原位 */
+#novelMenu .cols { display:grid; grid-template-columns:296px 296px; padding-left:116px;
+  transform:translateY(-32px); }
 #novelMenu .col { display:flex; flex-direction:column; align-items:center; gap:8px; }
 #vdMenu { display:none; flex-direction:column; align-items:center; }
 #vdMenu .col { display:flex; flex-direction:column; align-items:center; gap:4.5px; }
@@ -139,6 +141,8 @@ html, body {
   transition:transform .18s;
 }
 #novelMenu .col button img, #vdMenu .col button img { display:block; height:15px; width:auto; }
+/* 电子小说页标题比原来放大一点（用户 2026-12-12） */
+#novelMenu .col button img { height:16px; }
 #novelMenu .col button .on, #vdMenu .col button .on {
   display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
 }
@@ -175,6 +179,12 @@ html, body {
 }
 #novelMenu .pagemenu button img, #vdMenu .pagemenu button img {
   display:block; height:21.5px; width:auto;
+}
+/* T0100 里「继续游戏」这一条本身没有其它按钮那种深色描边，白字显得特别亮；
+   补一层暗描边，和系统设置/返回的观感一致（用户 2026-12-12 问）。 */
+#mainMenu button[data-act="continue"] img,
+#novelMenu .pagemenu button[data-act="continue"] img {
+  filter: drop-shadow(0 0 1px rgba(8,24,38,.95)) drop-shadow(0 0 1px rgba(8,24,38,.7));
 }
 #novelMenu .pagemenu button .on, #vdMenu .pagemenu button .on {
   display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
