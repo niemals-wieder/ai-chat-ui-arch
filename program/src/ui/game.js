@@ -531,8 +531,8 @@ document.addEventListener("wheel", function (e) {
   if (!(e.deltaY < 0)) return;                                      /* 只认上滑 */
   if (backlogOpen) return;
   if (document.body.classList.contains("uiHidden")) return;
-  /* 调试面板里滚日志不该弹回想 */
-  if (e.target && e.target.closest && e.target.closest("#dbgPanel")) return;
+  /* 调试面板 / 匹配面板里滚动不该穿透去弹回想 */
+  if (e.target && e.target.closest && e.target.closest("#dbgPanel, #storyDbgPanel")) return;
   var gs = $("gameScreen");
   if (!gs || !gs.classList.contains("active")) return;              /* 只在对话界面 */
   if (window.__isScreenOpen && window.__isScreenOpen()) return;     /* 浮层开着不抢 */
