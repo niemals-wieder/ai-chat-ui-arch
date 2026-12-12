@@ -1,0 +1,1951 @@
+diff --git a/README.md b/README.md
+index 2d8bc25..5edc3a4 100644
+--- a/README.md
++++ b/README.md
+@@ -28,6 +28,18 @@
+ > **非官方、非商业、个人技术验证项目。**
+ > 本仓库**只包含源代码与文档**：不含任何游戏ui和美术资源。
+ 
++## 2026-12-12更新（2026-12-12.1：电子小说匹配面板完善 + 标题页修复）
++
++- **电子小说匹配面板**：参考音频按当前句说话人列、名字不再回落当前角色；新增「合成」主动重合成、
++  「试听」按说话人解析；改参考后回想重放不再放旧语音。
++- **立绘**：池子扩到全部 1304 张并用原始尺寸源文件；新增角色筛选、原始尺寸修正、清空立绘（空立绘）。
++- **标题页**：「歌を忘れた偶像」补上原作小字「アイドル」；菜单标题上移放大、存档槽标题渐隐蒙版按需显示。
++- 其它：7100 姓名/立绘/小春语音修复、TTS 逗号停顿、场景 CG 第三批、黑屏过渡、立绘层修正、
++  移除 Mini AfterStory（保留原游戏演出）。
++- 自测 `run_smoke.py` **73/73**；`arch_map --check` 通过。
++- 完整日志见 [other/docs/更新日志_2026-12-12_14-47-55.md](other/docs/更新日志_2026-12-12_14-47-55.md)，
++  补丁见 [other/docs/patches/2026-12-12_14-47-55_更新补丁.patch](other/docs/patches/2026-12-12_14-47-55_更新补丁.patch)（基线 `b7c4560`）。
++
+ ## 2026-12-11更新（2026-12-11.6：标题栏 BGM 切换）
+ 
+ - **标题栏 BGM 菜单**：在「场景 / 服装」右侧新增 **BGM** 按钮，列出曲库全部曲目，
+diff --git a/other/docs/场景CG系统.md b/other/docs/场景CG系统.md
+index 84051af..aa93ebe 100644
+--- a/other/docs/场景CG系统.md
++++ b/other/docs/场景CG系统.md
+@@ -20,8 +20,8 @@ program/res/assets/cg/
+ 
+ `res/assets/` 整个不进仓库（`.gitignore` 已排除），换机器要重新导一次。
+ 
+-当前这批：**182 张，1280×720，webp q=90，平均 104KB，合计 18.4MB**。
+-（2026-11-02 首批 119 张 → 2026-11-21 第二批 63 张，整理进度见文末「整理进度」）
++当前这批：**221 张，1280×720，webp q=90，平均 106KB，合计 22.9MB**。
++（2026-11-02 首批 119 张 → 2026-11-21 第二批 63 张 → 2026-12-11 第三批 39 张，整理进度见文末「整理进度」）
+ 用 webp 不用 png 的原因：同样的画质 png 平均 1MB，119 张就是 120MB；
+ WebView2 就是 Chromium，webp 原生支持，`mimetypes` 也给 `image/webp`。
+ 
+@@ -197,7 +197,7 @@ check 里读 `getComputedStyle(bgLayer).backgroundImage` 和 `window.__curBg.nat
+ - 天空图只有 5 张，且 `天空` 这种泛称会挑到 `夜晚天空`（排序靠前）。要准确请说全名。
+ - 立绘服装仍按 `OUTFIT_BY_SCENE`（旧枚举）走，新 CG 场景不会自动换衣服；
+   换衣服还是靠模型输出 `<outfit>`。
+-- 待办：特别模式里加一个「场景预览」页，能翻看这 182 张图并手动指定当前场景。
++- 待办：特别模式里加一个「场景预览」页，能翻看这 221 张图并手动指定当前场景。
+ 
+ 
+ ## 整理进度
+@@ -208,8 +208,9 @@ check 里读 `getComputedStyle(bgLayer).backgroundImage` 和 `window.__curBg.nat
+ |---|---|---|---|---|
+ | 2026-11-02 | 首批 | 119 | —（当时没记） | 咖啡厅 / 教室 / 街道 / 和纱家别墅 等 |
+ | 2026-11-21 | 新加入cg | 63 | **b204803** | 公司系列、家庭餐厅、自己的公寓、隔壁和纱的公寓、商场、广播室、演出舞台等 |
++| 2026-12-11 | 新加入cg（第三批） | 39 | **b207902** | 列车/车站系列、巷子、明西埠头公园、音乐厅、豪华酒店、斯特拉斯堡、大阪、麻理公寓、雪菜公寓等 |
+ 
+-**当前标记：整理进度到 `b204803`**。下一批从这里往后接着整理。
++**当前标记：整理进度到 `b207902`**。下一批从 `b207903` 往后接着整理。
+ 
+-- 第二批导入后总共 **182 张 / 67 个地点**（`res/assets/cg/index.json` 里的 `items` / `places`）。
++- 三批导入后总共 **221 张 / 91 个地点**（`res/assets/cg/index.json` 里的 `items` / `places`）。
+ - 编号只是**整理进度的书签**：`index.json` 里存的是「文件名标签」，不含 pak 编号。
+diff --git a/other/docs/更新日志_2026-12-12_14-47-55.md b/other/docs/更新日志_2026-12-12_14-47-55.md
+new file mode 100644
+index 0000000..148c0da
+--- /dev/null
++++ b/other/docs/更新日志_2026-12-12_14-47-55.md
+@@ -0,0 +1,40 @@
++# 更新日志 2026-12-12（2026-12-12.1）
++
++## 标题页 / 电子小说菜单
++
++- **「歌を忘れた偶像」标题补全**：主标题下方的原作小字「アイドル」不再被裁掉；主标题按其它小说标题同样大小显示，副标题按原图相对位置完整露出。
++- 电子小说菜单标题列整体上移 **32px** 并稍微放大（主标题 15→16px），底部「继续游戏 / 系统设置 / 返回」保持原位。
++- 存档槽标题：
++  - 小说标题两端渐隐蒙版恢复：**右端常驻**，滚动时左右两端都渐隐；
++  - n8 标题在存档槽里单独加高，让副标题也能显示，其它标题的高度和滚动不受影响。
++- 回退「继续游戏」按钮的暗描边，主页和电子小说页恢复原图观感。
++
++## 电子小说匹配面板
++
++- 参考音频改为**按当前句说话人**列：匹配小春的句子就列小春的参考，切到别的说话人列表跟着换；没有 voice 目录的说话人显示空列表，不再回落当前角色。
++- 名字/说话人不再回落到设置里的当前角色：没有 speaker 的台词按 `noName` 处理，不挂名字牌。
++- 参考音频旁新增 **「合成」** 按钮：用当前选中的参考音频立即重新合成并试听当前句，不依赖自动刷新。
++- 自动记录关闭时，选完参考音频不再被旧值清空；点保存后切走再切回，参考栏能正确还原。
++- 回想重放改用**当前剧本行的参考音频**，有参考时不再走旧缓存 key；「试听」也按当前说话人解析参考文件，不再找不到文件。
++- 立绘：
++  - 立绘池扩到全部 **1304 张**，源文件改为原始尺寸（不再是 420px 预览图）；
++  - 上方新增角色筛选按钮（全部 / 和纱 / 雪菜 / 小春 / 千晶 / 麻理 等），点角色只列该角色立绘；
++  - 新增「修正尺寸」：按原始 TGA 尺寸表修正当前句立绘的 `w/h`，解决放进去过大/过糊；
++  - 新增「清空立绘」：给当前句写空数组 `sprites: []`，显式产生空立绘，不再沿用上一句。
++- 面板内滚动不再穿透弹出回想界面。
++
++## 电子小说 / 语音 / 场景
++
++- 电子小说 7100：龙套姓名改真实姓名并接回对应立绘，姓名统一中文，恢复小春语音。
++- 小春参考音频：补齐 txt/侧车，分类目录接入情绪组；调侃吐槽用「抱怨」、说教归「毒舌」，calm 去掉说教味，撒娇/哭腔不再回落 calm。
++- TTS 保留读点，修复逗号处不停顿。
++- 场景 CG 第三批整理：保留改名，匹配认复合地点，家庭餐厅等不再跳错门口。
++- 电子小说黑屏过渡直接切到下一个真实背景，不再卡在旧场景。
++- 剧本立绘夹层修正：不再压到 UI 最上层，退出剧本不闪聊天立绘。
++- 移除搬进电子小说回放的 Mini AfterStory / 追加剧情，保留原游戏完整演出。
++- 新增人物立绘预览页：按角色整理并生成按钮切换。
++
++## 验证
++
++- `run_smoke.py` **73/73**；`arch_map --check` 通过；`check_split.py` 151 处。
++- 本版补丁：[`other/docs/patches/2026-12-12_14-47-55_更新补丁.patch`](patches/2026-12-12_14-47-55_更新补丁.patch)（基线 `b7c4560`）。
+diff --git a/other/docs/架构/映射表.md b/other/docs/架构/映射表.md
+index b042a47..0d383b6 100644
+--- a/other/docs/架构/映射表.md
++++ b/other/docs/架构/映射表.md
+@@ -14,7 +14,7 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/game.js` | 560 | 对话演出：请求/解析/打字机/立绘/回想/音量 | __endIntro, __history, __loadOpeningLine, bgSrc, bgmVolume, finish | <script 全局> | — |
++| `src/ui/game.js` | 562 | 对话演出：请求/解析/打字机/立绘/回想/音量 | __endIntro, __history, __loadOpeningLine, bgSrc, bgmVolume, finish | <script 全局> | — |
+ 
+ ## 一级 · 前端/标题栏
+ 
+@@ -56,7 +56,7 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/wt-backlog.js` | 398 | 对话历史与回想（WA2.backlog） | __rebuildBacklog, __ttsReplayWarned, _setRowIcon, addHistory, setRowHighlight, setVoiceOnLast | <script 全局> | — |
++| `src/ui/wt-backlog.js` | 418 | 对话历史与回想（WA2.backlog） | __rebuildBacklog, __ttsReplayWarned, _setRowIcon, addHistory, setRowHighlight, setVoiceOnLast | <script 全局> | — |
+ 
+ ## 二级 · 前端/壳
+ 
+@@ -75,7 +75,7 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/savepages.js` | 587 | 存档网格/缩略图/页签 | __renderSaveSlots, __renderSaveSlotsNow, __savePage, dateHTML, numHTML, slotEls | <script 全局> | — |
++| `src/ui/savepages.js` | 592 | 存档网格/缩略图/页签 | __renderSaveSlots, __renderSaveSlotsNow, __savePage, dateHTML, numHTML, slotEls | <script 全局> | — |
+ | `src/ui/savetabs4.js` | 69 | 存档页签资源 | __savePage, __saveTabsPaint, __setSavePage, activeImg, boxEl, hoverImg | <script 全局> | — |
+ | `src/ui/wt-session.js` | 448 | 存读档与缩略图（WA2.session） | __activeCharId, __history, __loadSession, applyHistory, lastAssistant, restoreChoices | <script 全局> | — |
+ 
+@@ -83,7 +83,7 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/wt-chat.js` | 603 | 发送与分析回复（WA2.chat） | __lastEmo, __nextOutfit, __nextScene, __voiceRef, resetPending, restorePendingState | <script 全局> | — |
++| `src/ui/wt-chat.js` | 608 | 发送与分析回复（WA2.chat） | __lastEmo, __nextOutfit, __nextScene, __voiceRef, resetPending, restorePendingState | <script 全局> | — |
+ 
+ ## 二级 · 前端/导航
+ 
+@@ -189,14 +189,14 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/wt-voice.js` | 487 | TTS 播放与参考音频（WA2.voice） | __lastEmo, __lastVoiceReq, __speakJa, __voiceWarned, _cacheDel, _cacheGet | <script 全局> | — |
++| `src/ui/wt-voice.js` | 488 | TTS 播放与参考音频（WA2.voice） | __lastEmo, __lastVoiceReq, __speakJa, __voiceWarned, _cacheDel, _cacheGet | <script 全局> | — |
+ 
+ ## 二级 · 前端/调试
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+ | `src/ui/debug.js` | 234 | 调试面板 | __dbg, __dbgBuf, __dbgState, __openScreen, dur, log | <script 全局> | — |
+-| `src/ui/wt-storydbg.js` | 411 | 电子小说逐句匹配面板：立绘 / 参考音频 / 名字标注，逐句自动记录（WA2.storyDbg） | __openStoryDbg, __storyDbgFetchApply, __storyDbgOK, esc, get, post | <script 全局> | — |
++| `src/ui/wt-storydbg.js` | 606 | 电子小说逐句匹配面板：立绘 / 参考音频 / 名字标注，逐句自动记录（WA2.storyDbg） | __openStoryDbg, __storyDbgFetchApply, __storyDbgOK, esc, get, post | <script 全局> | — |
+ 
+ ## 二级 · 前端/费用
+ 
+@@ -220,15 +220,15 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/wt-replay.js` | 724 | 存档内剧情重演：单步/自动/快进/语音预热（WA2.replay）；也支持外部剧本列表（startWith） | __replay, cleanText, isTyping, lines, toast | <script 全局> | — |
+-| `src/ui/wt-story.js` | 185 | 导入剧本的固定式隐藏存档回放：菜单点条目 → 从头回放（P0） | __storyLines, __storyMenuAsset, __storyPrevBgm, __storyTitle, enterGame, play | <script 全局> | — |
+-| `src/ui/wt-storyfx.js` | 271 | 导入剧本的逐句演出层：背景 / 事件 CG / 立绘 / BGM / SE（WA2.storyfx） | applyBg, applySprites, ensureLayers, stage | <script 全局> | — |
++| `src/ui/wt-replay.js` | 777 | 存档内剧情重演：单步/自动/快进/语音预热（WA2.replay）；也支持外部剧本列表（startWith） | __replay, cleanText, isTyping, lines, toast | <script 全局> | — |
++| `src/ui/wt-story.js` | 198 | 导入剧本的固定式隐藏存档回放：菜单点条目 → 从头回放（P0） | __storyLines, __storyMenuAsset, __storyPrevBgm, __storyTitle, enterGame, play | <script 全局> | — |
++| `src/ui/wt-storyfx.js` | 284 | 导入剧本的逐句演出层：背景 / 事件 CG / 立绘 / BGM / SE（WA2.storyfx） | applyBg, applySprites, ensureLayers, stage | <script 全局> | — |
+ 
+ ## 二级 · 前端/音频
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/sound.js` | 54 | SE/BGM 播放 | hit, se | <script 全局> | — |
++| `src/ui/sound.js` | 56 | SE/BGM 播放 | hit, se | <script 全局> | — |
+ | `src/ui/wt-audio.js` | 255 | BGM / SE / 语音音量（WA2.audio） | bgmSrc, bgmVolume, catalog, prefs | <script 全局> | — |
+ 
+ ## 二级 · 剧情
+@@ -239,14 +239,14 @@
+ | `src/director.py` | 118 | 导演骨架：幕/拍计划、导演提示词、占位拍（暂不接模型） | set_options, plan, stub_beats, status | cast, char_cards | — |
+ | `src/playqueue.py` | 104 | 播放队列（后端内存）：入队/取一条/清空/快照 | push, peek, pending, pop, clear, snapshot | scenelog | — |
+ | `src/scenelog.py` | 144 | 本场已播出的原话（环形缓冲）：角色和导演的「刚才发生的事」 | add, recent, rows_from, render, as_text, clear | — | actor, director_gen, playqueue |
+-| `src/story_dbg.py` | 250 | 电子小说逐句匹配调试数据：story_dbg/<id>.json（进度 / 覆盖 / 固定）、特殊槽 100 递减、立绘池 / 参考音频 | load, save, slot_map, list_state, update, progress | story_play | api_storydbg |
++| `src/story_dbg.py` | 265 | 电子小说逐句匹配调试数据：story_dbg/<id>.json（进度 / 覆盖 / 固定）、特殊槽 100 递减、立绘池 / 参考音频 | load, save, slot_map, list_state, update, progress | story_play | api_storydbg |
+ | `src/story_play.py` | 257 | 导入剧本 → 我们的存档格式（隐藏、不进存档列表）；解析 / 中译对齐 / 读写 | parse_script, build, load_story, list_stories | datadir | api_story, story_dbg |
+ 
+ ## 二级 · 场景
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/scene_cg.py` | 595 | 场景 CG 标签与匹配 | set_assets_dir, assets_dir, index_path, parse_name, catalog, weather_hint | — | api_chat, main |
++| `src/scene_cg.py` | 604 | 场景 CG 标签与匹配 | set_assets_dir, assets_dir, index_path, parse_name, catalog, weather_hint | — | api_chat, main |
+ 
+ ## 二级 · 字模
+ 
+@@ -267,7 +267,7 @@
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+ | `src/api_story.py` | 42 | /api/story/list、/api/story/load（导入剧本交给剧情重演回放） | StoryApi | story_play | main |
+-| `src/api_storydbg.py` | 75 | /api/storydbg/*：逐句匹配面板的后端（list/get/update/progress/finalize/sprites/refs/ref_audio） | StoryDbgApi | story_dbg | main |
++| `src/api_storydbg.py` | 77 | /api/storydbg/*：逐句匹配面板的后端（list/get/update/progress/finalize/sprites/refs/ref_audio） | StoryDbgApi | story_dbg | main |
+ 
+ ## 二级 · 接口/字模
+ 
+@@ -378,7 +378,7 @@
+ | `src/speaker.py` | 250 | 按角色 id 解析一切：卡 / 私有记忆 / 关系 / 模型 / 语音 / 立绘 | char_dir, name, card, memory, relations, relations_text | char_cards, characters | actor, cast |
+ | `src/special_cfg.py` | 132 | 角色名读写 | name_file, defaults, current, ensure, save, get_name | characters, memory | api_char, main |
+ | `src/special_files.py` | 415 | 特别模式导入/打开/立绘落盘 | char_dir, set_assets_dir, save_upload, set_default_paths, kind_dir, portrait_dir | characters | char_res, main |
+-| `src/tts_client.py` | 2409 | 语音合成与参考音频 | endpoint, is_remote, bind_host, refs_dir, load_refs, pick_ref | audio_gain, cache_io, char_res, datadir, diag | api_chat, api_modelcfg, api_tts, main |
++| `src/tts_client.py` | 2417 | 语音合成与参考音频 | endpoint, is_remote, bind_host, refs_dir, load_refs, pick_ref | audio_gain, cache_io, char_res, datadir, diag | api_chat, api_modelcfg, api_tts, main |
+ | `src/tts_prefetch.py` | 159 | 预合成：把接下来要播的一两句提前合成好，播到时命中缓存 | configure, enabled, kick, clear, drain, stats | — | — |
+ 
+ ## 二级 · 记忆
+@@ -436,11 +436,11 @@
+ 
+ | 文件 | 行数 | 建议 |
+ |---|---|---|
+-| `src/tts_client.py` | 2409 | 超过 800 行，必须拆 |
++| `src/tts_client.py` | 2417 | 超过 800 行，必须拆 |
+ | `src/main.py` | 2384 | 超过 800 行，必须拆 |
+ | `src/api_chat.py` | 818 | 超过 800 行，必须拆 |
++| `src/ui/wt-replay.js` | 777 | 超过 400 行，建议拆 |
+ | `src/memory.py` | 735 | 超过 400 行，建议拆 |
+ | `src/ui/menubar.js` | 734 | 超过 400 行，建议拆 |
+-| `src/ui/wt-replay.js` | 724 | 超过 400 行，建议拆 |
+ | `src/updater.py` | 627 | 超过 400 行，建议拆 |
+ | `src/characters.py` | 626 | 超过 400 行，建议拆 |
+diff --git a/program/src/api_storydbg.py b/program/src/api_storydbg.py
+index 4e5b5ee..bb28bde 100644
+--- a/program/src/api_storydbg.py
++++ b/program/src/api_storydbg.py
+@@ -35,7 +35,8 @@ class StoryDbgApi:
+             st["char"] = SD.ref_groups("")[0]
+             return self._json(st)
+         if p == "/api/storydbg/sprites":
+-            return self._json({"ok": True, "sprites": SD.sprite_files()})
++            return self._json({"ok": True, "sprites": SD.sprite_files(),
++                               "dims": SD.sprite_dims()})
+         if p == "/api/storydbg/refs":
+             char = (q.get("char") or [""])[0]
+             name, groups = SD.ref_groups(char)
+@@ -43,7 +44,8 @@ class StoryDbgApi:
+         if p == "/api/storydbg/ref_audio":
+             g = (q.get("g") or [""])[0]
+             f = (q.get("f") or [""])[0]
+-            path, _txt = SD.resolve_ref(g + "/" + f)
++            char = (q.get("char") or [""])[0]
++            path, _txt = SD.resolve_ref(g + "/" + f, char)
+             if not path:
+                 return self._json({"ok": False, "error": "no ref"}, 404)
+             try:
+diff --git a/program/src/scene_cg.py b/program/src/scene_cg.py
+index 4930ef8..6852269 100644
+--- a/program/src/scene_cg.py
++++ b/program/src/scene_cg.py
+@@ -505,10 +505,19 @@ def match(scene, prev="", time_hint="", weather_hint="", detail_hints=None):
+             pass
+ 
+     best_place, best_place_score = "", 0.0
++    # 地点名里已经并进去的位置词（「家庭餐厅入口处」）：模型说「家庭餐厅（入口处）」时
++    # 优先认这个复合地点，而不是餐厅内部。素材目录改了名，这里不用跟着改。
++    if not best_place:
++        for st in q["state"]:
++            cand = (q.get("place") or "") + st
++            if st in _SPECIAL_STATE_WORDS and cand in cat["places"]:
++                best_place, best_place_score = cand, 1.0
++                break
++
+     # 素材里**本来就有**这个地点时直接用，别让别名抢走：
+     # 新整理进来的「街道（白天）/（黑夜）」跟老的「街上」并存，
+     # 按相似度打分别名会先撞上「街上」，把新图全抢过去了（实测）。
+-    if q.get("place") in cat["places"]:
++    if not best_place and q.get("place") in cat["places"]:
+         best_place, best_place_score = q["place"], 1.0
+     for pl in ([] if best_place else cat["places"] + (cat["sky"] if sky_ok else [])):
+         sc = max(_place_score(a, pl) for a in aliases)
+diff --git a/program/src/story_dbg.py b/program/src/story_dbg.py
+index 3b94694..9404df5 100644
+--- a/program/src/story_dbg.py
++++ b/program/src/story_dbg.py
+@@ -173,6 +173,17 @@ def sprite_files():
+         return []
+ 
+ 
++def sprite_dims():
++    """立绘原始尺寸：预览 webp 是缩过的，播放器摆位要的是 1280x720 引擎坐标。"""
++    p = os.path.join(_assets_dir(), "story", "sprite_dims.json")
++    try:
++        with io.open(p, encoding="utf-8") as f:
++            d = json.load(f)
++        return d if isinstance(d, dict) else {}
++    except Exception:
++        return {}
++
++
+ def _char_dir(char=""):
+     import characters
+     try:
+@@ -187,7 +198,11 @@ def _char_dir(char=""):
+             names.append(str(nm))
+         if isinstance(c, dict) and c.get("active"):
+             act = str(c.get("id") or c.get("name") or "")
+-    name = char if char in names else (act or (names[0] if names else "和纱"))
++    # 明确指定了角色时就用它：哪怕这个角色没有 voice 目录，也返回空列表，
++    # 不要退回到当前角色（否则匹配小春台词时列表里全是和纱的参考音频）。
++    if char:
++        return str(char), os.path.join(_root(), "characters", str(char))
++    name = act or (names[0] if names else "和纱")
+     return name, os.path.join(_root(), "characters", name)
+ 
+ 
+diff --git a/program/src/tts_client.py b/program/src/tts_client.py
+index 8d34e7e..3205712 100644
+--- a/program/src/tts_client.py
++++ b/program/src/tts_client.py
+@@ -262,6 +262,25 @@ REF_GROUPS = {
+     "睡觉时的呼吸": ["睡觉时的呼吸"],
+ }
+ 
++# 2026-12-11：小春的参考音频是按语义整理的目录（叹气 / 温柔地安慰的语气 / …），
++# 这些名字不在模型的情绪词表里，按语义借到标准情绪组，否则永远选不到。
++_EXTRA_REF_DIRS = {
++    # calm 混一点日常抱怨的随意语气 +「认真」（小春的特色之一）
++    "calm": ["抱怨", "认真"],
++    "soft": ["温柔地安慰的语气"],
++    "毒舌": ["气势汹汹"],
++    "调侃吐槽": ["抱怨"],
++    "沉重": ["叹气"],
++    "紧张": ["着急", "底气不足的语气"],
++    "委屈巴巴": ["抱怨", "底气不足的语气"],
++    "哭腔": ["叹气", "底气不足的语气"],
++    "撒娇": ["温柔地安慰的语气", "嗯"],
++    "气喘吁吁": ["吸气声"],
++}
++for _emo, _dirs in _EXTRA_REF_DIRS.items():
++    REF_GROUPS.setdefault(_emo, []).extend(_dirs)
++del _emo, _dirs
++
+ # 别名：模型可能输出的近义词 → 上面的主情绪
+ EMOTION_ALIAS = {
+     "neutral": "calm", "平静": "calm", "冷静": "calm", "cold": "calm",
+@@ -2011,17 +2030,13 @@ def _name_pairs():
+ 
+ 
+ def _has_pause_mark(text):
+-    """这句里有没有**必须切段才停得住**的停顿：只认「结巴读点」。
+-
+-    2026-12-03 修（用户报「现在语音比 11 月差好多，没有抑扬顿挫、没感情了」）：
+-    12-02 那次为了让「……老、老公大人」有停顿，把「…」也算成停顿标记 ——
+-    但语料里 96% 的台词都带「…」（和纱 save 40：2300 句里 2206 句），
+-    结果几乎所有句子都走 cut5 + 0.28 秒切段：一句话被剁成几段、
+-    每段单独合成、段间塞静音，句子级的语调弧线全没了 —— 听起来就是平、没感情。
+-    现在只把「结巴/重复的读点」（_smooth_ja 保留下来的「、」）当停顿标记，
+-    省略号交回模型自己处理（模型本来就会在…处停）；普通句子回到 11 月的 cut5/0.15。
++    """这句里有没有结巴/重复读点（「そ、そう」）：这种要 cut5 切段才停得住。
++
++    普通读点（「はい、そう」）不返回 True —— 2026-12-11 起读点保留，
++    短句走 cut0，交给模型自己停。2026-12-03 曾把省略号/普通读点也算停顿，
++    结果几乎所有句子都被 cut5+0.28 剁碎、语调变平，所以这里只认重复读点。
+     """
+-    return bool(text and "、" in text)
++    return bool(text and re.search(r"(.)[、，,](?=\1)", text))
+ 
+ 
+ def sanitize_ja(text):
+@@ -2038,31 +2053,24 @@ def sanitize_ja(text):
+ 
+ 
+ def _smooth_ja(text):
+-    """日语朗读前的「去读点」清理（2026-11-24 用户报「一句词一段词地吐」）。
+-
+-    模型写的日语几乎每个词后面都带「、」（"宝物、ね。……そう、呼べるのは、まだ、先の話だろ"），
+-    GPT-SoVITS 把「、」当停顿、cut5 又会按标点切段 —— 于是一句话被切成十几个碎片，
+-    每段之间还插 fragment_interval 的静音，听起来就是"一顿一顿地吐词"。
+-    实测同一句（32 字）：
+-        原句 cut5  → 12.9 秒，11 段长停顿（共 5.6 秒）
+-        去读点 cut5 → 6.3 秒，3 段停顿（共 1.2 秒）
+-    所以合成前把**词间读点**去掉；句末「。！？」和「……」留着（那是句间停顿，正常）。
+-
+-    2026-12-02 补充：结巴 / 重复里的「、」是**真停顿**（读点前后同一个字，例如「そ、そう」），
+-    不能一起去 —— 去了就变成"老老公"，用户报「这种句子中间本来应该有停顿，结果完全没有」。
+-    这里只保留「读点前后是同一个字」的那种（重复/结巴），其余词间读点照旧去掉。
++    """日语朗读前的清理：保留读点，只收敛空白 / 连续标点。
++
++    2026-11-24 曾把词间读点全删（当时报「一句词一段词地吐」），
++    但 2026-12-11 用户报「标点后面没停顿，最起码逗号该停一下」——
++    读点删了，模型自然也不会在逗号处停。现在保留「、」（中文逗号统一成「、」），
++    短句合成走 cut0 让模型自己停；只有结巴重复读点才 cut5 切段。
+     """
+     if not text:
+         return text
+     text = sanitize_ja(text)
+-    # 1) 先给「停顿型读点」打保护标记：前面一个字和后面一个字相同（老、老 / だ、だ）
+-    s = re.sub(r"(.)[、，,](?=\1)", lambda m: m.group(1) + "\u0001", text)
+-    # 2) 其余词间读点去掉（2026-11-24 的"一顿一顿"就是它们造成的）
+-    s = s.replace("、", "").replace("，", "").replace(",", "")
+-    # 3) 标记还原成读点，让模型在这里停
+-    s = s.replace("\u0001", "、")
++    # 2026-12-11：以前这里把词间读点全删了，结果「、」处完全不停
++    # （用户报「标点符号后面没停顿，最起码逗号该停一下」）。现在读点保留，
++    # 短句交给模型自己停；只做空白 / 连续标点收敛，避免又变成一顿一顿。
++    s = text.replace("，", "、").replace(",", "、")
+     # 连续句子标点收敛（"。。。！"→"。"），别让模型在那里拖长
+     s = re.sub(r"[。．!?！？]{2,}", lambda m: m.group(0)[0], s)
++    # 连续读点收敛（"、、"→"、"），别让模型在这里停两次
++    s = re.sub(r"[、]{2,}", "、", s)
+     # 日文里的空格会让模型断词，去掉（换行也同样处理）
+     s = re.sub(r"[ \t\r\n]+", "", s)
+     return s
+@@ -2145,7 +2153,7 @@ def _synthesize_inner(text, lang, timeout, emo, port=0, ref_override=""):
+     global _last_err, _ready, _LAST_CACHE_KEY
+     if lang == "ja":
+         text = normalize_ja_names(text)
+-        text = _smooth_ja(text)          # 去词间读点：不然一句被切成十几段（见函数注释）
++        text = _smooth_ja(text)          # 保留读点：逗号处要停，见函数注释
+     if emo in ("calm", "soft", "neutral", "calm(平静)", "soft(温柔)", ""):
+         if _looks_like_moan(text):
+             emo = "气喘吁吁"
+@@ -2260,15 +2268,15 @@ def _synthesize_inner(text, lang, timeout, emo, port=0, ref_override=""):
+                 "top_k": prm["top_k"],
+                 "top_p": prm["top_p"],
+                 "temperature": prm["temperature"],
+-                # 短句整句合成：cut5 会把「〜して、〜」从词中间切开，被切断的实词会丢。
+-                # 2026-11-24：日语已经在上游去掉词间读点（_smooth_ja），这里只剩句末标点，
+-                # 用 cut5 按句子切、再配 0.15 的句间停顿，比原来 0.3 的一顿一顿更连贯。
+-                # 2026-12-02：省略号 / 保留下来的结巴读点要切段才会真的停（cut0 会连读）。
++                # 2026-12-11：读点保留后，短句用 cut0 让模型在「、」处自然停；
++                # 长句只在句末切（cut3），避免又回到「按逗号切成一顿一顿」。
++                # 结巴/重复读点仍用 cut5 切段，切段才停得住。
+                 "text_split_method": (
+                     "cut5" if (lang == "ja" and _has_pause_mark(text))
+-                    else ("cut5" if (lang == "ja" and re.search(r"[。！？]", text))
+-                          else ("cut0" if len(text) <= 40 else "cut5"))),
+-                # 句间静音：省略号/结巴停顿给长一点（0.28s），普通句间 0.15 保持连贯
++                    else ("cut3" if (lang == "ja" and len(text) > 70 and re.search(r"[。！？]", text))
++                          else ("cut5" if (lang == "ja" and len(text) > 120)
++                                else ("cut5" if (lang != "ja" and len(text) > 40) else "cut0")))),
++                # 句间静音：结巴停顿给长一点（0.28s），普通句间 0.15 保持连贯
+                 "fragment_interval": (0.28 if (lang == "ja" and _has_pause_mark(text)) else 0.15),
+                 "batch_size": 1,
+                 "speed_factor": prm["speed_factor"],
+diff --git a/program/src/ui/game.js b/program/src/ui/game.js
+index 50ce2d9..74756fb 100644
+--- a/program/src/ui/game.js
++++ b/program/src/ui/game.js
+@@ -264,6 +264,8 @@ window.__reloadSprites = function () {
+ function showScreen(id) {
+   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+   $(id).classList.add("active");
++  /* 进对话画面时解除「退出剧本后临时藏聊天立绘」的状态 */
++  if (id === "gameScreen") document.body.classList.remove("storyExit");
+ }
+ 
+ /* ---------- GDI 字体渲染(复刻游戏原生方案) ---------- */
+@@ -529,8 +531,8 @@ document.addEventListener("wheel", function (e) {
+   if (!(e.deltaY < 0)) return;                                      /* 只认上滑 */
+   if (backlogOpen) return;
+   if (document.body.classList.contains("uiHidden")) return;
+-  /* 调试面板里滚日志不该弹回想 */
+-  if (e.target && e.target.closest && e.target.closest("#dbgPanel")) return;
++  /* 调试面板 / 匹配面板里滚动不该穿透去弹回想 */
++  if (e.target && e.target.closest && e.target.closest("#dbgPanel, #storyDbgPanel")) return;
+   var gs = $("gameScreen");
+   if (!gs || !gs.classList.contains("active")) return;              /* 只在对话界面 */
+   if (window.__isScreenOpen && window.__isScreenOpen()) return;     /* 浮层开着不抢 */
+diff --git a/program/src/ui/game450.css b/program/src/ui/game450.css
+index f0579b9..f201e3d 100644
+--- a/program/src/ui/game450.css
++++ b/program/src/ui/game450.css
+@@ -127,7 +127,9 @@ html, body {
+    （logo 元素 50.4~255.5，实心到 ≈196，这里 top:226）开始，不压 logo。 */
+ #novelMenu, #vdMenu { position:absolute; z-index:5; left:0; right:0; top:226px; }
+ #novelMenu { display:none; }
+-#novelMenu .cols { display:grid; grid-template-columns:296px 296px; padding-left:116px; }
++/* 用户 2026-12-12：9 部标题整体上移一点，并稍微放大；只动标题列，底部菜单列保持原位 */
++#novelMenu .cols { display:grid; grid-template-columns:296px 296px; padding-left:116px;
++  transform:translateY(-32px); }
+ #novelMenu .col { display:flex; flex-direction:column; align-items:center; gap:8px; }
+ #vdMenu { display:none; flex-direction:column; align-items:center; }
+ #vdMenu .col { display:flex; flex-direction:column; align-items:center; gap:4.5px; }
+@@ -139,6 +141,11 @@ html, body {
+   transition:transform .18s;
+ }
+ #novelMenu .col button img, #vdMenu .col button img { display:block; height:15px; width:auto; }
++/* 电子小说页标题比原来放大一点（用户 2026-12-12） */
++#novelMenu .col button img { height:16px; }
++/* n8 这张图下面还合成了一行原作小字 アイドル：按主标题 16px 反推整张图的高度，
++   主标题和其它标题一样大，小字完整露出。 */
++#novelMenu .col button[data-story="n8"] img { height:19.2px; }
+ #novelMenu .col button .on, #vdMenu .col button .on {
+   display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+ }
+@@ -698,6 +705,8 @@ body.autoOn #autoHud #autoOnLabel { display: block; }
+ body.storyOn #inputBar { display:none; }
+ /* 剧本自己的立绘层（wt-storyfx 动态插的 #storyFx）显示时，聊天用的单张立绘别碍事 */
+ body.storyOn #spriteWrap { display:none; }
++/* 退出剧本回标题：聊天立绘要藏住（restore()/交叉淡化会在标题淡入时把它又 show 出来） */
++body.storyExit #spriteWrap { display:none; }
+ 
+ /* ---- 电子小说逐句匹配调试面板（wt-storydbg.js）---- */
+ #storyDbgPanel {
+@@ -724,6 +733,9 @@ body.storyOn #spriteWrap { display:none; }
+   padding: 1px 7px; cursor: pointer; font-size: 12px;
+ }
+ #storyDbgPanel button:hover { background: #23525a; }
++#storyDbgPanel #dbSprChars { max-height: 74px; overflow-y: auto; }
++#storyDbgPanel #dbSprChars button { padding: 1px 5px; font-size: 11px; }
++#storyDbgPanel #dbSprChars button.on { background: #2f6f68; border-color: #57b3a5; color: #fff; }
+ #storyDbgPanel .db-spr { display: flex; align-items: center; gap: 4px; margin: 3px 0; }
+ #storyDbgPanel .db-thumb { width: 34px; height: 34px; object-fit: contain; background: #000; border: 1px solid #2f555e; }
+ #storyDbgPanel audio { width: 100%; height: 26px; margin: 3px 0; }
+diff --git a/program/src/ui/index.html b/program/src/ui/index.html
+index fa82d66..adca444 100644
+--- a/program/src/ui/index.html
++++ b/program/src/ui/index.html
+@@ -4,15 +4,15 @@
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>WHITE ALBUM2 Extension~ どこまでも続く道~</title>
+-<link rel="stylesheet" href="screens-base.css?v=20261211150313">
+-<link rel="stylesheet" href="opt-screen.css?v=20261211150313">
+-<link rel="stylesheet" href="save-screen.css?v=20261211150313">
+-<link rel="stylesheet" href="game450.css?v=20261211150313">
+-<link rel="stylesheet" href="unifont.css?v=20261211150313">
+-<link rel="stylesheet" href="opt.css?v=20261211150313">
+-  <link rel="stylesheet" href="menubar.css?v=20261211182000">
+-<link rel="stylesheet" href="special.css?v=20261211150313">
+-<link rel="stylesheet" href="choice.css?v=20261211150313">
++<link rel="stylesheet" href="screens-base.css?v=20261212145500">
++<link rel="stylesheet" href="opt-screen.css?v=20261212145500">
++<link rel="stylesheet" href="save-screen.css?v=20261212145500">
++<link rel="stylesheet" href="game450.css?v=20261212145500">
++<link rel="stylesheet" href="unifont.css?v=20261212145500">
++<link rel="stylesheet" href="opt.css?v=20261212145500">
++  <link rel="stylesheet" href="menubar.css?v=20261212145500">
++<link rel="stylesheet" href="special.css?v=20261212145500">
++<link rel="stylesheet" href="choice.css?v=20261212145500">
+ </head>
+ <body>
+ <div id="stage">
+@@ -367,59 +367,59 @@
+ </div>
+ 
+ <script>function fitStage(){var st=document.getElementById("stage");if(!st)return;var sx=innerWidth/800, sy=innerHeight/450;st.style.transform="translate(-50%,-50%) scale("+sx+","+sy+")";}window.fitStage=fitStage;addEventListener("resize",fitStage);fitStage();</script>
+-<script src="wt-core.js?v=20261211150313"></script>
+-<script src="wt-lang.js?v=20261211150313"></script>
+-<script src="wt-glyphs.js?v=20261211150313"></script>
+-<script src="wt-perf.js?v=20261211150313"></script>
+-<script src="wt-perfcfg.js?v=20261211150313"></script>
+-<script src="wt-fade.js?v=20261211150313"></script>
+-<script src="wt-update.js?v=20261211150313"></script>
+-<script src="wt-audio.js?v=20261211182000"></script>
+-<script src="wt-sprite.js?v=20261211150313"></script>
+-<script src="wt-hotreload.js?v=20261211150313"></script>
+-<script src="wt-voice.js?v=20261211150313"></script>
+-<script src="wt-text.js?v=20261211150313"></script>
+-<script src="wt-backlog.js?v=20261211150313"></script>
+-<script src="wt-choices.js?v=20261211150313"></script>
+-<script src="wt-chat.js?v=20261211150313"></script>
+-  <script src="wt-play.js?v=20261211150313"></script>
+-  <script src="wt-auto.js?v=20261211150313"></script>
+-  <script src="wt-replay.js?v=20261211150313"></script>
+-  <script src="wt-story.js?v=20261211150313"></script>
+-  <script src="wt-storyfx.js?v=20261211150313"></script>
+-<script src="wt-storydbg.js?v=20261211150313"></script>
+-  <script src="wt-session.js?v=20261211150313"></script>
+-<script src="wt-cost.js?v=20261211150313"></script>
+-<script src="wt-mood.js?v=20261211150313"></script>
+-<script src="wt-gdi.js?v=20261211150313"></script>
+-<script src="wt-nav.js?v=20261211150313"></script>
+-<script src="wt-window.js?v=20261211150313"></script>
+-<script src="wt-firstrun.js?v=20261211150313"></script>
+-<script src="wt-export.js?v=20261211150313"></script>
+-<script src="config.js?v=20261211150313"></script>
+-<script src="opt-widgets.js?v=20261211150313"></script>
+-<script src="opt-model.js?v=20261211150313"></script>
+-<script src="opt.js?v=20261211150313"></script>
+-  <script src="savetabs4.js?v=20261211150313"></script>
+-  <script src="savepages.js?v=20261211150313"></script>
+-  <script src="screens.js?v=20261211150313"></script>
+-<script src="mem-screen.js?v=20261211150313"></script>
+-  <script src="sp-sliders.js?v=20261211150313"></script>
+-<script src="sp-char.js?v=20261211150313"></script>
+-<script src="sp-panels.js?v=20261211150313"></script>
+-  <script src="sp-model.js?v=20261211150313"></script>
+-<script src="sp-pack.js?v=20261211150313"></script>
+-<script src="special.js?v=20261211150313"></script>
+-<script src="game.js?v=20261211150313"></script>
+-<script src="sound.js?v=20261211150313"></script>
+-<script src="zoom.js?v=20261211150313"></script>
+-<script src="debug.js?v=20261211150313"></script>
+-<script src="scale.js?v=20261211150313"></script>
+-<script src="menubar.js?v=20261211182000"></script>
+-  <script src="mb-cast.js?v=20261211150313"></script>
+-<script src="asset-wizard.js?v=20261211150313"></script>
+-<script src="cleanup.js?v=20261211150313"></script>
+-<script src="uitext.js?v=20261211150313"></script>
++<script src="wt-core.js?v=20261212145500"></script>
++<script src="wt-lang.js?v=20261212145500"></script>
++<script src="wt-glyphs.js?v=20261212145500"></script>
++<script src="wt-perf.js?v=20261212145500"></script>
++<script src="wt-perfcfg.js?v=20261212145500"></script>
++<script src="wt-fade.js?v=20261212145500"></script>
++<script src="wt-update.js?v=20261212145500"></script>
++<script src="wt-audio.js?v=20261212145500"></script>
++<script src="wt-sprite.js?v=20261212145500"></script>
++<script src="wt-hotreload.js?v=20261212145500"></script>
++<script src="wt-voice.js?v=20261212145500"></script>
++<script src="wt-text.js?v=20261212145500"></script>
++<script src="wt-backlog.js?v=20261212145500"></script>
++<script src="wt-choices.js?v=20261212145500"></script>
++<script src="wt-chat.js?v=20261212145500"></script>
++  <script src="wt-play.js?v=20261212145500"></script>
++  <script src="wt-auto.js?v=20261212145500"></script>
++  <script src="wt-replay.js?v=20261212145500"></script>
++  <script src="wt-story.js?v=20261212145500"></script>
++  <script src="wt-storyfx.js?v=20261212145500"></script>
++<script src="wt-storydbg.js?v=20261212145500"></script>
++  <script src="wt-session.js?v=20261212145500"></script>
++<script src="wt-cost.js?v=20261212145500"></script>
++<script src="wt-mood.js?v=20261212145500"></script>
++<script src="wt-gdi.js?v=20261212145500"></script>
++<script src="wt-nav.js?v=20261212145500"></script>
++<script src="wt-window.js?v=20261212145500"></script>
++<script src="wt-firstrun.js?v=20261212145500"></script>
++<script src="wt-export.js?v=20261212145500"></script>
++<script src="config.js?v=20261212145500"></script>
++<script src="opt-widgets.js?v=20261212145500"></script>
++<script src="opt-model.js?v=20261212145500"></script>
++<script src="opt.js?v=20261212145500"></script>
++  <script src="savetabs4.js?v=20261212145500"></script>
++  <script src="savepages.js?v=20261212145500"></script>
++  <script src="screens.js?v=20261212145500"></script>
++<script src="mem-screen.js?v=20261212145500"></script>
++  <script src="sp-sliders.js?v=20261212145500"></script>
++<script src="sp-char.js?v=20261212145500"></script>
++<script src="sp-panels.js?v=20261212145500"></script>
++  <script src="sp-model.js?v=20261212145500"></script>
++<script src="sp-pack.js?v=20261212145500"></script>
++<script src="special.js?v=20261212145500"></script>
++<script src="game.js?v=20261212145500"></script>
++<script src="sound.js?v=20261212145500"></script>
++<script src="zoom.js?v=20261212145500"></script>
++<script src="debug.js?v=20261212145500"></script>
++<script src="scale.js?v=20261212145500"></script>
++<script src="menubar.js?v=20261212145500"></script>
++  <script src="mb-cast.js?v=20261212145500"></script>
++<script src="asset-wizard.js?v=20261212145500"></script>
++<script src="cleanup.js?v=20261212145500"></script>
++<script src="uitext.js?v=20261212145500"></script>
+ <script>
+ /* __hashRoute: 用 #opt / #opt3 / #save / #blog / #special / #novel / #vd 直接打开界面(调试/对比用) */
+ window.addEventListener("load", function () {
+diff --git a/program/src/ui/save-screen.css b/program/src/ui/save-screen.css
+index 20c2bc5..f139730 100644
+--- a/program/src/ui/save-screen.css
++++ b/program/src/ui/save-screen.css
+@@ -158,7 +158,25 @@
+   position: absolute; left: 250px; right: 18px; top: 11.5px;
+   width: auto; height: 15px;
+   overflow: hidden; pointer-events: none; white-space: nowrap;
+-}
++  /* 尾端（右端）渐隐常驻：不滚动时也保留，外端 0 → 向内 16px 到 100；
++     左端不常驻，只在真正滚动时出现。 */
++  -webkit-mask-image: linear-gradient(to right,
++      #000 0, #000 calc(100% - 16px), transparent 100%);
++  mask-image: linear-gradient(to right,
++      #000 0, #000 calc(100% - 16px), transparent 100%);
++}
++/* 滚动时左右两端都渐隐 */
++#saveScreen .saveSlot.marquee .storytitle {
++  -webkit-mask-image: linear-gradient(to right,
++      transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
++  mask-image: linear-gradient(to right,
++      transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
++}
++/* n8 主标题下面还有一行小字 アイドル：只给这一格加高，其它标题的滚动区域不动；
++   首句那行往下让一点，给小字留位置。 */
++#saveScreen .saveSlot .storytitle.has-sub { height: 18px; }
++#saveScreen .saveSlot .storytitle.has-sub img { height: 18px; }
++#saveScreen .saveSlot.has-sub .sent { top: 30.5px; }
+ #saveScreen .saveSlot .storytitleTrack {
+   display: flex; align-items: flex-start;
+   will-change: transform;
+diff --git a/program/src/ui/savepages.js b/program/src/ui/savepages.js
+index dc20cba..00759be 100644
+--- a/program/src/ui/savepages.js
++++ b/program/src/ui/savepages.js
+@@ -224,9 +224,14 @@
+       } else {
+         syncTitleOverflow(el);
+       }
++      /* n8 的标题图下面带一行小字 アイドル：这一格标题区往下加高，其它标题不受影响 */
++      var _hasSub = /(^|\/)n8\.png$/i.test(asset);
++      ti.classList.toggle("has-sub", _hasSub);
++      el.classList.toggle("has-sub", _hasSub);
+     } else if (ti) {
+       stopMarquee(el);
+       ti.remove();
++      el.classList.remove("has-sub");
+     }
+   }
+ 
+diff --git a/program/src/ui/sound.js b/program/src/ui/sound.js
+index 19f9f9d..11aba9c 100644
+--- a/program/src/ui/sound.js
++++ b/program/src/ui/sound.js
+@@ -48,6 +48,8 @@
+   document.addEventListener("click", function (e) {
+     var el = hit(e, INTERACTIVE);
+     if (!el) return;
++    /* 电子小说逐句匹配面板是纯调试工具，点它不播点击音 */
++    if (el.closest("#storyDbgPanel")) return;
+     se(el.closest(".uiExit") ? "exit" : (el.closest(PAGE) ? "page" : "click"));
+   }, true);
+ })();
+diff --git a/program/src/ui/wt-backlog.js b/program/src/ui/wt-backlog.js
+index 4823127..39c8a6f 100644
+--- a/program/src/ui/wt-backlog.js
++++ b/program/src/ui/wt-backlog.js
+@@ -30,7 +30,8 @@
+       const rows = list.querySelectorAll(".hline.her");
+       const row = rows[rows.length - 1];
+       if (!row) return false;
+-      row.dataset.voice = JSON.stringify({ t: req.t, l: req.l || "", e: req.e || "" });
++      row.dataset.voice = JSON.stringify({ t: req.t, l: req.l || "", e: req.e || "",
++                                           ref: req.ref || "" });
+       return true;
+     } catch (e) { return false; }
+   }
+@@ -152,6 +153,7 @@
+     }
+     $("historyList").appendChild(d);
+     $("historyList").scrollTop = $("historyList").scrollHeight;
++    return d;
+   }
+ 
+   /* 高亮色：取游戏原图里黄字字芯的颜色 RGB(250,246,164) = #FAF6A4 */
+@@ -229,6 +231,17 @@
+        没有记录（老存档 / 老行）才退回按当前语言与情绪推算。 */
+     let voiceReq = null;
+     try { voiceReq = row.dataset.voice ? JSON.parse(row.dataset.voice) : null; } catch (e) { voiceReq = null; }
++    /* 剧本回放里这一行可能刚在匹配面板换过参考音频：以当前剧本行的 dbg_ref 为准，
++       否则回想重播会用当初的缓存/参考，听起来还是旧声音。 */
++    var _ref = "";
++    try {
++      if (window.__storyLines && row.dataset.idx !== undefined &&
++          WA2.replay && WA2.replay.isStory && WA2.replay.isStory()) {
++        var _lm = window.__storyLines[parseInt(row.dataset.idx, 10)];
++        if (_lm && _lm.dbg_ref) _ref = String(_lm.dbg_ref);
++      }
++    } catch (e) {}
++    if (!_ref && voiceReq && voiceReq.ref) _ref = String(voiceReq.ref);
+     const emo = (voiceReq && voiceReq.e) ? String(voiceReq.e)
+               : ((row.dataset.emo || "").trim() ||
+                  (window.emoOf ? window.emoOf(clean) : "calm"));
+@@ -253,9 +266,12 @@
+     var _spkJaq = (!_zhMode && _useJa) ? ("&speak_ja=" + encodeURIComponent(clean)) : "";
+     function normalUrl() {
+       return "/api/tts?text=" + encodeURIComponent(vText) + "&lang=" + encodeURIComponent(vLang) +
+-             "&emotion=" + encodeURIComponent(emo) + _spkJaq + _charQ;
++             "&emotion=" + encodeURIComponent(emo) + _spkJaq + _charQ +
++             (_ref ? ("&ref=" + encodeURIComponent(_ref)) : "");
+     }
+     function keyUrl() {
++      /* 换过参考音频就不能再按旧缓存 key 取，否则还是旧声音 */
++      if (_ref) return "";
+       /* 只按「当初那次的缓存 key」取；语言和当前设置不一致（比如当时是中文、现在是日语）
+          就不用了，免得切了语言重播还是旧语言 */
+       var _ok = voiceReq && voiceReq.key && (voiceReq.l || "ja") === vLang;
+@@ -340,10 +356,14 @@
+       const _jaMode = !!(WA2.lang && WA2.lang.isJa && WA2.lang.isJa());
+       const shown = isHer ? ((_jaMode && _ja) ? _ja : (m.zh || m.content || "")) : (m.content || "");
+       if (!shown) return;
+-      addHistory(m.role, shown, isHer ? (m.content || "") : "",
++      var _row = addHistory(m.role, shown, isHer ? (m.content || "") : "",
+                  isHer ? (m.emo || "") : "", isHer ? (m.speaker || "") : "",
+                  isHer ? !!m.narr : false, isHer ? (m.cid || "") : "",
+                  isHer ? (m.ja || "") : "", i);
++      /* 读档后把当初合作用的参数（含参考音频）还给这条回想 */
++      if (isHer && m.voice && _row) {
++        try { _row.dataset.voice = JSON.stringify(m.voice); } catch (e) {}
++      }
+     });
+   }
+ 
+diff --git a/program/src/ui/wt-chat.js b/program/src/ui/wt-chat.js
+index 9434bca..dbf17ab 100644
+--- a/program/src/ui/wt-chat.js
++++ b/program/src/ui/wt-chat.js
+@@ -171,8 +171,12 @@
+         _rendered = true;
+         /* 导入剧本的逐句演出（背景/立绘/CG/BGM）和文字、语音同一刻应用：
+            以前在 replay.step() 里先换立绘、文字却要等语音合成完才出，看起来就是
+-           「立绘先跳、文本后到」，不同步（用户 2026-12-03 报）。 */
+-        try { if (d && d.fx && WA2.storyfx && WA2.storyfx.apply) WA2.storyfx.apply(d.fx); } catch (e) {}
++           「立绘先跳、文本后到」，不同步（用户 2026-12-03 报）。
++           已经按 ESC 退出剧本（storyOn 被移除）后，迟到的这一帧不要再画到标题画面上。 */
++        try {
++          if (d && d.fx && WA2.storyfx && WA2.storyfx.apply &&
++              document.body.classList.contains("storyOn")) WA2.storyfx.apply(d.fx);
++        } catch (e) {}
+         try {
+           const _want = window.__lockOutfit ? "" : (window.__nextOutfit || "");
+           /* 被「锁定场景/锁定服装」挡住时要说一声 —— 否则表现就是「场景和立绘不自动切换」，
+@@ -353,6 +357,7 @@
+             l: window.__lastVoiceReq.l || "",
+             e: window.__lastVoiceReq.e || "",
+             c: window.__lastVoiceReq.c || "",
++            ref: window.__lastVoiceReq.ref || "",
+             key: window.__lastVoiceReq.key || ""
+           };
+           if (WA2.backlog && WA2.backlog.setVoiceOnLast) WA2.backlog.setVoiceOnLast(window.__lastVoiceReq);
+diff --git a/program/src/ui/wt-replay.js b/program/src/ui/wt-replay.js
+index 9777044..2f4162c 100644
+--- a/program/src/ui/wt-replay.js
++++ b/program/src/ui/wt-replay.js
+@@ -156,8 +156,10 @@
+       bg: String(m.bg || ""),
+       outfit: String(m.outfit || ""),
+       bgm: String(m.bgm || ""),
+-      /* 导入剧本里「有台词但原作没给说话人」的行：显示「」但不挂名字牌 */
+-      noName: !!m.noName,
++      /* 导入剧本里「有台词但原作没给说话人」的行：显示「」但不挂名字牌。
++         没有 speaker 的台词必须标 noName，否则渲染层会退回当前角色名
++         （用户 2026-12-12 报「匹配时名字变成设置里的角色名」）。 */
++      noName: (m.noName !== undefined) ? !!m.noName : (!m.narr && !m.speaker),
+       /* 逐句演出：不在 step() 里先改画面，交给渲染层在「文字/语音真的出现」那一刻应用 */
+       fx: m.fx || null
+     };
+@@ -605,6 +607,55 @@
+     return true;
+   }
+ 
++  /* 电子小说匹配面板专用：原地跳到第 idx 句。
++     不退出重演、不重新载入剧本，BGM 同一首继续播、背景按 0..idx 快进，
++     避免以前每点一次「下一句」就走 __playStoryAt 导致 BGM 从头放、画面闪。 */
++  function seekTo(idx) {
++    if (!state.active || !state.storyLines) return false;
++    var list = state.storyLines;
++    idx = Math.max(0, Math.min(parseInt(idx, 10) || 0, list.length - 1));
++    clearTimer();
++    state.auto = false;
++    state.ff = false;
++    state.buildId++;
++    state.pending = null;
++    state.pendingDone = true;
++    state.voiceBusy = false;
++    try { if (WA2.voice && WA2.voice.stopSpeak) WA2.voice.stopSpeak(); } catch (e) {}
++    try { if (WA2.storyfx && WA2.storyfx.seek) WA2.storyfx.seek(list, idx, true); } catch (e) {}
++    state.idx = idx - 1;
++    return step({ instant: true, mute: false });
++  }
++
++  /* 面板改了当前句的覆盖（立绘 / 名字 / 参考音频）：
++     把补丁写进回放用的剧本快照，并立刻重画当前句，不用重新载入剧本。 */
++  function patchLine(idx, patch, opts) {
++    if (!state.active || !state.storyLines || !patch) return false;
++    var m = state.storyLines[idx];
++    if (!m) return false;
++    function merge(dst) {
++      if (!dst) return;
++      if (patch.sprites !== undefined) { dst.fx = dst.fx || {}; dst.fx.sprites = patch.sprites; }
++      if (patch.speaker !== undefined) dst.speaker = patch.speaker;
++      if (patch.cid !== undefined) dst.cid = patch.cid;
++      if (patch.noName !== undefined) dst.noName = !!patch.noName;
++      if (patch.ref !== undefined) dst.dbg_ref = patch.ref;
++    }
++    merge(m);
++    try { if (window.__storyLines && window.__storyLines[idx]) merge(window.__storyLines[idx]); } catch (e) {}
++    if (parseInt(idx, 10) !== state.idx) return true;
++    clearTimer();
++    state.pending = null;
++    state.pendingDone = true;
++    state.voiceBusy = false;
++    try { if (WA2.voice && WA2.voice.stopSpeak) WA2.voice.stopSpeak(); } catch (e) {}
++    try { if (WA2.storyfx && WA2.storyfx.seek) WA2.storyfx.seek(state.storyLines, state.idx, true); } catch (e) {}
++    var cur = state.idx;
++    state.idx = cur - 1;
++    /* 参考音频改动要重合成语音，所以 mute:false；其它改动保持 mute，避免每改一个字就重念一遍 */
++    return step({ instant: true, mute: !(opts && opts.voice) });
++  }
++
+   /* ---------- 事件：只在重演中接管（capture，早于 wt-nav / wt-auto） ---------- */
+   function hiddenUI() {
+     return document.body.classList.contains("uiHidden");
+@@ -702,6 +753,8 @@
+     },
+     isStory: function () { return !!state.storyLines; },
+     stop: stop,
++    seek: seekTo,
++    patchLine: patchLine,
+     advance: advance,
+     next: advance,
+     setAuto: setAuto,
+diff --git a/program/src/ui/wt-story.js b/program/src/ui/wt-story.js
+index 96be693..ed53156 100644
+--- a/program/src/ui/wt-story.js
++++ b/program/src/ui/wt-story.js
+@@ -29,8 +29,9 @@
+        n7 もう、ホワイトアルバムの季節じゃない → 7200（和纱与春希婚后回成田，回望机场）
+        n8 歌を忘れた偶像                   → 5100（序章结束到终章之间的空白三年，雪菜视角）
+      Voice Drama 6 篇在解包里**没有文本剧本**（原作是纯语音的 drama CD，
+-     6 篇的入口在 SC 程序里只加载 BG_VoiceDrama 播音频；4000/6001/6101 其实是
+-     Mini AfterStory 的内容，不是 VD），所以这里不配剧本，点了会提示。 */
++     6 篇的入口在 SC 程序里只加载 BG_VoiceDrama 播音频）；4000/6001/6101 等
++     Mini AfterStory 原游戏已经有完整配音和演出，**不搬进电子小说回放**
++     （story_works.py 的 SKIP_WORKS 已排除），所以这里不配剧本。 */
+   var STORY_MAP = {
+     n0: "5400", n1: "7300", n2: "5000", n3: "7000", n4: "5300",
+     n5: "7100", n6: "5200", n7: "7200", n8: "5100"
+@@ -157,6 +158,18 @@
+     window.__storyPrevBgm = "";
+     try { if (window.setBgm) window.setBgm(_prev, 600); } catch (e) {}
+     try { document.body.classList.remove("storyOn"); } catch (e) {}
++    /* 退出剧本回标题：聊天立绘可能被 replay.stop() 的 restore() 还原出来，
++       标题淡入那 0.5 秒会闪一下；用 storyExit 先把它藏住，下次进 gameScreen 再解除。 */
++    try { document.body.classList.add("storyExit"); } catch (e) {}
++    /* 退出剧本回标题：把聊天用的单张立绘也收掉。
++       replay.stop() 的 restore() 会把进剧本前的小春立绘还原出来，标题页淡入那 0.5 秒里
++       会看到立绘闪一下（用户 2026-12-12 报「ESC 退出还出现小春立绘」）。 */
++    try {
++      var _sp = document.getElementById("sprite");
++      if (_sp) { _sp.classList.remove("show"); _sp.removeAttribute("src"); }
++      var _sg = document.getElementById("spriteGhost");
++      if (_sg) { _sg.style.opacity = "0"; _sg.removeAttribute("src"); }
++    } catch (e) {}
+     window.__storyLines = null;
+     /* 回想的行是切换数据源重建的：退出时让它按真 history 重来一遍 */
+     try { if (WA2.backlog && WA2.backlog.rebuildBacklog) WA2.backlog.rebuildBacklog(); } catch (e) {}
+diff --git a/program/src/ui/wt-storydbg.js b/program/src/ui/wt-storydbg.js
+index 89c7795..ecd578b 100644
+--- a/program/src/ui/wt-storydbg.js
++++ b/program/src/ui/wt-storydbg.js
+@@ -16,7 +16,8 @@
+ 
+   var S = {
+     stories: [], cur: "", st: null, msgs: [], line: 0,
+-    sprites: [], refs: null, char: "", auto: true, dirty: {},
++    sprites: [], spriteDims: {}, refs: null, char: "", auto: true, dirty: {},
++    sprChar: "",             /* 立绘筛选：""=全部，否则角色前缀（kaz/set/koh…） */
+     open: false, saveTimer: null, pollTimer: null
+   };
+ 
+@@ -39,7 +40,14 @@
+ 
+   /* ---------------- 状态 / 覆盖 ---------------- */
+   function linesOf(st) { return (st && st.lines) || {}; }
+-  function rec(i) { return linesOf(S.st)[String(i)] || {}; }
++  /* 自动记录关闭时，改动先放在 S.dirty 里；读当前句也要把待保存的合并进来，
++     否则刚选完参考音频，renderRef() 会拿旧的（空）值把下拉框又清掉。 */
++  function rec(i) {
++    var r = linesOf(S.st)[String(i)] || {};
++    var d = S.dirty[i];
++    if (d) r = Object.assign({}, r, d);
++    return r;
++  }
+   function baseMsg(i) { return S.msgs[i] || {}; }
+   function effSprites(i) {
+     var r = rec(i);
+@@ -76,7 +84,28 @@
+   };
+ 
+   /* ---------------- 保存 ---------------- */
+-  function markLine(i, patch) {
++  function replayingThis() {
++    try {
++      return !!(window.WA2 && WA2.replay && WA2.replay.isActive && WA2.replay.isActive() &&
++        WA2.replay.isStory && WA2.replay.isStory() &&
++        String(((window.__storyMeta || {}).story_id) || "") === String(S.cur));
++    } catch (e) { return false; }
++  }
++  /* 改了当前句：面板只重画受影响的部分（不重建整块面板，避免闪），
++     回放里的当前句也立刻重画（不重载剧本、不动 BGM） */
++  function applyChange(i, patch, opts) {
++    try {
++      if (patch && patch.sprites !== undefined) renderSprites();
++      if (patch && (patch.speaker !== undefined || patch.cid !== undefined || patch.noName !== undefined)) {
++        renderName();
++      }
++      if (patch && patch.ref !== undefined) renderRef();
++      renderLine();
++    } catch (e) {}
++    if (!replayingThis()) return;
++    try { WA2.replay.patchLine(i, patch, opts); } catch (e) {}
++  }
++  function markLine(i, patch, opts) {
+     if (!S.cur) return;
+     if (S.st && S.st.finalized) { toast("这篇已固定，先「解锁」再改", 2200); return; }
+     if (S.auto) {
+@@ -87,17 +116,20 @@
+           Object.keys(patch).forEach(function (k) { r[k] = patch[k]; });
+           S.st.lines[String(i)] = r;
+           setMsg("已自动保存 " + nowStr());
++          applyChange(i, patch, opts);
+         } else { setMsg("保存失败：" + ((d && d.error) || "?")); }
+       }).catch(function (e) { setMsg("保存失败：" + e); });
+     } else {
+       S.dirty[i] = Object.assign(S.dirty[i] || {}, patch);
+       setMsg("待保存（自动记录已关）");
++      applyChange(i, patch, opts);
+     }
+   }
+   function saveDirty() {
+     var keys = Object.keys(S.dirty);
+     if (!keys.length) { setMsg("没有待保存的改动"); return; }
+     var chain = Promise.resolve();
++    var saved = {};
+     keys.forEach(function (k) {
+       chain = chain.then(function () {
+         return post("/api/storydbg/update", { story: S.cur, line: parseInt(k, 10), patch: S.dirty[k] })
+@@ -107,11 +139,20 @@
+               var r = S.st.lines[k] || {};
+               Object.keys(S.dirty[k]).forEach(function (f) { r[f] = S.dirty[k][f]; });
+               S.st.lines[k] = r;
++              saved[k] = S.dirty[k];
+             }
+           });
+       });
+     });
+-    chain.then(function () { S.dirty = {}; setMsg("已保存 " + nowStr()); });
++    chain.then(function () {
++      Object.keys(saved).forEach(function (k) {
++        if (!replayingThis()) return;
++        try { WA2.replay.patchLine(parseInt(k, 10), saved[k]); } catch (e) {}
++      });
++      S.dirty = {};
++      renderLine();
++      setMsg("已保存 " + nowStr());
++    });
+   }
+   function saveProgress(i) {
+     if (!S.cur || !S.auto) return;
+@@ -147,16 +188,21 @@
+       '<button id="dbJump">跳到本句</button><span id="dbMsg" class="db-dim"></span></div>' +
+       '<div id="dbLine" class="db-line"></div>' +
+       '<div class="db-sec">立绘（解包 story/sprite）</div>' +
+-      '<div id="dbSpr"></div><div class="db-row"><button id="dbSprAdd">+ 加一张</button></div>' +
++      '<div id="dbSprChars" class="db-row"></div>' +
++      '<div id="dbSpr"></div><div class="db-row"><button id="dbSprAdd">+ 加一张</button>' +
++      '<button id="dbSprClear" title="这一句显式清空立绘（空立绘）">清空立绘</button>' +
++      '<button id="dbSprFix" title="把这一句所有立绘的 w/h 改回原始尺寸">修正尺寸</button></div>' +
+       '<div class="db-sec">语音参考音频</div>' +
+       '<div class="db-row"><select id="dbRefG"></select><select id="dbRefF"></select>' +
+-      '<button id="dbRefTest">试听</button></div>' +
++      '<button id="dbRefTest">试听</button><button id="dbSynth" title="用当前参考音频重新合成这句">合成</button></div>' +
+       '<audio id="dbAudio" controls preload="none"></audio>' +
+       '<div class="db-sec">名字标注</div>' +
+       '<div class="db-row"><label>名字<input id="dbName" class="db-in"></label>' +
+       '<label>id<input id="dbCid" class="db-in db-in-s"></label></div>' +
+       '<div class="db-row"><label><input type="checkbox" id="dbNarr"> 旁白（不显示名字）</label></div>';
+     document.body.appendChild(d);
++    /* 调试面板的点击不要冒泡到游戏画面（避免顺带翻页/闪一下） */
++    d.addEventListener("click", function (e) { e.stopPropagation(); }, false);
+ 
+     $("dbX").onclick = function () { toggle(false); };
+     $("dbStory").onchange = function () { selectStory(this.value); };
+@@ -168,7 +214,11 @@
+     $("dbPrev").onclick = function () { jumpTo(Math.max(0, S.line - 1)); };
+     $("dbNext").onclick = function () { jumpTo(S.line + 1); };
+     $("dbJump").onclick = function () { jumpTo(S.line); };
+-    $("dbPlay").onclick = function () { if (S.cur) window.__playStoryAt(S.cur, S.line); };
++    $("dbPlay").onclick = function () {
++      if (!S.cur) return;
++      if (replayingThis()) { try { WA2.replay.seek(S.line); } catch (e) {} return; }
++      window.__playStoryAt(S.cur, S.line);
++    };
+     $("dbSave").onclick = saveDirty;
+     $("dbFixBtn").onclick = function () {
+       if (!S.cur) return;
+@@ -182,22 +232,50 @@
+     };
+     $("dbSprAdd").onclick = function () {
+       var arr = effSprites(S.line).slice();
+-      arr.push({ f: "assets/story/sprite/" + (S.sprites[0] || ""), x: 0, l: 0, a: 256, w: 0, h: 0 });
++      var pool = spritePool();
++      var f = pool[0] || "";
++      var dim = spriteSize(f, 0, 0);
++      arr.push({ f: f, x: 0, l: 0, a: 256, w: dim.w, h: dim.h });
++      markLine(S.line, { sprites: arr });
++      renderSprites();
++    };
++    $("dbSprClear").onclick = function () {
++      /* 引擎是「有 sprites 指令才改画面」：必须显式写空数组，下一句才会把上一张清掉 */
++      markLine(S.line, { sprites: [] });
++      renderSprites();
++    };
++    $("dbSprFix").onclick = function () {
++      var arr = effSprites(S.line).slice().map(function (s) {
++        var b = String(s.f || "").split("/").pop().toLowerCase();
++        var d = (S.spriteDims || {})[b];
++        if (!d || !d[0] || !d[1]) return s;
++        return Object.assign({}, s, { w: d[0], h: d[1] });
++      });
+       markLine(S.line, { sprites: arr });
+       renderSprites();
+     };
+     $("dbRefG").onchange = function () { fillRefFiles(); };
+     $("dbRefF").onchange = function () {
+       var g = $("dbRefG").value, f = $("dbRefF").value;
+-      markLine(S.line, { ref: g && f ? (g + "/" + f) : "" });
++      /* 换了参考音频：让当前句立即用新参考重新合成、重新播放 */
++      markLine(S.line, { ref: g && f ? (g + "/" + f) : "" }, { voice: true });
+     };
+     $("dbRefTest").onclick = function () {
+       var g = $("dbRefG").value, f = $("dbRefF").value;
+       if (!g || !f) return;
+-      $("dbAudio").src = "/api/storydbg/ref_audio?g=" + encodeURIComponent(g) + "&f=" + encodeURIComponent(f);
+-      try { $("dbAudio").play(); } catch (e) {}
++      /* 参考列表是按当前句说话人列的，试听也必须去这个角色的 voice/ 里找 */
++      var q = "/api/storydbg/ref_audio?g=" + encodeURIComponent(g) +
++              "&f=" + encodeURIComponent(f) +
++              (S.char ? ("&char=" + encodeURIComponent(S.char)) : "");
++      var a = $("dbAudio");
++      a.src = q;
++      try { a.play(); } catch (e) {}
++    };
++    $("dbSynth").onclick = synthCurrent;
++    $("dbName").onchange = function () {
++      markLine(S.line, { speaker: this.value });
++      loadRefsForLine();
+     };
+-    $("dbName").onchange = function () { markLine(S.line, { speaker: this.value }); };
+     $("dbCid").onchange = function () { markLine(S.line, { cid: this.value }); };
+     $("dbNarr").onchange = function () { markLine(S.line, { noName: !!this.checked }); };
+   }
+@@ -234,10 +312,13 @@
+       return loadStoryMsgs(sid);
+     }).then(function () {
+       if (!S.sprites.length) {
+-        return get("/api/storydbg/sprites").then(function (d) { S.sprites = (d && d.sprites) || []; });
++        return get("/api/storydbg/sprites").then(function (d) {
++          S.sprites = (d && d.sprites) || [];
++          S.spriteDims = (d && d.dims) || {};
++        });
+       }
+       return null;
+-    }).then(function () { renderAll(); });
++    }).then(function () { renderAll(); loadRefsForLine(); });
+   }
+ 
+   function loadStoryMsgs(sid) {
+@@ -255,6 +336,34 @@
+     }).join("");
+     fillRefFiles();
+   }
++  /* 参考音频按「当前句说话人」列：匹配小春的句子就列小春的参考，
++     不能再固定用设置里当前角色的 voice 目录。 */
++  var _refCache = {};       // 角色名 -> groups
++  var _refToken = 0;
++  function speakerAt(i) {
++    var r = rec(i);
++    if (r.speaker !== undefined) return String(r.speaker || "").trim();
++    var m = baseMsg(i) || {};
++    return String(m.speaker || "").trim();
++  }
++  function applyRefs(charName, groups) {
++    S.char = charName;
++    S.refs = groups || [];
++    fillRefGroups();
++    renderRef();
++  }
++  function loadRefsForLine() {
++    var spk = speakerAt(S.line);
++    if (!spk) return;                       // 旁白/未标注：保持当前列表
++    if (_refCache[spk]) { applyRefs(spk, _refCache[spk]); return; }
++    var tok = ++_refToken;
++    get("/api/storydbg/refs?char=" + encodeURIComponent(spk)).then(function (d) {
++      if (tok !== _refToken) return;
++      var groups = (d && d.groups) || [];
++      _refCache[spk] = groups;
++      applyRefs(spk, groups);
++    }).catch(function () {});
++  }
+   function fillRefFiles() {
+     var g = $("dbRefG") ? $("dbRefG").value : "";
+     var grp = (S.refs || []).filter(function (x) { return x.group === g; })[0];
+@@ -271,6 +380,80 @@
+       if ($("dbRefF") && parts[1]) $("dbRefF").value = parts[1];
+     }
+   }
++  /* 用当前选中的参考音频，主动重新合成当前句；不依赖回放引擎的自动刷新 */
++  function synthCurrent() {
++    var m = baseMsg(S.line) || {}, r = rec(S.line);
++    var txt = String(m.ja || m.orig || "").trim();
++    if (!txt) { toast("当前句没有日文语音文本"); return; }
++    var g = $("dbRefG") ? $("dbRefG").value : "";
++    var f = $("dbRefF") ? $("dbRefF").value : "";
++    var ref = (g && f) ? (g + "/" + f) : String(r.ref || "");
++    if (!ref) { toast("先在左边选一段参考音频"); return; }
++    var emo = String(m.emo || "calm").trim() || "calm";
++    var who = String((r.cid !== undefined ? r.cid : m.cid) || r.speaker || m.speaker || "").trim();
++    var q = "text=" + encodeURIComponent(txt) + "&lang=ja&emotion=" + encodeURIComponent(emo) +
++            "&ref=" + encodeURIComponent(ref) + "&_=" + Date.now();
++    if (who) q += "&char=" + encodeURIComponent(who);
++    try { if (WA2.voice && WA2.voice.stopSpeak) WA2.voice.stopSpeak(); } catch (e) {}
++    setMsg("正在用当前参考合成…");
++    var a = new Audio("/api/tts?" + q);
++    a.onerror = function () { setMsg("合成失败（看日志）"); toast("合成失败", 2200); };
++    a.onplaying = function () { setMsg("已用当前参考重新合成 " + nowStr()); };
++    a.play().catch(function () { setMsg("浏览器阻止播放，再点一次"); });
++  }
++
++  /* ---------------- 立绘角色筛选 ---------------- */
++  var SPR_CN = {
++    kaz: "和纱", set: "雪菜", har: "春希", tak: "武也", ioo: "依绪", tom: "朋",
++    you: "曜子", koh: "小春", izu: "千晶", mar: "麻理", miy: "美代子",
++    mam: "雪菜母亲", oto: "孝宏", mat: "松冈", ham: "滨田", suz: "铃木",
++    kiz: "木崎", aco: "可南子", hon: "早坂", mih: "美穗子", say: "菜都美"
++  };
++  function sprPrefix(f) {
++    var b = String(f || "").split("/").pop().toLowerCase();
++    var m = b.match(/^([a-z]{3})\d{6}/);
++    return m ? m[1] : "";
++  }
++  function sprCharName(pre) { return SPR_CN[pre] || ("未识别_" + pre); }
++  function spritePool() {
++    if (!S.sprChar) return S.sprites;
++    var a = S.sprites.filter(function (f) { return sprPrefix(f) === S.sprChar; });
++    return a.length ? a : S.sprites;
++  }
++  /* 预览 webp 是缩过的，摆位必须用原始 1280x720 坐标；没有尺寸表时才退回图片自然尺寸 */
++  function spriteSize(f, nw, nh) {
++    var b = String(f || "").split("/").pop().toLowerCase();
++    var d = S.spriteDims && S.spriteDims[b];
++    if (d && d[0] && d[1]) return { w: d[0], h: d[1] };
++    if (nw && nh) return { w: nw, h: nh };
++    return { w: 960, h: 720 };
++  }
++  function renderSpriteChars() {
++    var box = $("dbSprChars");
++    if (!box) return;
++    var cnt = {};
++    (S.sprites || []).forEach(function (f) {
++      var p = sprPrefix(f);
++      if (p) cnt[p] = (cnt[p] || 0) + 1;
++    });
++    var order = Object.keys(cnt).sort(function (a, b) {
++      var na = SPR_CN[a] ? 0 : 1, nb = SPR_CN[b] ? 0 : 1;
++      return (na - nb) || (cnt[b] - cnt[a]) || (a < b ? -1 : 1);
++    });
++    var h = '<button data-spc=""' + (S.sprChar ? "" : ' class="on"') + '>全部（' + (S.sprites || []).length + '）</button>';
++    order.forEach(function (p) {
++      h += '<button data-spc="' + esc(p) + '"' + (S.sprChar === p ? ' class="on"' : '') + '>' +
++           esc(sprCharName(p)) + '（' + cnt[p] + '）</button>';
++    });
++    box.innerHTML = h;
++    [].forEach.call(box.querySelectorAll("button"), function (b) {
++      b.onclick = function () {
++        S.sprChar = b.getAttribute("data-spc") || "";
++        renderSpriteChars();
++        renderSprites();
++      };
++    });
++  }
+ 
+   /* ---------------- 渲染 ---------------- */
+   function renderAll() {
+@@ -289,6 +472,7 @@
+       "<div>" + esc(zh.slice(0, 120)) + "</div>";
+   }
+   function renderSprites() {
++    renderSpriteChars();
+     var box = $("dbSpr");
+     var arr = effSprites(S.line);
+     box.innerHTML = "";
+@@ -297,7 +481,9 @@
+       row.className = "db-spr";
+       var base = String(s.f || "").split("/").pop();
+       var sel = document.createElement("select");
+-      sel.innerHTML = S.sprites.map(function (f) {
++      var pool = spritePool();
++      if (s.f && pool.indexOf(s.f) < 0) pool = [s.f].concat(pool);
++      sel.innerHTML = pool.map(function (f) {
+         var n = f.split("/").pop();
+         return '<option value="' + esc(f) + '"' + (f === s.f ? " selected" : "") + '>' + esc(n) + '</option>';
+       }).join("");
+@@ -307,13 +493,15 @@
+         img.onload = function () {
+           var cur = effSprites(S.line).slice();
+           var o = Object.assign({}, cur[idx]);
+-          o.f = f; o.w = img.naturalWidth || o.w || 960; o.h = img.naturalHeight || o.h || 720;
++          var dim = spriteSize(f, img.naturalWidth, img.naturalHeight);
++          o.f = f; o.w = dim.w; o.h = dim.h;
+           o.a = o.a === undefined ? 255 : o.a; o.x = o.x || 0; o.l = o.l || 0;
+           cur[idx] = o;
+           markLine(S.line, { sprites: cur });
+         };
+         img.onerror = function () {
+-          var cur = effSprites(S.line).slice(); var o = Object.assign({}, cur[idx]); o.f = f;
++          var cur = effSprites(S.line).slice(); var o = Object.assign({}, cur[idx]);
++          var dim = spriteSize(f, 0, 0); o.f = f; o.w = dim.w; o.h = dim.h;
+           cur[idx] = o; markLine(S.line, { sprites: cur });
+         };
+         img.src = "/game/" + f;
+@@ -361,7 +549,13 @@
+     S.line = i;
+     saveProgress(i);
+     renderAll();
+-    try { window.__playStoryAt(S.cur, i); } catch (e) {}
++    loadRefsForLine();
++    /* 已经在放这篇：原地 seek（BGM 继续、画面不重进）；还没进这篇才走 __playStoryAt 进回放 */
++    if (replayingThis()) {
++      try { WA2.replay.seek(i); } catch (e) {}
++    } else {
++      try { window.__playStoryAt(S.cur, i); } catch (e) {}
++    }
+   }
+   function poll() {
+     if (!S.open) return;
+@@ -375,6 +569,7 @@
+             S.line = idx;
+             saveProgress(idx);
+             renderAll();
++            loadRefsForLine();
+           }
+         }
+       }
+diff --git a/program/src/ui/wt-storyfx.js b/program/src/ui/wt-storyfx.js
+index a626314..7e5bf54 100644
+--- a/program/src/ui/wt-storyfx.js
++++ b/program/src/ui/wt-storyfx.js
+@@ -28,6 +28,10 @@
+   function ensureLayers() {
+     var st = stage();
+     if (!st) return null;
++    var bg2 = $("bgLayer2") || $("bgLayer");
++    /* 必须插进 #gameScreen（背景层的父节点）里，插在背景后面、文字/工具栏前面；
++       以前拿 #stage 当父节点判断，条件不成立就 append 到 #stage 最末尾 → 立绘跑到 UI 最上层。 */
++    var host = (bg2 && bg2.parentNode) || $("gameScreen") || st;
+     var box = $("storyFx");
+     if (!box) {
+       box = document.createElement("div");
+@@ -44,10 +48,11 @@
+                          "opacity:0;transition:opacity .35s;";
+       box.appendChild(sp);
+       box.appendChild(cg);
+-      /* 插在 #bgLayer2 后面：DOM 顺序在 spriteWrap / msgWrap 之前，天然压在背景上、字幕下 */
+-      var bg2 = $("bgLayer2") || $("bgLayer");
+-      if (bg2 && bg2.parentNode === st) st.insertBefore(box, bg2.nextSibling);
+-      else st.appendChild(box);
++      if (bg2) host.insertBefore(box, bg2.nextSibling);
++      else host.appendChild(box);
++    } else if (box.parentNode !== host) {
++      /* 旧版本可能已经把它 append 到 #stage 顶层了：挪回 #gameScreen 里 */
++      host.insertBefore(box, bg2 ? bg2.nextSibling : null);
+     }
+     return box;
+   }
+@@ -242,9 +247,16 @@
+     curBg = "";
+   }
+ 
+-  /* 从第 idx 句开始播之前，把 0..idx 的演出状态「快进」出来（回想里点某句重演用） */
+-  function seek(list, idx) {
+-    enter();
++  /* 从第 idx 句开始播之前，把 0..idx 的演出状态「快进」出来（回想里点某句重演用）
++     keepBgm：同一篇里前后跳句时传 true —— 同一首 BGM 继续播，不要从头重放。 */
++  function seek(list, idx, keepBgm) {
++    ensureLayers();
++    var keep = keepBgm ? curBgm : "";
++    curBg = "";
++    applyCg("");
++    applySprites([]);
++    curBgm = keep;
++    if (!keep) stopBgm();
+     list = list || [];
+     for (var i = 0; i <= idx && i < list.length; i++) {
+       var fx = list[i] && list[i].fx;
+@@ -261,6 +273,7 @@
+       if (list[j] && list[j].fx && list[j].fx.bgm !== undefined) { last = list[j].fx.bgm; break; }
+     }
+     if (last !== null) apply({ bgm: last });
++    else if (keep) playBgm("");
+   }
+ 
+   var api = { enter: enter, apply: apply, clear: clear, seek: seek,
+diff --git a/program/src/ui/wt-voice.js b/program/src/ui/wt-voice.js
+index a14e01b..4096d0f 100644
+--- a/program/src/ui/wt-voice.js
++++ b/program/src/ui/wt-voice.js
+@@ -157,7 +157,8 @@
+     var _emo = emoFor(text);
+     /* 把这次真正用到的参数记下来：回想重放要原样复用，否则参数一漂就缓存未命中
+        （用户报「同一句话重放还要等加载」）。 */
+-    var _req = { t: text, l: _lang, e: _emo, c: speaker || "" };
++    var _req = { t: text, l: _lang, e: _emo, c: speaker || "",
++                 ref: String(window.__voiceRef || "").trim() };
+     try { window.__lastVoiceReq = _req; } catch (e) {}
+     var _spJa = (jaOverride !== undefined ? jaOverride : window.__speakJa);
+     if (_lang === "zh") _spJa = "";
+diff --git a/program/src/version.py b/program/src/version.py
+index 530f1c2..dc2f266 100644
+--- a/program/src/version.py
++++ b/program/src/version.py
+@@ -1,7 +1,7 @@
+ # -*- coding: utf-8 -*-
+ """版本号与更新检查的常量（发布时改这里 + 仓库根目录 version.json）。"""
+ 
+-VERSION = "2026-12-11.6"                     # 本机版本：YYYY-MM-DD.N
++VERSION = "2026-12-12.1"                     # 本机版本：YYYY-MM-DD.N
+ # 发布时**必须**和仓库根 version.json 一起改（tools/test_update.py 会验一致性）。
+ # 2026-11-22.1 那次只写了更新日志、没 bump 这两个文件，结果远端 version.json 一直停在
+ # 2026-11-10.1，所有老客户端最多只能「看到」11.10 —— 用户实测反馈的「只弹到 11.10」。
+diff --git a/program/tools/README.md b/program/tools/README.md
+index 5f12144..2d05fb9 100644
+--- a/program/tools/README.md
++++ b/program/tools/README.md
+@@ -31,6 +31,7 @@
+ | `make_menu_assets.py` | 特别模式菜单字图：三个主按钮（电子小说 / Voice Drama / 返回）+ 电子小说页 9 部 + Voice Drama 页 6 篇 + 系统设置；从解包 T0100 裁（左白右金），找不到才用字模烘主按钮 | 改标题子菜单 / 换素材 |
+ | `check_assets.py` | 素材自检（缺什么、该放哪） | 换机器 / 缺素材 |
+ | `preview_assets.py` | 预览 tga/bmp 素材与坐标 | 调界面坐标 |
++| `preview_portraits.py` | 只预览人物立绘：按角色硬链接整理 `out_char_by_char/`，生成按角色按钮切换的 `game_pak_preview/portraits/index.html` | 看解包立绘 / 补角色名 |
+ | `setup_assets.py` | 下载可自动获取的模型依赖 | 首次部署 |
+ | `build_exe.py` | PyInstaller 打包（onefile） | 发版 |
+ | `restore_cloud_models.py` | 角色聊天模型在「本机 / 云端」之间一键切换（备份在 `characters/<角色>/model.json.cloud.bak`） | 换回云端 / 再切本地 |
+diff --git a/program/tools/make_menu_assets.py b/program/tools/make_menu_assets.py
+index 9026581..f965fde 100644
+--- a/program/tools/make_menu_assets.py
++++ b/program/tools/make_menu_assets.py
+@@ -59,7 +59,7 @@ NOVEL_ITEMS = [
+     ("n5", "台風一過の小春日和", (11, 0)),
+     ("n6", "Twinkle Snow～夢想～", (9, 0)),
+     ("n7", "もう、ホワイトアルバムの季節じゃない", (12, 0)),
+-    ("n8", "歌を忘れた偶像", (10, 0, 401, 424)),
++    ("n8", "歌を忘れた偶像", (10, 0, 401, 431)),
+ ]
+ 
+ # ---- Voice Drama 页：六篇 + 系统设置 / 返回 ----
+@@ -225,6 +225,38 @@ def save_pair(off, on, name):
+     on.save(os.path.join(OUT, name + "_on.png"))
+ 
+ 
++def save_n8_with_sub(im):
++    """n8「歌を忘れた偶像」下面还有原作小字 アイドル（ruby）。
++    主标题按其它标题同样的墨迹大小生成，再在下面拼上小字；返回新增高度由 CSS 补偿。"""
++    outs = []
++    for hover in (False, True):
++        x0, x1 = (im.width // 2, im.width) if hover else (0, im.width // 2)
++        main_src = im.crop((x0, 401, x1, 431))
++        mbb = main_src.split()[3].point(lambda v: 255 if v > 8 else 0).getbbox()
++        if not mbb:
++            continue
++        main = align_ink(main_src.crop(mbb))
++        sub_src = im.crop((x0, 431, x1, 441))
++        sbb = sub_src.split()[3].point(lambda v: 255 if v > 8 else 0).getbbox()
++        if not sbb:
++            continue
++        sub = sub_src.crop(sbb)
++        k = main.width / float(max(1, mbb[2] - mbb[0]))
++        sub = sub.resize((max(1, round(sub.width * k)), max(1, round(sub.height * k))),
++                         Image.LANCZOS)
++        top = 28
++        out = Image.new("RGBA", (main.width, top + sub.height), (0, 0, 0, 0))
++        out.alpha_composite(main, (0, 0))
++        sx = int(round((sbb[0] - mbb[0]) * k))
++        sx = max(0, min(main.width - sub.width, sx))
++        out.alpha_composite(sub, (sx, top))
++        outs.append(out)
++    if len(outs) == 2:
++        off, on = same_size(outs[0], outs[1])
++        save_pair(off, on, "n8")
++        print("  %-8s %-10s %s（含副标题）" % ("n8", "10/0", off.size))
++
++
+ def main():
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--check", action="store_true", help="只检查依赖/选源，不写文件")
+@@ -255,6 +287,11 @@ def main():
+             off, on = same_size(off, on)
+             save_pair(off, on, name)
+             print("  %-8s %-10s %s" % (name, str(row), off.size))
++        # n8 的主标题下面还有原作小字「アイドル」：单独合成，主标题大小不变
++        try:
++            save_n8_with_sub(im)
++        except Exception as e:
++            print("  n8 副标题合成失败：", e)
+         print("已写入", OUT)
+         return 0
+ 
+diff --git a/program/tools/preview_portraits.py b/program/tools/preview_portraits.py
+new file mode 100644
+index 0000000..e87419e
+--- /dev/null
++++ b/program/tools/preview_portraits.py
+@@ -0,0 +1,189 @@
++# -*- coding: utf-8 -*-
++"""只预览角色立绘的网页（按角色分按钮，点谁显示谁，其它隐藏）。
++
++用法：
++    python program/tools/preview_portraits.py
++
++产出：
++    other/dev/game_pak/out_char_by_char/<角色>/<原文件名>.tga   （硬链接，不占额外空间）
++    other/dev/game_pak_preview/portraits/<角色>/<衣服号>/*.webp （预览图）
++    other/dev/game_pak_preview/portraits/index.html             （点按钮切换角色）
++"""
++import html
++import io
++import os
++import re
++import sys
++
++from PIL import Image
++
++ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++SRC = os.path.join(ROOT, "other", "dev", "game_pak", "out_char")
++LINK_ROOT = os.path.join(ROOT, "other", "dev", "game_pak", "out_char_by_char")
++OUT_ROOT = os.path.join(ROOT, "other", "dev", "game_pak_preview", "portraits")
++MAX_SIDE = 420
++
++# 角色前缀 → 中文名（主要角色 + 剧情里能对上的配角；认不出的保留前缀单独成组）
++PREFIX_CN = {
++    "kaz": "和纱", "set": "雪菜", "har": "春希", "tak": "武也", "ioo": "依绪",
++    "tom": "朋", "you": "曜子", "koh": "小春", "izu": "千晶", "mar": "麻理",
++    "miy": "美代子", "mam": "雪菜母亲", "oto": "孝宏",
++    "mat": "松冈", "ham": "滨田", "suz": "铃木", "kiz": "木崎",
++    "aco": "可南子", "hon": "早坂", "mih": "美穗子", "say": "菜都美",
++}
++# 认不出的角色：用前缀单独分组，方便以后补名字
++FALLBACK = {"nak", "pap", "sat", "saw", "shi", "tan", "ueh", "yan", "yos"}
++
++RE = re.compile(r"^([a-z]{3})(\d{3})(\d{3})\.(tga|bmp|png|jpg|jpeg|webp)$", re.I)
++
++
++def char_name(pre):
++    if pre in PREFIX_CN:
++        return PREFIX_CN[pre]
++    if pre in FALLBACK:
++        return "未识别_" + pre
++    return "未识别_" + pre
++
++
++def link_source(pre, fname):
++    """原始 tga 按角色建硬链接目录（不复制、不占空间；原 out_char 保持不动给工具用）"""
++    name = char_name(pre)
++    d = os.path.join(LINK_ROOT, name)
++    os.makedirs(d, exist_ok=True)
++    dst = os.path.join(d, fname)
++    src = os.path.join(SRC, fname)
++    if os.path.exists(dst):
++        return
++    try:
++        os.link(src, dst)
++    except OSError:
++        pass  # 不同卷/无权限就只保留预览图；原文件不动
++
++
++def make_thumb(src, dst):
++    im = Image.open(src)
++    im.load()
++    if im.mode not in ("RGB", "RGBA"):
++        im = im.convert("RGBA")
++    im.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)
++    os.makedirs(os.path.dirname(dst), exist_ok=True)
++    im.save(dst, "WEBP", quality=85, method=4)
++    return im.size
++
++
++def main():
++    if not os.path.isdir(SRC):
++        print("找不到解包立绘目录：", SRC)
++        return 1
++    files = [f for f in os.listdir(SRC) if RE.match(f)]
++    chars = {}
++    for f in sorted(files):
++        m = RE.match(f)
++        pre, code, var = m.group(1).lower(), m.group(2), m.group(3)
++        chars.setdefault(pre, []).append((code, var, f))
++
++    os.makedirs(OUT_ROOT, exist_ok=True)
++    sections = []
++    total = 0
++    for pre in sorted(chars, key=lambda p: (-len(chars[p]), p)):
++        name = char_name(pre)
++        groups = {}
++        for code, var, f in chars[pre]:
++            src = os.path.join(SRC, f)
++            dst = os.path.join(OUT_ROOT, name, code, f.rsplit(".", 1)[0] + ".webp")
++            if not os.path.isfile(dst):
++                make_thumb(src, dst)
++            groups.setdefault(code, []).append((var, f, dst))
++            total += 1
++            link_source(pre, f)
++        sections.append((pre, name, groups))
++
++    # ---- HTML ----
++    buttons = []
++    body = []
++    for idx, (pre, name, groups) in enumerate(sections):
++        cnt = sum(len(v) for v in groups.values())
++        buttons.append(
++            '<button class="cb%s" data-t="%s">%s <span>%d</span></button>'
++            % (" on" if idx == 0 else "", pre, html.escape(name), cnt))
++        parts = ['<section class="sec%s" id="sec-%s">' % (" on" if idx == 0 else "", pre),
++                 '<div class="sec-h">%s <em>%s · %d 张</em></div>' % (html.escape(name), pre, cnt)]
++        for code in sorted(groups):
++            parts.append('<h3>衣服/姿势 %s <em>%d 张</em></h3><div class="grid">' % (code, len(groups[code])))
++            for var, f, dst in sorted(groups[code]):
++                url = os.path.relpath(dst, OUT_ROOT).replace(os.sep, "/")
++                parts.append(
++                    '<div class="card"><img loading="lazy" decoding="async" src="%s" '
++                    'data-big="%s" alt="%s"><div class="n">%s</div><div class="d">变体 %s</div></div>'
++                    % (html.escape(url), html.escape(url), html.escape(f), html.escape(f), var))
++            parts.append("</div>")
++        parts.append("</section>")
++        body.append("".join(parts))
++
++    doc = """<!doctype html><meta charset="utf-8">
++<title>角色立绘预览</title>
++<style>
++:root{color-scheme:dark}
++body{background:#15181c;color:#d8e2e8;font:13px/1.5 "Microsoft YaHei",system-ui,sans-serif;margin:0}
++#bar{position:sticky;top:0;z-index:20;background:rgba(18,22,26,.96);border-bottom:1px solid #2d3d46;
++  padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;backdrop-filter:blur(6px)}
++#bar .title{font-weight:700;color:#8fe3d2;margin-right:8px;white-space:nowrap}
++.cb{background:#1b2a31;color:#cfe9e2;border:1px solid #355863;border-radius:5px;padding:4px 9px;
++  cursor:pointer;font:12px/1.4 inherit}
++.cb span{color:#7f9aa4;font-size:10px}
++.cb:hover{background:#24414b}
++.cb.on{background:#2f6f68;border-color:#57b3a5;color:#fff}
++main{padding:14px 16px 60px}
++.sec{display:none}
++.sec.on{display:block}
++.sec-h{font-size:16px;color:#9fe3d4;margin:4px 0 6px}
++.sec-h em,h3 em{font-style:normal;color:#728a94;font-size:11px;margin-left:8px}
++h3{font-size:12px;color:#e8cf8d;font-weight:600;margin:16px 0 7px;
++  border-bottom:1px solid #26343b;padding-bottom:4px}
++.grid{display:flex;flex-wrap:wrap;gap:10px}
++.card{width:164px;background:#20252a;border:1px solid #2b343a;border-radius:6px;padding:5px}
++.card img{width:100%;height:215px;object-fit:contain;cursor:zoom-in;
++  background:repeating-conic-gradient(#2c3035 0 25%,#23272b 0 50%) 0 0/14px 14px}
++.card .n{font-size:10px;color:#9fb6c0;word-break:break-all;margin-top:3px}
++.card .d{font-size:10px;color:#6d858f}
++#overlay{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.86);display:none;
++  align-items:center;justify-content:center;cursor:zoom-out}
++#overlay.on{display:flex}
++#overlay img{max-width:92vw;max-height:92vh;object-fit:contain}
++</style>
++<div id="bar"><span class="title">角色立绘</span>__BUTTONS__</div>
++<main>__BODY__</main>
++<div id="overlay"><img alt=""></div>
++<script>
++(function(){
++  var bs=[].slice.call(document.querySelectorAll('.cb'));
++  function show(t){
++    bs.forEach(function(b){b.classList.toggle('on',b.dataset.t===t);});
++    [].slice.call(document.querySelectorAll('.sec')).forEach(function(s){
++      s.classList.toggle('on',s.id==='sec-'+t);
++    });
++    window.scrollTo(0,0);
++  }
++  bs.forEach(function(b){b.addEventListener('click',function(){show(b.dataset.t);});});
++  var ov=document.getElementById('overlay'), oi=ov.querySelector('img');
++  [].slice.call(document.querySelectorAll('.card img')).forEach(function(im){
++    im.addEventListener('click',function(){oi.src=im.dataset.big;ov.classList.add('on');});
++  });
++  ov.addEventListener('click',function(){ov.classList.remove('on');oi.removeAttribute('src');});
++})();
++</script>
++"""
++    doc = doc.replace("__BUTTONS__", "".join(buttons)).replace("__BODY__", "".join(body))
++    out_html = os.path.join(OUT_ROOT, "index.html")
++    with io.open(out_html, "w", encoding="utf-8", newline="") as f:
++        f.write(doc)
++    print("角色 %d 个，立绘 %d 张" % (len(sections), total))
++    for pre, name, groups in sections:
++        print("  %-4s %-8s %3d 张" % (pre, name, sum(len(v) for v in groups.values())))
++    print("打开：", out_html)
++    print("整理后的原图（硬链接）：", LINK_ROOT)
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/program/tools/story_cast.py b/program/tools/story_cast.py
+index 31a29d2..b7d16ff 100644
+--- a/program/tools/story_cast.py
++++ b/program/tools/story_cast.py
+@@ -11,9 +11,10 @@
+ 立绘前缀 ↔ 角色（用 4000/6001/6101 的 WN 说话人 + 立绘同屏统计核对过）：
+     kaz 和纱 · set 雪菜 · har 春希 · tak 武也 · ioo 依绪 · tom 朋 · you 曜子
+     koh 小春 · izu 千晶 · mar 麻理 · miy 美代子 · mam 雪菜母亲
++    开樱编辑部同事：mat 松冈 · ham 滨田 · suz 铃木 · kiz 木崎（7100 用）
+ 衣服号取自解包 `sprite_index.tsv`（雪菜的衣服号可从角色包 portrait/index.json 直接对应）。
+ 
+-语音：目前只有 和纱 / 雪菜 有 GPT-SoVITS 语音模型，其它名字只显示名字牌、不合成语音
++语音：和纱 / 雪菜 / 小春 有 GPT-SoVITS 语音模型，其它名字只显示名字牌、不合成语音
+ （`VOICE_MODELS`）。
+ 
+ 对外：
+@@ -24,7 +25,7 @@
+ import os
+ 
+ # 有 GPT-SoVITS 语音模型的名字（harness 里 characters/<名字>/model.json + voice/）
+-VOICE_MODELS = ("和纱", "雪菜")
++VOICE_MODELS = ("和纱", "雪菜", "小春")
+ 
+ # 一部作品里每个说话人固定一张立绘。衣服号按剧情年代挑：
+ #   5000 高一春夏~冬初、5300/5400/7300 高三秋、5200 高三冬 → 高中制服/冬装；
+@@ -44,7 +45,8 @@ CAST = {
+     "5400": {"和纱": ("kaz", "002"), "雪菜": ("set", "001"), "依绪": ("ioo", "013")},
+     "7000": {"雪菜": ("set", "001"), "朋": ("tom", "002"),
+              "可南子": ("aco", "001"), "菜都美": ("say", "001")},
+-    "7100": {"小春": ("koh", "018")},
++    "7100": {"小春": ("koh", "018"), "松冈": ("mat", "002"), "滨田": ("ham", "002"),
++             "铃木": ("suz", "002"), "木崎": ("kiz", "002")},
+     "7200": {"和纱": ("kaz", "013")},
+     "7300": {"和纱": ("kaz", "002"), "雪菜": ("set", "001"), "武也": ("tak", "001")},
+ }
+diff --git a/program/tools/story_works.py b/program/tools/story_works.py
+index 6d0210f..5abeda6 100644
+--- a/program/tools/story_works.py
++++ b/program/tools/story_works.py
+@@ -53,6 +53,11 @@ WORK_SRC = os.environ.get("WA2_WORK_SRC") or os.path.join(
+ GAME_PAK = os.environ.get("WA2_GAME_PAK") or os.path.join(REPO, "other", "dev", "game_pak")
+ ASSETS = os.path.join(ROOT, "res", "assets", "story")
+ STORY_DIR = datadir.sub("story")
++# 原游戏自带完整配音/演出、不搬进电子小说回放的额外篇章：
++# 4000 = Mini AfterStory《幸せへと進む道》（含 4001~4009 场景）
++# 6001 = Mini AfterStory《幸せへと戻る道》
++# 4006/4020/4030/6101 = 同一批特典/追加剧情解码出的独立工作，一并排除
++SKIP_WORKS = {"4000", "4006", "4020", "4030", "6001", "6101"}
+ # 电子小说说话人标注（人工读上下文标的，本机数据、不进仓库）：
+ #   _decoded/story_speakers/<id>.json = {"work": id, "speakers": {"<行号>": "和纱", ...}}
+ # 原文是散文、剧本里没有 W/WN 说话人指令，程序猜不出来，只能人工标。
+@@ -78,7 +83,10 @@ CID_MAP = story_play.CID_MAP
+ def list_works():
+     if not os.path.isdir(WORK_SRC):
+         return []
+-    return sorted(f[:-5] for f in os.listdir(WORK_SRC) if f.endswith(".json"))
++    # Mini AfterStory / 追加剧情（4000、6001、6101 等）原游戏里本身有完整配音和演出，
++    # 不搬进我们的电子小说回放；这里排除掉，避免下次重建又生成。
++    return sorted(f[:-5] for f in os.listdir(WORK_SRC)
++                  if f.endswith(".json") and f[:-5] not in SKIP_WORKS)
+ 
+ 
+ def load_work(wid):
+@@ -225,18 +233,26 @@ def build_assets(works, force, quiet=False):
+ QUOTE_HEADS = ("「", "『")
+ 
+ 
+-def fx_of(ln, prev, assets):
+-    """这一行需要的演出字段（只给变化的部分）"""
++def fx_of(ln, prev, assets, next_bg=""):
++    """这一行需要的演出字段（只给变化的部分）
++
++    next_bg：这一行之后第一张真实背景（跳过 b000000~b000003 黑图）。
++    黑图是换场淡出用的占位，不是场景本身；有后续真实背景时直接切过去，
++    否则会一直卡在上一张（用户 2026-12-12 报「存档 100 那段一直停在蛋糕店」）。
++    """
+     fx = {}
+     bg = (ln.get("bg") or {}).get("file")
+     if bg:
+         url = "assets/story/bg/" + bg.lower()[:-4] + ".webp"
+-        # b000000~b000003 = 引擎的「纯黑」占位图（四个时间变体全是全 0 黑图），
+-        # 电子小说里多是换场淡出用的，不是真实场景。用户 2026-12-03 报「背景时不时变纯黑」：
+-        # 有上一张背景时就保持，不要洗黑；只有整段第一张背景就是黑（前面什么都没有）才用它。
++        # b000000~b000003 = 引擎的「纯黑」占位图（四个时间变体全是全 0 黑图）。
++        # 以前是「有上一张背景就保持」，结果换场前的黑屏一长就停在旧场景；
++        # 现在优先用后面第一张真实背景，没有后续背景才退回保持上一张。
+         _fn = url.rsplit("/", 1)[-1]
+         if re.match(r"^b00000[0-9]\.webp$", _fn) and prev.get("bg"):
+-            url = ""
++            if next_bg and prev.get("bg") != next_bg:
++                url = next_bg
++            else:
++                url = ""
+         if url and prev.get("bg") != url:
+             fx["bg"] = url
+     # 没有 bg 的行（换场景的第一句 / 缺图）**保持上一张背景**：
+@@ -278,6 +294,17 @@ def fx_of(ln, prev, assets):
+ 
+ def build_story(wid, doc, assets):
+     lines = doc["lines"]
++    # 每行后面第一张真实背景（跳过硬编码的纯黑占位 b000000~b000003），
++    # 用来在黑屏过渡时直接切到下一个场景，避免卡在旧背景。
++    next_bg = [""] * len(lines)
++    _nxt = ""
++    for _i in range(len(lines) - 1, -1, -1):
++        next_bg[_i] = _nxt
++        _b = (lines[_i].get("bg") or {}).get("file")
++        if _b:
++            _fn = _b.lower()[:-4] + ".webp"
++            if not re.match(r"^b00000[0-9]\.webp$", _fn):
++                _nxt = "assets/story/bg/" + _fn
+     manual_spk = story_speakers.load_speakers(wid)
+     # 每个说话人固定一张解包立绘（电子小说没有立绘指令，按名字补）
+     cast = {}
+@@ -304,7 +331,7 @@ def build_story(wid, doc, assets):
+         # 没有中文译文的行（补丁字符表乱码 / 翻译工程没覆盖的日文段）：整句跳过，
+         # 演出并到下一句（否则那段背景/BGM 会丢）。2026-12-03 用户报「大段日文」就是这些行。
+         if ln.get("drop") or not (ln.get("zh") or "").strip():
+-            dfx = fx_of(ln, prev, assets)
++            dfx = fx_of(ln, prev, assets, next_bg[li])
+             for _k in ("bg", "cg", "bgm", "novel"):
+                 if _k in dfx:
+                     pending[_k] = dfx[_k]
+@@ -360,7 +387,7 @@ def build_story(wid, doc, assets):
+             msg["zh"] = shown
+             msg["orig"] = jp
+         msg["emo"] = story_emotion.DEFAULT_EMOTION   # 占位；收齐后按上下文统一标注
+-        fx = fx_of(ln, prev, assets)
++        fx = fx_of(ln, prev, assets, next_bg[li])
+         if pending:                   # 前面跳过行的演出叠加到这一句
+             fx = dict(pending, **fx)
+             pending = {}
+diff --git a/program/tools/test_scene_cg.py b/program/tools/test_scene_cg.py
+index 10d6f35..11f1ccd 100644
+--- a/program/tools/test_scene_cg.py
++++ b/program/tools/test_scene_cg.py
+@@ -93,7 +93,7 @@ def main():
+         ("家庭餐厅（白天）", "家庭餐厅（白天）（人来人往）"),
+         ("家庭餐厅（晚上）", "家庭餐厅（晚上）（座无虚席）"),
+         ("家庭餐厅（黄昏）", "家庭餐厅（黄昏）（人流渐少）"),
+-        ("家庭餐厅（入口处）（白天）", "家庭餐厅（入口处）（白天）"),
++        ("家庭餐厅（入口处）（白天）", "家庭餐厅入口处（白天）"),
+         ("家庭餐厅（白天）（空无一人）", "家庭餐厅（白天）（空无一人）"),
+         ("家庭餐厅（全关闭）（空无一人）", "家庭餐厅（全关闭）（空无一人）"),
+     ]
+diff --git a/program/tools/test_tts_cache.py b/program/tools/test_tts_cache.py
+index 5fcf634..2c74096 100644
+--- a/program/tools/test_tts_cache.py
++++ b/program/tools/test_tts_cache.py
+@@ -290,7 +290,7 @@ def main():
+     stutter = TC._smooth_ja("……そ、そうだよ")
+     wordy = TC._smooth_ja("宝物、ね。……そう、呼べるのは、まだ、先の話だろ")
+     check("结巴读点保留", stutter == "……そ、そうだよ", stutter)
+-    check("词间读点照旧去掉", wordy == "宝物ね。……そう呼べるのはまだ先の話だろ", wordy)
++    check("词间读点保留", wordy == "宝物、ね。……そう、呼べるのは、まだ、先の話だろ", wordy)
+     check("结巴保留读点算停顿标记",
+           TC._has_pause_mark("……そ、そう") and not TC._has_pause_mark("今日はいい天気ですね"))
+     # 2026-12-03：省略号不再算停顿标记（否则 96% 带「…」的台词都会被 cut5/0.28 剁碎，语调变平）
+@@ -337,6 +337,37 @@ def main():
+           "そ、そ" in (_q.get("text") or [""])[0], _q.get("text"))
+     shutil.rmtree(d7, ignore_errors=True)
+ 
++    print("[14.5] 普通逗号句不强制切段（cut0，交给模型自己停）")
++    d75 = tempfile.mkdtemp(prefix="wa2_comma_")
++    TC._TTS_CACHE_DIR = d75
++    captured2 = {}
++    real_ready5, real_ensure5, real_post5 = TC._ready, TC._ensure_char_model, TC._post
++    real_peak5, real_pick5 = getattr(TC, "_wav_peak", None), TC.pick_ref
++    TC._ready = True
++    TC._ensure_char_model = lambda: True
++    TC._wav_peak = lambda b: 10000
++    TC.pick_ref = lambda emo, target=None: (os.path.join(d75, "ref.wav"), "")
++
++    def fake_post5(url, timeout=None, port=0):
++        captured2["url"] = url
++        return b"FAKE"
++
++    TC._post = fake_post5
++    try:
++        TC._synthesize_inner("はい、そうですね。", "ja", 3000, "calm", port=0)
++    finally:
++        TC._ready, TC._ensure_char_model, TC._post = real_ready5, real_ensure5, real_post5
++        if real_peak5 is not None:
++            TC._wav_peak = real_peak5
++        TC.pick_ref = real_pick5
++    from urllib.parse import urlparse as _up5, parse_qs as _pq5
++    _q5 = _pq5(_up5(captured2.get("url", "")).query) if captured2.get("url") else {}
++    check("逗号句 text_split_method=cut0",
++          (_q5.get("text_split_method") or [""])[0] == "cut0", _q5.get("text_split_method"))
++    check("送进模型的文本保留逗号",
++          "、" in (_q5.get("text") or [""])[0], _q5.get("text"))
++    shutil.rmtree(d75, ignore_errors=True)
++
+     print("[13] 默认读音表：角色没有 pronunciation.json 也要读对名字")
+     TC._NAME_CACHE = {"path": "", "mtime": 0, "pairs": []}
+     TC._voice_char = ""
+diff --git a/program/tools/test_tts_params.py b/program/tools/test_tts_params.py
+index c8cefb4..4996494 100644
+--- a/program/tools/test_tts_params.py
++++ b/program/tools/test_tts_params.py
+@@ -62,20 +62,26 @@ def main():
+     CAPTURED.clear()
+     TC.synthesize(long_text, "ja", emo="气喘吁吁")
+     q = CAPTURED.get("q") or {}
+-    # 去读点后长度才是判定依据（这句去完读点只剩 30 多字 → cut0 整句合成，语调最自然）
+-    check("去掉读点后 ≤40 字、又没有句末标点的句子用 cut0",
++    # 保留读点后，短句一律 cut0 交给模型自己停（2026-12-11「逗号不停顿」修复）
++    check("≤70 字且没有结巴读点的句子用 cut0",
+           (q.get("text_split_method") or [""])[0] == "cut0",
+           (len((q.get("text") or [""])[0]), q.get("text_split_method")))
+     CAPTURED.clear()
+     TC.synthesize("これは、テスト。もう、いいのか。", "ja", emo="calm")
+     q = CAPTURED.get("q") or {}
+-    check("有「。」的句子用 cut5（按句切）",
+-          (q.get("text_split_method") or [""])[0] == "cut5",
++    check("有「。」的短句也用 cut0（不再按逗号切碎）",
++          (q.get("text_split_method") or [""])[0] == "cut0",
+           (q.get("text_split_method"), q.get("text")))
+-    check("句间停顿收紧到 0.15s", (q.get("fragment_interval") or [""])[0] == "0.15",
++    check("句间停顿 0.15s", (q.get("fragment_interval") or [""])[0] == "0.15",
+           q.get("fragment_interval"))
+-    check("发出去的文本已去掉词间读点",
+-          "、" not in (q.get("text") or [""])[0], (q.get("text") or [""])[0])
++    check("发出去的文本保留读点",
++          "、" in (q.get("text") or [""])[0], (q.get("text") or [""])[0])
++    CAPTURED.clear()
++    TC.synthesize("これは、テストです。" * 9, "ja", emo="calm")
++    q = CAPTURED.get("q") or {}
++    check(">70 字且带句末标点用 cut3（只在句末切）",
++          (q.get("text_split_method") or [""])[0] == "cut3",
++          (len((q.get("text") or [""])[0]), q.get("text_split_method")))
+ 
+     print("[3] 情绪参数表覆盖公开提示词里的全部标签")
+     for _emo in ("calm", "soft", "毒舌", "撒娇", "哭腔", "调侃吐槽", "问句",
+diff --git a/program/tools/test_tts_refs.py b/program/tools/test_tts_refs.py
+index 5f98871..017e0e3 100644
+--- a/program/tools/test_tts_refs.py
++++ b/program/tools/test_tts_refs.py
+@@ -283,15 +283,17 @@ def main():
+             pass
+         shutil.rmtree(tmp4, ignore_errors=True)
+ 
+-    # ---- 2026-11-24 用户报「一句词一段词地吐」：模型日语每个词都带「、」，
+-    #      GPT-SoVITS 按标点切段后一句话被切成十几段。合成前要去掉词间读点。
+-    print("\n[10] 日语去读点（_smooth_ja）")
++    # ---- 2026-12-11 用户报「标点后面没停顿」：读点保留，交给模型自己停；
++    #      以前删掉读点会把逗号处的停顿一起吃掉。
++    print("\n[10] 日语读点保留（_smooth_ja）")
+     raw = "……これ、で、いいのか。なんか、まだ、落ち着かない。こんな、の、着て、外、歩くの、恥ずかしい、んだけど"
+     sm = T._smooth_ja(raw)
+-    check("词间「、」全去掉", "、" not in sm, sm)
++    check("词间「、」保留", "、" in sm, sm)
+     check("句末「。」保留", "。" in sm, sm)
+     check("「……」保留", "……" in sm, sm)
+-    check("长度变短（碎片变少）", len(sm) < len(raw), "%d -> %d" % (len(raw), len(sm)))
++    check("不丢字（只收敛标点）", len(sm) >= len(raw) - 2, "%d -> %d" % (len(raw), len(sm)))
++    check("连续读点收敛", T._smooth_ja("あ、、い") == "あ、い", T._smooth_ja("あ、、い"))
++    check("中文逗号统一成读点", T._smooth_ja("はい，そう") == "はい、そう")
+     check("连续感叹号收敛",
+           T._smooth_ja("えっ！！！") == "えっ！", T._smooth_ja("えっ！！！"))
+     check("空格/换行去掉", T._smooth_ja("あの ね\nそう") == "あのねそう",
+diff --git a/version.json b/version.json
+index 1ef9de2..785afc5 100644
+--- a/version.json
++++ b/version.json
+@@ -1,5 +1,5 @@
+ {
+-  "version": "2026-12-11.6",
++  "version": "2026-12-12.1",
+   "url": "https://github.com/niemals-wieder/ai-chat-ui-arch/tree/master/other/docs/patches",
+   "portable_url": "",
+   "notes": ""
