@@ -17,7 +17,7 @@
     python tools/make_asset_pack.py                 # 用当前 version.json 打
     python tools/make_asset_pack.py --out X.zip     # 指定输出
     python tools/make_asset_pack.py --no-bgm        # 不打 BGM（体积小很多）
-产物默认放 `program/release/资源补丁_<版本>_<时间>.zip`。
+产物默认放 `release/patches/资源补丁_<版本>_<时间>.zip`（仓库根目录的 release，不在 program 下）。
 """
 import argparse
 import io
@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PROGRAM = os.path.dirname(HERE)
 REPO = os.path.dirname(PROGRAM)
 RES = os.path.join(PROGRAM, "res", "assets")
-RELEASE = os.path.join(PROGRAM, "release")
+RELEASE = os.path.join(REPO, "release", "patches")
 
 MANIFEST = "wa2_asset_pack.json"
 KIND = "wa2-asset-pack"
@@ -136,7 +136,7 @@ def build(out_path="", no_bgm=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="打包电子小说资源补丁（zip）")
-    ap.add_argument("--out", default="", help="输出 zip 路径（默认 program/release/资源补丁_<版本>_<时间>.zip）")
+    ap.add_argument("--out", default="", help="输出 zip 路径（默认 release/patches/资源补丁_<版本>_<时间>.zip）")
     ap.add_argument("--no-bgm", action="store_true", help="不打 BGM（体积小很多）")
     a = ap.parse_args(argv)
     return 0 if build(a.out, a.no_bgm) else 1
