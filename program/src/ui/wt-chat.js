@@ -357,6 +357,7 @@
             l: window.__lastVoiceReq.l || "",
             e: window.__lastVoiceReq.e || "",
             c: window.__lastVoiceReq.c || "",
+            ref: window.__lastVoiceReq.ref || "",
             key: window.__lastVoiceReq.key || ""
           };
           if (WA2.backlog && WA2.backlog.setVoiceOnLast) WA2.backlog.setVoiceOnLast(window.__lastVoiceReq);

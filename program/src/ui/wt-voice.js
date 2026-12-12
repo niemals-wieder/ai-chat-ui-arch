@@ -157,7 +157,8 @@
     var _emo = emoFor(text);
     /* 把这次真正用到的参数记下来：回想重放要原样复用，否则参数一漂就缓存未命中
        （用户报「同一句话重放还要等加载」）。 */
-    var _req = { t: text, l: _lang, e: _emo, c: speaker || "" };
+    var _req = { t: text, l: _lang, e: _emo, c: speaker || "",
+                 ref: String(window.__voiceRef || "").trim() };
     try { window.__lastVoiceReq = _req; } catch (e) {}
     var _spJa = (jaOverride !== undefined ? jaOverride : window.__speakJa);
     if (_lang === "zh") _spJa = "";

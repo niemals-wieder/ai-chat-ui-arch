@@ -30,7 +30,8 @@
       const rows = list.querySelectorAll(".hline.her");
       const row = rows[rows.length - 1];
       if (!row) return false;
-      row.dataset.voice = JSON.stringify({ t: req.t, l: req.l || "", e: req.e || "" });
+      row.dataset.voice = JSON.stringify({ t: req.t, l: req.l || "", e: req.e || "",
+                                           ref: req.ref || "" });
       return true;
     } catch (e) { return false; }
   }
@@ -152,6 +153,7 @@
     }
     $("historyList").appendChild(d);
     $("historyList").scrollTop = $("historyList").scrollHeight;
+    return d;
   }
 
   /* 高亮色：取游戏原图里黄字字芯的颜色 RGB(250,246,164) = #FAF6A4 */
@@ -229,6 +231,17 @@
        没有记录（老存档 / 老行）才退回按当前语言与情绪推算。 */
     let voiceReq = null;
     try { voiceReq = row.dataset.voice ? JSON.parse(row.dataset.voice) : null; } catch (e) { voiceReq = null; }
+    /* 剧本回放里这一行可能刚在匹配面板换过参考音频：以当前剧本行的 dbg_ref 为准，
+       否则回想重播会用当初的缓存/参考，听起来还是旧声音。 */
+    var _ref = "";
+    try {
+      if (window.__storyLines && row.dataset.idx !== undefined &&
+          WA2.replay && WA2.replay.isStory && WA2.replay.isStory()) {
+        var _lm = window.__storyLines[parseInt(row.dataset.idx, 10)];
+        if (_lm && _lm.dbg_ref) _ref = String(_lm.dbg_ref);
+      }
+    } catch (e) {}
+    if (!_ref && voiceReq && voiceReq.ref) _ref = String(voiceReq.ref);
     const emo = (voiceReq && voiceReq.e) ? String(voiceReq.e)
               : ((row.dataset.emo || "").trim() ||
                  (window.emoOf ? window.emoOf(clean) : "calm"));
@@ -253,9 +266,12 @@
     var _spkJaq = (!_zhMode && _useJa) ? ("&speak_ja=" + encodeURIComponent(clean)) : "";
     function normalUrl() {
       return "/api/tts?text=" + encodeURIComponent(vText) + "&lang=" + encodeURIComponent(vLang) +
-             "&emotion=" + encodeURIComponent(emo) + _spkJaq + _charQ;
+             "&emotion=" + encodeURIComponent(emo) + _spkJaq + _charQ +
+             (_ref ? ("&ref=" + encodeURIComponent(_ref)) : "");
     }
     function keyUrl() {
+      /* 换过参考音频就不能再按旧缓存 key 取，否则还是旧声音 */
+      if (_ref) return "";
       /* 只按「当初那次的缓存 key」取；语言和当前设置不一致（比如当时是中文、现在是日语）
          就不用了，免得切了语言重播还是旧语言 */
       var _ok = voiceReq && voiceReq.key && (voiceReq.l || "ja") === vLang;
@@ -340,10 +356,14 @@
       const _jaMode = !!(WA2.lang && WA2.lang.isJa && WA2.lang.isJa());
       const shown = isHer ? ((_jaMode && _ja) ? _ja : (m.zh || m.content || "")) : (m.content || "");
       if (!shown) return;
-      addHistory(m.role, shown, isHer ? (m.content || "") : "",
+      var _row = addHistory(m.role, shown, isHer ? (m.content || "") : "",
                  isHer ? (m.emo || "") : "", isHer ? (m.speaker || "") : "",
                  isHer ? !!m.narr : false, isHer ? (m.cid || "") : "",
                  isHer ? (m.ja || "") : "", i);
+      /* 读档后把当初合作用的参数（含参考音频）还给这条回想 */
+      if (isHer && m.voice && _row) {
+        try { _row.dataset.voice = JSON.stringify(m.voice); } catch (e) {}
+      }
     });
   }
 
