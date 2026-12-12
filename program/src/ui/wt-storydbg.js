@@ -16,7 +16,7 @@
 
   var S = {
     stories: [], cur: "", st: null, msgs: [], line: 0,
-    sprites: [], refs: null, char: "", auto: true, dirty: {},
+    sprites: [], spriteDims: {}, refs: null, char: "", auto: true, dirty: {},
     sprChar: "",             /* 立绘筛选：""=全部，否则角色前缀（kaz/set/koh…） */
     open: false, saveTimer: null, pollTimer: null
   };
@@ -189,7 +189,8 @@
       '<div id="dbLine" class="db-line"></div>' +
       '<div class="db-sec">立绘（解包 story/sprite）</div>' +
       '<div id="dbSprChars" class="db-row"></div>' +
-      '<div id="dbSpr"></div><div class="db-row"><button id="dbSprAdd">+ 加一张</button></div>' +
+      '<div id="dbSpr"></div><div class="db-row"><button id="dbSprAdd">+ 加一张</button>' +
+      '<button id="dbSprFix" title="把这一句所有立绘的 w/h 改回原始尺寸">修正尺寸</button></div>' +
       '<div class="db-sec">语音参考音频</div>' +
       '<div class="db-row"><select id="dbRefG"></select><select id="dbRefF"></select>' +
       '<button id="dbRefTest">试听</button><button id="dbSynth" title="用当前参考音频重新合成这句">合成</button></div>' +
@@ -231,7 +232,19 @@
     $("dbSprAdd").onclick = function () {
       var arr = effSprites(S.line).slice();
       var pool = spritePool();
-      arr.push({ f: pool[0] || "", x: 0, l: 0, a: 256, w: 0, h: 0 });
+      var f = pool[0] || "";
+      var dim = spriteSize(f, 0, 0);
+      arr.push({ f: f, x: 0, l: 0, a: 256, w: dim.w, h: dim.h });
+      markLine(S.line, { sprites: arr });
+      renderSprites();
+    };
+    $("dbSprFix").onclick = function () {
+      var arr = effSprites(S.line).slice().map(function (s) {
+        var b = String(s.f || "").split("/").pop().toLowerCase();
+        var d = (S.spriteDims || {})[b];
+        if (!d || !d[0] || !d[1]) return s;
+        return Object.assign({}, s, { w: d[0], h: d[1] });
+      });
       markLine(S.line, { sprites: arr });
       renderSprites();
     };
@@ -288,7 +301,10 @@
       return loadStoryMsgs(sid);
     }).then(function () {
       if (!S.sprites.length) {
-        return get("/api/storydbg/sprites").then(function (d) { S.sprites = (d && d.sprites) || []; });
+        return get("/api/storydbg/sprites").then(function (d) {
+          S.sprites = (d && d.sprites) || [];
+          S.spriteDims = (d && d.dims) || {};
+        });
       }
       return null;
     }).then(function () { renderAll(); loadRefsForLine(); });
@@ -393,6 +409,14 @@
     var a = S.sprites.filter(function (f) { return sprPrefix(f) === S.sprChar; });
     return a.length ? a : S.sprites;
   }
+  /* 预览 webp 是缩过的，摆位必须用原始 1280x720 坐标；没有尺寸表时才退回图片自然尺寸 */
+  function spriteSize(f, nw, nh) {
+    var b = String(f || "").split("/").pop().toLowerCase();
+    var d = S.spriteDims && S.spriteDims[b];
+    if (d && d[0] && d[1]) return { w: d[0], h: d[1] };
+    if (nw && nh) return { w: nw, h: nh };
+    return { w: 960, h: 720 };
+  }
   function renderSpriteChars() {
     var box = $("dbSprChars");
     if (!box) return;
@@ -458,13 +482,15 @@
         img.onload = function () {
           var cur = effSprites(S.line).slice();
           var o = Object.assign({}, cur[idx]);
-          o.f = f; o.w = img.naturalWidth || o.w || 960; o.h = img.naturalHeight || o.h || 720;
+          var dim = spriteSize(f, img.naturalWidth, img.naturalHeight);
+          o.f = f; o.w = dim.w; o.h = dim.h;
           o.a = o.a === undefined ? 255 : o.a; o.x = o.x || 0; o.l = o.l || 0;
           cur[idx] = o;
           markLine(S.line, { sprites: cur });
         };
         img.onerror = function () {
-          var cur = effSprites(S.line).slice(); var o = Object.assign({}, cur[idx]); o.f = f;
+          var cur = effSprites(S.line).slice(); var o = Object.assign({}, cur[idx]);
+          var dim = spriteSize(f, 0, 0); o.f = f; o.w = dim.w; o.h = dim.h;
           cur[idx] = o; markLine(S.line, { sprites: cur });
         };
         img.src = "/game/" + f;

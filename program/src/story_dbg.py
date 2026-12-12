@@ -173,6 +173,17 @@ def sprite_files():
         return []
 
 
+def sprite_dims():
+    """立绘原始尺寸：预览 webp 是缩过的，播放器摆位要的是 1280x720 引擎坐标。"""
+    p = os.path.join(_assets_dir(), "story", "sprite_dims.json")
+    try:
+        with io.open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
 def _char_dir(char=""):
     import characters
     try:

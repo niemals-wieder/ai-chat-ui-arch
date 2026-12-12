@@ -35,7 +35,8 @@ class StoryDbgApi:
             st["char"] = SD.ref_groups("")[0]
             return self._json(st)
         if p == "/api/storydbg/sprites":
-            return self._json({"ok": True, "sprites": SD.sprite_files()})
+            return self._json({"ok": True, "sprites": SD.sprite_files(),
+                               "dims": SD.sprite_dims()})
         if p == "/api/storydbg/refs":
             char = (q.get("char") or [""])[0]
             name, groups = SD.ref_groups(char)
