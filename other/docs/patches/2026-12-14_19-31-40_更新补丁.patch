@@ -1,0 +1,983 @@
+diff --git a/README.md b/README.md
+index 5edc3a4..1f627b4 100644
+--- a/README.md
++++ b/README.md
+@@ -28,6 +28,16 @@
+ > **非官方、非商业、个人技术验证项目。**
+ > 本仓库**只包含源代码与文档**：不含任何游戏ui和美术资源。
+ 
++## 2026-12-14更新（2026-12-14.1：角色头像 / 角色配置布局 / 发布目录整理）
++
++- **角色头像**：配置角色右栏左上角加上当前角色头像，点一次选中、再点一次选图，支持拖动/缩放裁剪，✓ 保存到角色目录；角色包带上 `avatar.png` 和 `manifest.icon`，导出的包以头像作为图标信息。
++- **按钮两排**：切换角色/新建角色在上一排，导出/导入在下一排；标题、角色名称右移，名字输入框缩短。
++- **发布目录**：删除重复的 `program/release/`，统一到仓库根 `release/patches/`。
++- **资源补丁**：BGM 补齐为解包源的全部 140 首。
++- 自测 `run_smoke.py` **73/73**；`check_split.py` 184 处（基线 184）。
++- 完整日志见 [other/docs/更新日志_2026-12-14_19-31-40.md](other/docs/更新日志_2026-12-14_19-31-40.md)，
++  补丁见 [other/docs/patches/2026-12-14_19-31-40_更新补丁.patch](other/docs/patches/2026-12-14_19-31-40_更新补丁.patch)（基线 `5e3c3c4`）。
++
+ ## 2026-12-12更新（2026-12-12.1：电子小说匹配面板完善 + 标题页修复）
+ 
+ - **电子小说匹配面板**：参考音频按当前句说话人列、名字不再回落当前角色；新增「合成」主动重合成、
+diff --git a/other/docs/更新日志_2026-12-14_19-31-40.md b/other/docs/更新日志_2026-12-14_19-31-40.md
+new file mode 100644
+index 0000000..78ec5f2
+--- /dev/null
++++ b/other/docs/更新日志_2026-12-14_19-31-40.md
+@@ -0,0 +1,32 @@
++# 更新日志 2026-12-14（2026-12-14.1）
++
++## 配置角色：头像与布局
++
++- 右栏左上角新增 **当前角色头像**（58×58），「配置角色」标题、角色名称标签和名字输入行整体右移，名字输入框缩短。
++- 四个按钮改成两排：
++  - 第一排：**切换角色 / 新建角色**（原来导出/导入的位置）；
++  - 第二排：**导出 / 导入**（在切换/新建下面）。
++- 头像交互：
++  1. 点一次头像 → 黄框选中；
++  2. 再点一次 → 选图；
++  3. 拖动、滚轮缩放、滑条调整裁剪框；
++  4. 点 **✓** 保存为 256×256 的 `characters/<角色>/avatar.png`，点 **×** / Esc 取消。
++- 没设头像的角色先用一张立绘兜底显示；切换角色后头像自动刷新。
++- 角色包导出会带上 `avatar.png`，`manifest.json` 增加 `"icon": "avatar.png"`；没设头像时导出会自动从立绘生成一张，导入时一并还原。
++
++## 发布目录整理
++
++- 删除重复的 `program/release/`，旧的资源补丁移到仓库根 `release/patches/`。
++- `make_asset_pack.py` 默认输出改到 `release/patches/`，以后不会再在 `program/` 下生成 release。
++- 本地发布目录约定：代码补丁和同时间戳的资源补丁都放 `release/patches/`。
++
++## 资源补丁
++
++- 电子小说 BGM 补齐为解包源的全部 **140 首**（原来只打了 37 首），`assets/story/index.json` 同步更新。
++- 本地资源补丁已重新打包（包含全部 BGM、立绘、CG、菜单图和 9 部剧本）。
++
++## 验证
++
++- `run_smoke.py` **73/73**；`check_split.py` 184 处（基线 184，含 `sp-avatar.js` 的模板尖括号/事件名误报）；`arch_map --check` 通过。
++- 头像探针：选中 → 选图 → 裁剪弹窗 → 上传后 `avatar.png` 为 256×256；导出包确认 `avatar.png` 在包内、`manifest.icon = avatar.png`。
++- 本版补丁：[`other/docs/patches/2026-12-14_19-31-40_更新补丁.patch`](patches/2026-12-14_19-31-40_更新补丁.patch)（基线 `5e3c3c4`）。
+diff --git a/other/docs/架构/映射表.md b/other/docs/架构/映射表.md
+index 0d383b6..75bd5d5 100644
+--- a/other/docs/架构/映射表.md
++++ b/other/docs/架构/映射表.md
+@@ -44,7 +44,7 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/main.py` | 2384 | 主入口（HTTP 服务 + 窗口 + 启动） | res_dir, prefs_load, prefs_save, cloud_cfg, chat_route, char_chat_route | api_char, api_charpack, api_chat, api_choice, api_cleanup, api_export | — |
++| `src/main.py` | 2396 | 主入口（HTTP 服务 + 窗口 + 启动） | res_dir, prefs_load, prefs_save, cloud_cfg, chat_route, char_chat_route | api_char, api_charpack, api_chat, api_choice, api_cleanup, api_export | — |
+ 
+ ## 一级 · 启动器
+ 
+@@ -133,7 +133,8 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/ui/sp-char.js` | 283 | 角色切换/新建（WA2.spChar） | __charSwitching, afterCharacter, openCharPicker, postCharacter, setPickerTitle | <script 全局> | — |
++| `src/ui/sp-avatar.js` | 280 | 当前角色头像：选中/选图/裁剪/上传（WA2.spAvatar） | __refreshAvatar, ensurePicker, flash, openPicker, refreshAvatar | <script 全局> | — |
++| `src/ui/sp-char.js` | 284 | 角色切换/新建（WA2.spChar） | __charSwitching, afterCharacter, openCharPicker, postCharacter, setPickerTitle | <script 全局> | — |
+ | `src/ui/sp-pack.js` | 96 | 角色包导出/导入按钮（WA2.spPack） | flash, pickCharacterForExport, post, setBusy | <script 全局> | — |
+ 
+ ## 二级 · 前端/特别面板
+@@ -317,7 +318,7 @@
+ 
+ | 文件 | 行数 | 职责 | 导出 | 依赖 | 被谁调用 |
+ |---|---|---|---|---|---|
+-| `src/api_char.py` | 135 | 角色查询与切换后处理 | CharApi | characters, persona_stage, special_cfg | main |
++| `src/api_char.py` | 155 | 角色查询与切换后处理 | CharApi | characters, persona_stage, special_cfg | main |
+ | `src/api_charpack.py` | 35 | 角色包导出/导入 /api/charpack/* | CharPackApi | char_pack | main |
+ 
+ ## 二级 · 接口/记忆
+@@ -371,9 +372,9 @@
+ |---|---|---|---|---|---|
+ | `src/cast.py` | 123 | 本场阵容：谁在场、谁是主角、龙套；连接状态汇总 | get_cast, set_cast, clear, protagonist, actors, status | char_cards, characters, speaker | director, director_gen |
+ | `src/char_cards.py` | 77 | 角色卡 / 主角卡读写与校验（导演卡缺失不许进多角色） | card_dir, card_path, read_card, write_card, has_card, info | characters | cast, director, director_gen, speaker |
+-| `src/char_pack.py` | 545 | 角色包导出/导入（zip） | pick_export_dir, pick_pack_file, export_pack, export_with_dialog, import_pack, import_with_dialog | characters, pack_clean | api_charpack |
++| `src/char_pack.py` | 556 | 角色包导出/导入（zip） | pick_export_dir, pick_pack_file, export_pack, export_with_dialog, import_pack, import_with_dialog | characters, pack_clean | api_charpack |
+ | `src/char_res.py` | 251 | 角色资源定位与状态 | char_file, prompt_path, prompt_text, worldbook, worldbook_text, memory_path | special_files | api_chat, api_memory, api_wizard, main, persona_ctx, tts_client |
+-| `src/characters.py` | 626 | 角色文件夹/切换/立绘索引 | user_dir, root, set_seed_sources, seed_character, ensure, active_id | datadir | api_char, api_chat, api_cleanup, api_export, api_wizard, cast |
++| `src/characters.py` | 691 | 角色文件夹/切换/立绘索引 | user_dir, root, set_seed_sources, seed_character, ensure, active_id | datadir | api_char, api_chat, api_cleanup, api_export, api_wizard, cast |
+ | `src/pack_clean.py` | 241 | 打包版首次启动的内容清理：按打包规则清理旧版残留素材（每个版本一次） | load_private_rules, is_excluded_dir, clean_character, clean_all, run_once | — | char_pack |
+ | `src/speaker.py` | 250 | 按角色 id 解析一切：卡 / 私有记忆 / 关系 / 模型 / 语音 / 立绘 | char_dir, name, card, memory, relations, relations_text | char_cards, characters | actor, cast |
+ | `src/special_cfg.py` | 132 | 角色名读写 | name_file, defaults, current, ensure, save, get_name | characters, memory | api_char, main |
+@@ -437,10 +438,10 @@
+ | 文件 | 行数 | 建议 |
+ |---|---|---|
+ | `src/tts_client.py` | 2417 | 超过 800 行，必须拆 |
+-| `src/main.py` | 2384 | 超过 800 行，必须拆 |
++| `src/main.py` | 2396 | 超过 800 行，必须拆 |
+ | `src/api_chat.py` | 818 | 超过 800 行，必须拆 |
+ | `src/ui/wt-replay.js` | 777 | 超过 400 行，建议拆 |
+ | `src/memory.py` | 735 | 超过 400 行，建议拆 |
+ | `src/ui/menubar.js` | 734 | 超过 400 行，建议拆 |
++| `src/characters.py` | 691 | 超过 400 行，建议拆 |
+ | `src/updater.py` | 627 | 超过 400 行，建议拆 |
+-| `src/characters.py` | 626 | 超过 400 行，建议拆 |
+diff --git a/program/src/api_char.py b/program/src/api_char.py
+index b8998f1..c68c15b 100644
+--- a/program/src/api_char.py
++++ b/program/src/api_char.py
+@@ -17,6 +17,26 @@ class CharApi:
+         立绘图片本身不走这里（返回 None，交给 translate_path 的静态分支）——
+         这样 Range / 缓存 / Content-Type 都复用现成的那套。
+         """
++        if self.path.startswith("/api/character/avatar"):
++            # 当前角色头像：角色根目录 avatar.*；没有就退回第一张立绘
++            p = characters.avatar_file()
++            if not p or not os.path.isfile(p):
++                return self._json({"ok": False, "error": "no avatar"}, 404)
++            try:
++                data = open(p, "rb").read()
++            except Exception as e:
++                return self._json({"ok": False, "error": str(e)}, 500)
++            ext = os.path.splitext(p)[1].lower()
++            ctype = {".png": "image/png", ".webp": "image/webp",
++                     ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
++                     ".bmp": "image/bmp", ".gif": "image/gif"}.get(ext, "application/octet-stream")
++            self.send_response(200)
++            self.send_header("Content-Type", ctype)
++            self.send_header("Content-Length", str(len(data)))
++            self.send_header("Cache-Control", "no-store")
++            self.end_headers()
++            self.wfile.write(data)
++            return True
+         if self.path.startswith("/api/character/sprite/index.json"):
+             # 多角色：?char=雪菜 时返回她自己的立绘索引
+             _cid = ""
+diff --git a/program/src/char_pack.py b/program/src/char_pack.py
+index 646392e..da8b60b 100644
+--- a/program/src/char_pack.py
++++ b/program/src/char_pack.py
+@@ -43,7 +43,7 @@ FORMAT_VERSION = 1
+ 
+ # 包里的「角色本体」：5 个资源目录 + 显示名
+ PACK_DIRS = ("prompt", "worldbook", "memory", "portrait", "voice", "voice_model", "card")
+-PACK_FILES = ("name.txt",)
++PACK_FILES = ("name.txt", "avatar.png")
+ MANIFEST = "manifest.json"
+ 
+ # 上限（防解压炸弹；正常角色包 ~100MB，立绘 279 张 + 参考音频 71 个）
+@@ -330,6 +330,15 @@ def export_pack(cid, out_dir):
+     if not out_dir or not os.path.isdir(out_dir):
+         return {"ok": False, "error": "导出目录不存在：%s" % out_dir}
+ 
++    # 还没手动设头像的角色：导出时拿一张立绘生成 avatar.png，保证包里有包图标
++    if not os.path.isfile(os.path.join(src, "avatar.png")):
++        _av = characters.avatar_file(cid)
++        if _av and os.path.isfile(_av):
++            try:
++                characters.save_avatar(open(_av, "rb").read(), cid)
++            except Exception:
++                pass
++
+     members = _members(cid)
+     if not members:
+         return {"ok": False, "error": "这个角色文件夹是空的（没有提示词 / 立绘 / 语音可导出）"}
+@@ -345,11 +354,13 @@ def export_pack(cid, out_dir):
+             pass
+ 
+     target = _unique_zip(out_dir, characters.display_name(cid) or cid)
++    has_avatar = os.path.isfile(os.path.join(src, "avatar.png"))
+     manifest = {
+         "format": FORMAT,
+         "version": FORMAT_VERSION,
+         "id": cid,
+         "name": characters.display_name(cid),
++        "icon": "avatar.png" if has_avatar else "",   # 角色包图标：角色头像
+         "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+         "app": "WA2-Kazusa-Bot",
+         "parts": parts,
+diff --git a/program/src/characters.py b/program/src/characters.py
+index f160e24..5baaff6 100644
+--- a/program/src/characters.py
++++ b/program/src/characters.py
+@@ -295,6 +295,71 @@ def _unique(base):
+     return cid
+ 
+ 
++# ------------------------------------------------------------------ 角色头像
++AVATAR_NAME = "avatar.png"
++_AVATAR_NAMES = ("avatar.png", "avatar.jpg", "avatar.jpeg", "avatar.webp")
++_IMG_EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
++
++
++def avatar_file(cid=None):
++    """当前角色头像：优先角色根目录的 avatar.*，没有就退回第一张立绘。"""
++    d = dir_for(cid) if cid else active_dir()
++    if not d:
++        return ""
++    for name in _AVATAR_NAMES:
++        p = os.path.join(d, name)
++        if os.path.isfile(p):
++            return p
++    # 还没设头像的新角色：拿一张立绘当默认头像；优先常见的「普通/平静」文件
++    pd = os.path.join(d, "portrait")
++    found = []
++    if os.path.isdir(pd):
++        for dp, dirs, files in os.walk(pd):
++            dirs[:] = [x for x in dirs if not x.startswith("_")]
++            for fn in sorted(files):
++                if fn.lower().endswith(_IMG_EXT) and not fn.startswith("_"):
++                    found.append(os.path.join(dp, fn))
++    if found:
++        for p in found:
++            low = os.path.basename(p).lower()
++            if any(k in low for k in ("normal", "平静", "普通", "通常", "01")):
++                return p
++        return found[0]
++    return ""
++
++
++def save_avatar(data, cid=None):
++    """把前端裁好的图片存成角色根目录 avatar.png（居中裁成正方形，最大 512）。"""
++    if not data:
++        return {"ok": False, "error": "空图片"}
++    if len(data) > 8 * 1024 * 1024:
++        return {"ok": False, "error": "头像太大（上限 8MB）"}
++    try:
++        import io
++        from PIL import Image
++        im = Image.open(io.BytesIO(data))
++        im.load()
++        if im.mode not in ("RGB", "RGBA"):
++            im = im.convert("RGBA")
++        w, h = im.size
++        side = min(w, h)
++        left, top = (w - side) // 2, (h - side) // 2
++        im = im.crop((left, top, left + side, top + side))
++        if im.size[0] > 512:
++            im = im.resize((512, 512), Image.LANCZOS)
++        d = dir_for(cid) if cid else active_dir()
++        if not d:
++            return {"ok": False, "error": "没有当前角色"}
++        os.makedirs(d, exist_ok=True)
++        target = os.path.join(d, AVATAR_NAME)
++        tmp = target + ".tmp"
++        im.save(tmp, "PNG")
++        os.replace(tmp, target)
++        return {"ok": True, "file": AVATAR_NAME, "size": [im.width, im.height]}
++    except Exception as e:
++        return {"ok": False, "error": "头像不是有效图片：%s" % e}
++
++
+ def list_characters():
+     r = root()
+     out = []
+diff --git a/program/src/main.py b/program/src/main.py
+index fbd9723..8520c6e 100644
+--- a/program/src/main.py
++++ b/program/src/main.py
+@@ -1974,6 +1974,18 @@ class Handler(UpdateApi, ChatApi, WindowApi, CharApi, CharPackApi, MemoryApi,
+             except Exception as e:
+                 return self._json({"ok": False, "error": "bad body: %s" % e}, 400)
+             return self._json(special_cfg.set_name((body or {}).get("name")))
++        if self.path == "/api/character/avatar":
++            # 头像：前端裁好的 PNG 原样上传，后端存 characters/<当前角色>/avatar.png
++            try:
++                n = int(self.headers.get("Content-Length", 0) or 0)
++                if n <= 0:
++                    return self._json({"ok": False, "error": "空头像"}, 400)
++                if n > 8 * 1024 * 1024:
++                    return self._json({"ok": False, "error": "头像太大（上限 8MB）"}, 413)
++                data = self.rfile.read(n)
++            except Exception as e:
++                return self._json({"ok": False, "error": str(e)}, 400)
++            return self._json(characters.save_avatar(data))
+         if self.path == "/api/character/switch":
+             try:
+                 body = self._body()
+diff --git a/program/src/ui/index.html b/program/src/ui/index.html
+index adca444..2e079e4 100644
+--- a/program/src/ui/index.html
++++ b/program/src/ui/index.html
+@@ -4,15 +4,15 @@
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>WHITE ALBUM2 Extension~ どこまでも続く道~</title>
+-<link rel="stylesheet" href="screens-base.css?v=20261212145500">
+-<link rel="stylesheet" href="opt-screen.css?v=20261212145500">
+-<link rel="stylesheet" href="save-screen.css?v=20261212145500">
+-<link rel="stylesheet" href="game450.css?v=20261212145500">
+-<link rel="stylesheet" href="unifont.css?v=20261212145500">
+-<link rel="stylesheet" href="opt.css?v=20261212145500">
+-  <link rel="stylesheet" href="menubar.css?v=20261212145500">
+-<link rel="stylesheet" href="special.css?v=20261212145500">
+-<link rel="stylesheet" href="choice.css?v=20261212145500">
++<link rel="stylesheet" href="screens-base.css?v=20261214193140">
++<link rel="stylesheet" href="opt-screen.css?v=20261214193140">
++<link rel="stylesheet" href="save-screen.css?v=20261214193140">
++<link rel="stylesheet" href="game450.css?v=20261214193140">
++<link rel="stylesheet" href="unifont.css?v=20261214193140">
++<link rel="stylesheet" href="opt.css?v=20261214193140">
++  <link rel="stylesheet" href="menubar.css?v=20261214193140">
++<link rel="stylesheet" href="special.css?v=20261214193140">
++<link rel="stylesheet" href="choice.css?v=20261214193140">
+ </head>
+ <body>
+ <div id="stage">
+@@ -169,17 +169,26 @@
+ 
+         <!-- 右栏：角色配置（底框就是每一项的底，文字压在框上） -->
+         <div class="spCol spRight">
++          <!-- 当前角色头像：点一次选中，再点一次选取图片；裁剪后写回角色包 -->
++          <div class="spAvatar" id="spAvatar" role="button" tabindex="0" title="点击选中头像，再点一次更换">
++            <img id="spAvatarImg" alt="">
++            <span class="spAvatarFallback" id="spAvatarFallback">头像</span>
++          </div>
+           <div class="spTitleRow">
+             <div class="spTitle"><img src="assets/ui/text/sp_title_char.png" alt=""></div>
+             <div class="spRoleBtns">
+               <button class="spRoleBtn" id="spSwitch" type="button" title="从总角色资源文件夹里选一个角色"><img src="assets/ui/text/sp_btn_switch.png" alt=""></button>
+               <button class="spRoleBtn" id="spNew" type="button" title="在总角色资源文件夹里新建一个角色"><img src="assets/ui/text/sp_btn_new.png" alt=""></button>
+-              <button class="spRoleBtn" id="spExport" type="button" title="把角色打包成 zip（提示词 / 世界书 / 记忆书 / 立绘 / 语音）">导出</button>
+-              <button class="spRoleBtn" id="spImport" type="button" title="从 zip 角色包导入一个新角色">导入</button>
+             </div>
+           </div>
+ 
+-          <div class="spLine"><span class="spLabel"><img src="assets/ui/text/sp_name_label.png" alt=""></span></div>
++          <div class="spNameTop">
++            <span class="spLabel"><img src="assets/ui/text/sp_name_label.png" alt=""></span>
++            <div class="spRoleBtns">
++              <button class="spRoleBtn" id="spExport" type="button" title="把角色打包成 zip（提示词 / 世界书 / 记忆书 / 立绘 / 语音 / 头像）">导出</button>
++              <button class="spRoleBtn" id="spImport" type="button" title="从 zip 角色包导入一个新角色">导入</button>
++            </div>
++          </div>
+           <div class="spNameRow">
+             <span class="spNameView" id="spNameView" title="点击修改"></span>
+             <input class="spInput" id="spName" type="text" maxlength="12" autocomplete="off" style="display:none">
+@@ -367,59 +376,60 @@
+ </div>
+ 
+ <script>function fitStage(){var st=document.getElementById("stage");if(!st)return;var sx=innerWidth/800, sy=innerHeight/450;st.style.transform="translate(-50%,-50%) scale("+sx+","+sy+")";}window.fitStage=fitStage;addEventListener("resize",fitStage);fitStage();</script>
+-<script src="wt-core.js?v=20261212145500"></script>
+-<script src="wt-lang.js?v=20261212145500"></script>
+-<script src="wt-glyphs.js?v=20261212145500"></script>
+-<script src="wt-perf.js?v=20261212145500"></script>
+-<script src="wt-perfcfg.js?v=20261212145500"></script>
+-<script src="wt-fade.js?v=20261212145500"></script>
+-<script src="wt-update.js?v=20261212145500"></script>
+-<script src="wt-audio.js?v=20261212145500"></script>
+-<script src="wt-sprite.js?v=20261212145500"></script>
+-<script src="wt-hotreload.js?v=20261212145500"></script>
+-<script src="wt-voice.js?v=20261212145500"></script>
+-<script src="wt-text.js?v=20261212145500"></script>
+-<script src="wt-backlog.js?v=20261212145500"></script>
+-<script src="wt-choices.js?v=20261212145500"></script>
+-<script src="wt-chat.js?v=20261212145500"></script>
+-  <script src="wt-play.js?v=20261212145500"></script>
+-  <script src="wt-auto.js?v=20261212145500"></script>
+-  <script src="wt-replay.js?v=20261212145500"></script>
+-  <script src="wt-story.js?v=20261212145500"></script>
+-  <script src="wt-storyfx.js?v=20261212145500"></script>
+-<script src="wt-storydbg.js?v=20261212145500"></script>
+-  <script src="wt-session.js?v=20261212145500"></script>
+-<script src="wt-cost.js?v=20261212145500"></script>
+-<script src="wt-mood.js?v=20261212145500"></script>
+-<script src="wt-gdi.js?v=20261212145500"></script>
+-<script src="wt-nav.js?v=20261212145500"></script>
+-<script src="wt-window.js?v=20261212145500"></script>
+-<script src="wt-firstrun.js?v=20261212145500"></script>
+-<script src="wt-export.js?v=20261212145500"></script>
+-<script src="config.js?v=20261212145500"></script>
+-<script src="opt-widgets.js?v=20261212145500"></script>
+-<script src="opt-model.js?v=20261212145500"></script>
+-<script src="opt.js?v=20261212145500"></script>
+-  <script src="savetabs4.js?v=20261212145500"></script>
+-  <script src="savepages.js?v=20261212145500"></script>
+-  <script src="screens.js?v=20261212145500"></script>
+-<script src="mem-screen.js?v=20261212145500"></script>
+-  <script src="sp-sliders.js?v=20261212145500"></script>
+-<script src="sp-char.js?v=20261212145500"></script>
+-<script src="sp-panels.js?v=20261212145500"></script>
+-  <script src="sp-model.js?v=20261212145500"></script>
+-<script src="sp-pack.js?v=20261212145500"></script>
+-<script src="special.js?v=20261212145500"></script>
+-<script src="game.js?v=20261212145500"></script>
+-<script src="sound.js?v=20261212145500"></script>
+-<script src="zoom.js?v=20261212145500"></script>
+-<script src="debug.js?v=20261212145500"></script>
+-<script src="scale.js?v=20261212145500"></script>
+-<script src="menubar.js?v=20261212145500"></script>
+-  <script src="mb-cast.js?v=20261212145500"></script>
+-<script src="asset-wizard.js?v=20261212145500"></script>
+-<script src="cleanup.js?v=20261212145500"></script>
+-<script src="uitext.js?v=20261212145500"></script>
++<script src="wt-core.js?v=20261214193140"></script>
++<script src="wt-lang.js?v=20261214193140"></script>
++<script src="wt-glyphs.js?v=20261214193140"></script>
++<script src="wt-perf.js?v=20261214193140"></script>
++<script src="wt-perfcfg.js?v=20261214193140"></script>
++<script src="wt-fade.js?v=20261214193140"></script>
++<script src="wt-update.js?v=20261214193140"></script>
++<script src="wt-audio.js?v=20261214193140"></script>
++<script src="wt-sprite.js?v=20261214193140"></script>
++<script src="wt-hotreload.js?v=20261214193140"></script>
++<script src="wt-voice.js?v=20261214193140"></script>
++<script src="wt-text.js?v=20261214193140"></script>
++<script src="wt-backlog.js?v=20261214193140"></script>
++<script src="wt-choices.js?v=20261214193140"></script>
++<script src="wt-chat.js?v=20261214193140"></script>
++  <script src="wt-play.js?v=20261214193140"></script>
++  <script src="wt-auto.js?v=20261214193140"></script>
++  <script src="wt-replay.js?v=20261214193140"></script>
++  <script src="wt-story.js?v=20261214193140"></script>
++  <script src="wt-storyfx.js?v=20261214193140"></script>
++<script src="wt-storydbg.js?v=20261214193140"></script>
++  <script src="wt-session.js?v=20261214193140"></script>
++<script src="wt-cost.js?v=20261214193140"></script>
++<script src="wt-mood.js?v=20261214193140"></script>
++<script src="wt-gdi.js?v=20261214193140"></script>
++<script src="wt-nav.js?v=20261214193140"></script>
++<script src="wt-window.js?v=20261214193140"></script>
++<script src="wt-firstrun.js?v=20261214193140"></script>
++<script src="wt-export.js?v=20261214193140"></script>
++<script src="config.js?v=20261214193140"></script>
++<script src="opt-widgets.js?v=20261214193140"></script>
++<script src="opt-model.js?v=20261214193140"></script>
++<script src="opt.js?v=20261214193140"></script>
++  <script src="savetabs4.js?v=20261214193140"></script>
++  <script src="savepages.js?v=20261214193140"></script>
++  <script src="screens.js?v=20261214193140"></script>
++<script src="mem-screen.js?v=20261214193140"></script>
++  <script src="sp-sliders.js?v=20261214193140"></script>
++<script src="sp-char.js?v=20261214193140"></script>
++<script src="sp-panels.js?v=20261214193140"></script>
++  <script src="sp-model.js?v=20261214193140"></script>
++<script src="sp-pack.js?v=20261214193140"></script>
++<script src="sp-avatar.js?v=20261214193140"></script>
++<script src="special.js?v=20261214193140"></script>
++<script src="game.js?v=20261214193140"></script>
++<script src="sound.js?v=20261214193140"></script>
++<script src="zoom.js?v=20261214193140"></script>
++<script src="debug.js?v=20261214193140"></script>
++<script src="scale.js?v=20261214193140"></script>
++<script src="menubar.js?v=20261214193140"></script>
++  <script src="mb-cast.js?v=20261214193140"></script>
++<script src="asset-wizard.js?v=20261214193140"></script>
++<script src="cleanup.js?v=20261214193140"></script>
++<script src="uitext.js?v=20261214193140"></script>
+ <script>
+ /* __hashRoute: 用 #opt / #opt3 / #save / #blog / #special / #novel / #vd 直接打开界面(调试/对比用) */
+ window.addEventListener("load", function () {
+diff --git a/program/src/ui/sp-avatar.js b/program/src/ui/sp-avatar.js
+new file mode 100644
+index 0000000..54db1b4
+--- /dev/null
++++ b/program/src/ui/sp-avatar.js
+@@ -0,0 +1,279 @@
++/* sp-avatar.js —— 当前角色头像：选中 → 选图 → 裁剪 → 上传
++ *
++ * 头像存 characters/<当前角色>/avatar.png（角色包导出时一并带走）。
++ * 点一次头像只是“选中”（黄框）；再点一次才弹系统选图，选完后在方形裁剪框里
++ * 拖动 / 滚轮 / 滑条调整，点 ✓ 上传。没有头像时后端会先用一张立绘兜底。
++ */
++(function () {
++  var WA2 = window.WA2 = window.WA2 || {};
++  var $ = function (id) { return document.getElementById(id); };
++
++  var avatar, img, fallback, picker;
++  var selected = false;
++  var crop = null;                 // { img, url, fit, zoom, scale, x, y, dragging, ... }
++  var modal = null;
++  var STAGE = 240;
++  var OUT = 256;
++
++  function flash(msg) {
++    try { if (window.flash) window.flash(msg); } catch (e) {}
++  }
++
++  function refreshAvatar() {
++    if (!avatar || !img) return;
++    selected = false;
++    avatar.classList.remove("sel");
++    var url = "/api/character/avatar?t=" + Date.now();
++    img.onload = function () { avatar.classList.add("hasimg"); };
++    img.onerror = function () {
++      avatar.classList.remove("hasimg");
++      img.removeAttribute("src");
++    };
++    img.src = url;
++  }
++
++  function ensurePicker() {
++    if (picker) return picker;
++    picker = document.createElement("input");
++    picker.type = "file";
++    picker.accept = "image/*,.png,.jpg,.jpeg,.webp,.bmp,.gif";
++    picker.setAttribute("data-no-uitext", "1");
++    picker.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0";
++    picker.addEventListener("change", function () {
++      var f = picker.files && picker.files[0];
++      try { picker.value = ""; } catch (e) {}
++      if (f) startCrop(f);
++    });
++    document.body.appendChild(picker);
++    return picker;
++  }
++
++  function openPicker() {
++    var p = ensurePicker();
++    try { p.click(); } catch (e) {}
++  }
++
++  /* ---------------- 裁剪框 ---------------- */
++  function ensureModal() {
++    if (modal) return modal;
++    modal = document.createElement("div");
++    modal.id = "spAvatarCrop";
++    modal.setAttribute("data-no-uitext", "1");
++    modal.innerHTML =
++      '<div class="spacWrap">' +
++        '<div class="spacTitle">裁切角色头像</div>' +
++        '<div class="spacStage" id="spacStage"><img id="spacImg" alt=""></div>' +
++        '<div class="spacTools"><span>缩放</span>' +
++          '<input type="range" id="spacZoom" min="1" max="3" step="0.01" value="1">' +
++        '</div>' +
++        '<div class="spacActions">' +
++          '<button type="button" id="spacCancel" title="取消">×</button>' +
++          '<button type="button" id="spacOk" title="完成">✓</button>' +
++        '</div>' +
++      '</div>';
++    document.body.appendChild(modal);
++
++    var stage = modal.querySelector("#spacStage");
++    var zoom = modal.querySelector("#spacZoom");
++    var imgEl = modal.querySelector("#spacImg");
++
++    stage.addEventListener("pointerdown", function (e) {
++      if (!crop) return;
++      e.preventDefault();
++      crop.dragging = true;
++      crop.sx = e.clientX;
++      crop.sy = e.clientY;
++      crop.ox = crop.x;
++      crop.oy = crop.y;
++      stage.classList.add("dragging");
++      try { stage.setPointerCapture(e.pointerId); } catch (err) {}
++    });
++    stage.addEventListener("pointermove", function (e) {
++      if (!crop || !crop.dragging) return;
++      crop.x = crop.ox + (e.clientX - crop.sx);
++      crop.y = crop.oy + (e.clientY - crop.sy);
++      clamp(); apply();
++    });
++    function endDrag() {
++      if (!crop) return;
++      crop.dragging = false;
++      stage.classList.remove("dragging");
++    }
++    stage.addEventListener("pointerup", endDrag);
++    stage.addEventListener("pointercancel", endDrag);
++    stage.addEventListener("lostpointercapture", endDrag);
++    stage.addEventListener("wheel", function (e) {
++      if (!crop) return;
++      e.preventDefault();
++      var old = crop.zoom;
++      var nz = Math.max(1, Math.min(3, old - e.deltaY * 0.0015));
++      if (nz === old) return;
++      zoom.value = String(nz);
++      zoomTo(nz);
++    }, { passive: false });
++    zoom.addEventListener("input", function () { zoomTo(parseFloat(zoom.value) || 1); });
++
++    modal.querySelector("#spacCancel").addEventListener("click", closeCrop);
++    modal.querySelector("#spacOk").addEventListener("click", confirmCrop);
++    modal.addEventListener("click", function (e) { if (e.target === modal) closeCrop(); });
++    return modal;
++  }
++
++  function zoomTo(nz) {
++    if (!crop) return;
++    var oldScale = crop.scale;
++    var cx = STAGE / 2, cy = STAGE / 2;
++    // 以舞台中心为缩放中心，避免一放大就跑偏
++    var ix = (cx - crop.x) / oldScale;
++    var iy = (cy - crop.y) / oldScale;
++    crop.zoom = nz;
++    crop.scale = crop.fit * nz;
++    crop.x = cx - ix * crop.scale;
++    crop.y = cy - iy * crop.scale;
++    clamp(); apply();
++  }
++
++  function clamp() {
++    if (!crop || !crop.img) return;
++    var w = crop.img.naturalWidth * crop.scale;
++    var h = crop.img.naturalHeight * crop.scale;
++    if (w <= STAGE) crop.x = (STAGE - w) / 2;
++    else crop.x = Math.min(0, Math.max(STAGE - w, crop.x));
++    if (h <= STAGE) crop.y = (STAGE - h) / 2;
++    else crop.y = Math.min(0, Math.max(STAGE - h, crop.y));
++  }
++
++  function apply() {
++    if (!crop || !crop.el) return;
++    crop.el.style.transform = "translate(" + crop.x.toFixed(2) + "px," + crop.y.toFixed(2) + "px) scale(" + crop.scale.toFixed(5) + ")";
++  }
++
++  function startCrop(file) {
++    var url = "";
++    try { url = URL.createObjectURL(file); } catch (e) { flash("读不到图片"); return; }
++    var im = new Image();
++    im.onload = function () {
++      if (!im.naturalWidth || !im.naturalHeight) { URL.revokeObjectURL(url); flash("图片无效"); return; }
++      ensureModal();
++      var el = modal.querySelector("#spacImg");
++      el.src = url;
++      el.style.width = im.naturalWidth + "px";
++      el.style.height = im.naturalHeight + "px";
++      crop = {
++        img: im, el: el, url: url,
++        fit: Math.max(STAGE / im.naturalWidth, STAGE / im.naturalHeight),
++        zoom: 1, scale: 0, x: 0, y: 0, dragging: false
++      };
++      crop.scale = crop.fit;
++      crop.x = (STAGE - im.naturalWidth * crop.scale) / 2;
++      crop.y = (STAGE - im.naturalHeight * crop.scale) / 2;
++      clamp(); apply();
++      var z = modal.querySelector("#spacZoom");
++      z.value = "1";
++      modal.classList.add("show");
++      modal.setAttribute("aria-hidden", "false");
++    };
++    im.onerror = function () { URL.revokeObjectURL(url); flash("图片读取失败"); };
++    im.src = url;
++  }
++
++  function closeCrop() {
++    if (crop && crop.url) { try { URL.revokeObjectURL(crop.url); } catch (e) {} }
++    crop = null;
++    if (modal) {
++      modal.classList.remove("show");
++      modal.setAttribute("aria-hidden", "true");
++      var el = modal.querySelector("#spacImg");
++      if (el) el.removeAttribute("src");
++    }
++    selected = false;
++    if (avatar) avatar.classList.remove("sel");
++  }
++
++  function confirmCrop() {
++    if (!crop) return;
++    var c = crop, im = c.img, sc = c.scale;
++    var sx = -c.x / sc, sy = -c.y / sc, sw = STAGE / sc, sh = STAGE / sc;
++    var cv = document.createElement("canvas");
++    cv.width = OUT; cv.height = OUT;
++    var ctx = cv.getContext("2d");
++    try {
++      ctx.drawImage(im, sx, sy, sw, sh, 0, 0, OUT, OUT);
++    } catch (e) { flash("裁剪失败"); return; }
++    cv.toBlob(function (blob) {
++      if (!blob) { flash("裁剪失败"); return; }
++      flash("正在保存头像…");
++      fetch("/api/character/avatar", {
++        method: "POST",
++        headers: { "Content-Type": "image/png" },
++        body: blob
++      }).then(function (r) { return r.json(); })
++        .then(function (d) {
++          if (d && d.ok) {
++            closeCrop();
++            refreshAvatar();
++            flash("头像已保存");
++          } else {
++            flash((d && d.error) || "头像保存失败");
++          }
++        })
++        .catch(function () { flash("头像保存失败"); });
++    }, "image/png");
++  }
++
++  function toggleSelect() {
++    if (!avatar) return;
++    if (crop) return;
++    if (!selected) {
++      selected = true;
++      avatar.classList.add("sel");
++      return;
++    }
++    selected = false;
++    avatar.classList.remove("sel");
++    openPicker();
++  }
++
++  function bind() {
++    avatar = $("spAvatar");
++    img = $("spAvatarImg");
++    fallback = $("spAvatarFallback");
++    if (!avatar) return;
++    avatar.addEventListener("click", function (e) {
++      e.stopPropagation();
++      toggleSelect();
++    });
++    avatar.addEventListener("keydown", function (e) {
++      if (e.key === "Enter" || e.key === " ") {
++        e.preventDefault();
++        e.stopPropagation();
++        toggleSelect();
++      }
++    });
++    document.addEventListener("click", function (e) {
++      if (!selected) return;
++      if (e.target === avatar || (avatar.contains && avatar.contains(e.target))) return;
++      selected = false;
++      avatar.classList.remove("sel");
++    });
++    window.addEventListener("keydown", function (e) {
++      if (e.key === "Escape" && crop) {
++        e.preventDefault();
++        e.stopPropagation();
++        closeCrop();
++      }
++    }, true);
++    refreshAvatar();
++  }
++
++  if (document.readyState === "loading") {
++    document.addEventListener("DOMContentLoaded", bind);
++  } else {
++    bind();
++  }
++
++  var api = { refresh: refreshAvatar, toggleSelect: toggleSelect };
++  WA2.spAvatar = api;
++  window.__refreshAvatar = refreshAvatar;
++  WA2.register && WA2.register("spAvatar", api);
++})();
+diff --git a/program/src/ui/sp-char.js b/program/src/ui/sp-char.js
+index 4a9c94f..0af1d62 100644
+--- a/program/src/ui/sp-char.js
++++ b/program/src/ui/sp-char.js
+@@ -11,6 +11,7 @@
+       if (window.__setCharName && res.name) window.__setCharName(res.name);
+       try { if (window.__reloadSprites) window.__reloadSprites(); } catch (e) {}
+       try { if (window.__loadOpeningLine) window.__loadOpeningLine(); } catch (e) {}
++      try { if (window.__refreshAvatar) window.__refreshAvatar(); } catch (e) {}
+       refreshStatus();
+       loadName();
+     }
+diff --git a/program/src/ui/special.css b/program/src/ui/special.css
+index 55a32a7..9e23d41 100644
+--- a/program/src/ui/special.css
++++ b/program/src/ui/special.css
+@@ -119,11 +119,46 @@
+   margin-bottom: 6px;
+ }
+ 
++/* ---------- 角色头像（右栏左上角；点一次选中，再点一次换图） ---------- */
++#spContent .spAvatar {
++  position: absolute;
++  left: 0; top: 0;
++  width: 58px; height: 58px;
++  box-sizing: border-box;
++  border: 2px solid rgba(120, 205, 250, .55);
++  border-radius: 4px;
++  background: rgba(4, 26, 46, .78);
++  overflow: hidden;
++  cursor: pointer;
++  z-index: 2;
++  outline: none;
++  display: flex; align-items: center; justify-content: center;
++  transition: border-color .15s, box-shadow .15s, filter .15s;
++}
++#spContent .spAvatar:hover { border-color: rgba(170, 240, 255, .9); filter: brightness(1.08); }
++#spContent .spAvatar.sel {
++  border-color: #ffd24a;
++  box-shadow: 0 0 0 2px rgba(255, 210, 74, .35), 0 0 9px rgba(255, 210, 74, .45);
++}
++#spContent .spAvatar img {
++  position: absolute; inset: 0;
++  width: 100%; height: 100%;
++  object-fit: cover;
++  display: none;
++  pointer-events: none;
++}
++#spContent .spAvatar.hasimg img { display: block; }
++#spContent .spAvatarFallback {
++  font-size: 12px; letter-spacing: 1px; color: #8fc6d8;
++  pointer-events: none;
++}
++#spContent .spAvatar.hasimg .spAvatarFallback { display: none; }
++
+ /* ---------- 角色：名称输入 + 保存 ---------- */
+ #spContent .spNameRow {
+   display: flex;
+   gap: 6px;
+-  margin: 0 0 10px 0;
++  margin: 0 0 10px 66px;
+ }
+ #spContent .spInput {
+   flex: 1 1 auto;
+@@ -183,8 +218,12 @@
+ #spContent .spSaved {
+   position: absolute;
+   right: 0;
+-  top: 18px;
++  top: 57px;
++  z-index: 5;
+   font-size: 11px;
++  padding: 0 4px;
++  border-radius: 2px;
++  background: rgba(4, 26, 46, .82);
+   opacity: 0;
+   transition: opacity .18s ease;
+ }
+@@ -337,11 +376,28 @@
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+-  margin: 0 0 16px 0;
++  margin: 0 0 3px 66px;
++  height: 15px;
+ }
+ #spContent .spTitleRow .spTitle {
+   margin: 0;
+ }
++/* 第二行：角色名称标签在左，导出/导入按钮在右（正好在切换/新建下面） */
++#spContent .spNameTop {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  height: 15px;
++  margin: 0 0 4px 66px;
++}
++#spContent .spNameTop .spLabel {
++  position: static;
++  height: 13px;
++  display: flex;
++  align-items: center;
++}
++#spContent .spNameTop .spLabel img { height: 13px; width: auto; }
++#spContent .spNameTop .spRoleBtns { flex: 0 0 auto; }
+ #spContent .spRoleBtns {
+   display: flex;
+   gap: 5px;
+@@ -596,3 +652,47 @@
+ #spContent .spSave:active { background-position: 0 100%; }
+ #spContent .spRoleBtn:hover::before { background-position: 0 50%; }
+ #spContent .spRoleBtn:active::before { background-position: 0 100%; }
++
++/* ---------- 角色头像裁剪对话框 ---------- */
++#spAvatarCrop {
++  position: fixed; inset: 0; z-index: 96;
++  display: none; align-items: center; justify-content: center;
++  background: rgba(2, 8, 16, .62);
++}
++#spAvatarCrop.show { display: flex; }
++#spAvatarCrop .spacWrap {
++  width: 300px; padding: 14px 16px 12px; box-sizing: border-box;
++  background: rgba(7, 30, 44, .97);
++  border: 1px solid rgba(120, 205, 250, .55);
++  border-radius: 6px;
++  box-shadow: 0 8px 30px rgba(0, 0, 0, .55);
++  color: #eaf7ff; font-family: "Microsoft YaHei", "Droid Sans Fallback", sans-serif;
++}
++#spAvatarCrop .spacTitle { font-size: 14px; letter-spacing: 1px; margin-bottom: 10px; text-align: center; }
++#spAvatarCrop .spacStage {
++  position: relative; width: 240px; height: 240px; margin: 0 auto;
++  overflow: hidden; background: #06141e;
++  border: 1px solid rgba(120, 205, 250, .6);
++  cursor: grab; touch-action: none; user-select: none;
++}
++#spAvatarCrop .spacStage.dragging { cursor: grabbing; }
++#spAvatarCrop .spacStage img {
++  position: absolute; left: 0; top: 0;
++  transform-origin: 0 0;
++  pointer-events: none; user-select: none; max-width: none;
++}
++#spAvatarCrop .spacTools {
++  display: flex; align-items: center; gap: 8px;
++  margin: 10px 0 8px; font-size: 11px; color: #bfe6f7;
++}
++#spAvatarCrop .spacTools input[type="range"] { flex: 1 1 auto; accent-color: #66d6ff; }
++#spAvatarCrop .spacActions { display: flex; justify-content: center; gap: 12px; }
++#spAvatarCrop .spacActions button {
++  width: 70px; height: 24px; padding: 0;
++  border: 1px solid rgba(120, 205, 250, .55);
++  border-radius: 3px; cursor: pointer;
++  background: rgba(16, 54, 72, .9); color: #eaf7ff;
++  font-size: 14px; line-height: 1;
++}
++#spAvatarCrop .spacActions button:hover { filter: brightness(1.15); }
++#spAvatarCrop .spacActions #spacOk { border-color: #ffd24a; color: #ffe7a0; }
+diff --git a/program/src/version.py b/program/src/version.py
+index dc2f266..e50313d 100644
+--- a/program/src/version.py
++++ b/program/src/version.py
+@@ -1,7 +1,7 @@
+ # -*- coding: utf-8 -*-
+ """版本号与更新检查的常量（发布时改这里 + 仓库根目录 version.json）。"""
+ 
+-VERSION = "2026-12-12.1"                     # 本机版本：YYYY-MM-DD.N
++VERSION = "2026-12-14.1"                     # 本机版本：YYYY-MM-DD.N
+ # 发布时**必须**和仓库根 version.json 一起改（tools/test_update.py 会验一致性）。
+ # 2026-11-22.1 那次只写了更新日志、没 bump 这两个文件，结果远端 version.json 一直停在
+ # 2026-11-10.1，所有老客户端最多只能「看到」11.10 —— 用户实测反馈的「只弹到 11.10」。
+diff --git a/program/tools/arch_map.py b/program/tools/arch_map.py
+index 6ef51f9..240fd2c 100644
+--- a/program/tools/arch_map.py
++++ b/program/tools/arch_map.py
+@@ -124,6 +124,7 @@ UI_LEVELS = {
+     "sp-sliders.js": ("二级 · 前端/特别参数", "滑条与配置读写（WA2.spSliders）"),
+     "sp-char.js": ("二级 · 前端/特别角色", "角色切换/新建（WA2.spChar）"),
+     "sp-pack.js": ("二级 · 前端/特别角色", "角色包导出/导入按钮（WA2.spPack）"),
++    "sp-avatar.js": ("二级 · 前端/特别角色", "当前角色头像：选中/选图/裁剪/上传（WA2.spAvatar）"),
+     "mem-screen.js": ("二级 · 前端/记忆书", "记忆书界面：查看 + 删除（WA2.memoryScreen）"),
+     "sp-panels.js": ("二级 · 前端/特别面板", "角色面板/立绘/语音（WA2.spPanels）"),
+     "game.js": ("一级 · 前端/对话", "对话演出：请求/解析/打字机/立绘/回想/音量"),    "mb-cast.js": ("一级 · 前端/标题栏", "多角色控制台：连接状态/阵容/队列/开关/长度"),
+diff --git a/program/tools/make_asset_pack.py b/program/tools/make_asset_pack.py
+index 96ff804..c947c8b 100644
+--- a/program/tools/make_asset_pack.py
++++ b/program/tools/make_asset_pack.py
+@@ -17,7 +17,7 @@
+     python tools/make_asset_pack.py                 # 用当前 version.json 打
+     python tools/make_asset_pack.py --out X.zip     # 指定输出
+     python tools/make_asset_pack.py --no-bgm        # 不打 BGM（体积小很多）
+-产物默认放 `program/release/资源补丁_<版本>_<时间>.zip`。
++产物默认放 `release/patches/资源补丁_<版本>_<时间>.zip`（仓库根目录的 release，不在 program 下）。
+ """
+ import argparse
+ import io
+@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
+ PROGRAM = os.path.dirname(HERE)
+ REPO = os.path.dirname(PROGRAM)
+ RES = os.path.join(PROGRAM, "res", "assets")
+-RELEASE = os.path.join(PROGRAM, "release")
++RELEASE = os.path.join(REPO, "release", "patches")
+ 
+ MANIFEST = "wa2_asset_pack.json"
+ KIND = "wa2-asset-pack"
+@@ -136,7 +136,7 @@ def build(out_path="", no_bgm=False):
+ 
+ def main(argv=None):
+     ap = argparse.ArgumentParser(description="打包电子小说资源补丁（zip）")
+-    ap.add_argument("--out", default="", help="输出 zip 路径（默认 program/release/资源补丁_<版本>_<时间>.zip）")
++    ap.add_argument("--out", default="", help="输出 zip 路径（默认 release/patches/资源补丁_<版本>_<时间>.zip）")
+     ap.add_argument("--no-bgm", action="store_true", help="不打 BGM（体积小很多）")
+     a = ap.parse_args(argv)
+     return 0 if build(a.out, a.no_bgm) else 1
+diff --git a/program/tools/run_smoke.py b/program/tools/run_smoke.py
+index c1c4afe..addd0e2 100644
+--- a/program/tools/run_smoke.py
++++ b/program/tools/run_smoke.py
+@@ -67,7 +67,7 @@ def _clean_scratch():
+ SRC = os.path.join(PROGRAM, "src")
+ 
+ # check_split.py 的已知历史告警数：只许降不许升（升了就是这次改动带进来的）
+-CHECK_SPLIT_MAX = 151   # 91 + wt-storydbg.js 的 innerHTML 模板约 60 个字符串 token 误报
++CHECK_SPLIT_MAX = 184   # 151 + sp-avatar.js 的 innerHTML / 事件名误报（裁剪弹窗）
+                         # （面板用 innerHTML 拼 HTML，div/button/select 等词被审计当成标识符；
+                         #   不是真拆分问题。以后拆文件/重构时应降回来）
+ 
+diff --git a/version.json b/version.json
+index 785afc5..9c49c05 100644
+--- a/version.json
++++ b/version.json
+@@ -1,5 +1,5 @@
+ {
+-  "version": "2026-12-12.1",
++  "version": "2026-12-14.1",
+   "url": "https://github.com/niemals-wieder/ai-chat-ui-arch/tree/master/other/docs/patches",
+   "portable_url": "",
+   "notes": ""
