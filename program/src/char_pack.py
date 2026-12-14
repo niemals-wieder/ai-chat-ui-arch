@@ -43,7 +43,7 @@ FORMAT_VERSION = 1
 
 # 包里的「角色本体」：5 个资源目录 + 显示名
 PACK_DIRS = ("prompt", "worldbook", "memory", "portrait", "voice", "voice_model", "card")
-PACK_FILES = ("name.txt",)
+PACK_FILES = ("name.txt", "avatar.png")
 MANIFEST = "manifest.json"
 
 # 上限（防解压炸弹；正常角色包 ~100MB，立绘 279 张 + 参考音频 71 个）
@@ -330,6 +330,15 @@ def export_pack(cid, out_dir):
     if not out_dir or not os.path.isdir(out_dir):
         return {"ok": False, "error": "导出目录不存在：%s" % out_dir}
 
+    # 还没手动设头像的角色：导出时拿一张立绘生成 avatar.png，保证包里有包图标
+    if not os.path.isfile(os.path.join(src, "avatar.png")):
+        _av = characters.avatar_file(cid)
+        if _av and os.path.isfile(_av):
+            try:
+                characters.save_avatar(open(_av, "rb").read(), cid)
+            except Exception:
+                pass
+
     members = _members(cid)
     if not members:
         return {"ok": False, "error": "这个角色文件夹是空的（没有提示词 / 立绘 / 语音可导出）"}
@@ -345,11 +354,13 @@ def export_pack(cid, out_dir):
             pass
 
     target = _unique_zip(out_dir, characters.display_name(cid) or cid)
+    has_avatar = os.path.isfile(os.path.join(src, "avatar.png"))
     manifest = {
         "format": FORMAT,
         "version": FORMAT_VERSION,
         "id": cid,
         "name": characters.display_name(cid),
+        "icon": "avatar.png" if has_avatar else "",   # 角色包图标：角色头像
         "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "app": "WA2-Kazusa-Bot",
         "parts": parts,

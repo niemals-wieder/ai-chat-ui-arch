@@ -1974,6 +1974,18 @@ class Handler(UpdateApi, ChatApi, WindowApi, CharApi, CharPackApi, MemoryApi,
             except Exception as e:
                 return self._json({"ok": False, "error": "bad body: %s" % e}, 400)
             return self._json(special_cfg.set_name((body or {}).get("name")))
+        if self.path == "/api/character/avatar":
+            # 头像：前端裁好的 PNG 原样上传，后端存 characters/<当前角色>/avatar.png
+            try:
+                n = int(self.headers.get("Content-Length", 0) or 0)
+                if n <= 0:
+                    return self._json({"ok": False, "error": "空头像"}, 400)
+                if n > 8 * 1024 * 1024:
+                    return self._json({"ok": False, "error": "头像太大（上限 8MB）"}, 413)
+                data = self.rfile.read(n)
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)}, 400)
+            return self._json(characters.save_avatar(data))
         if self.path == "/api/character/switch":
             try:
                 body = self._body()

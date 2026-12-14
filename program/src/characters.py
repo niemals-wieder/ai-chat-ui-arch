@@ -295,6 +295,71 @@ def _unique(base):
     return cid
 
 
+# ------------------------------------------------------------------ 角色头像
+AVATAR_NAME = "avatar.png"
+_AVATAR_NAMES = ("avatar.png", "avatar.jpg", "avatar.jpeg", "avatar.webp")
+_IMG_EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
+
+
+def avatar_file(cid=None):
+    """当前角色头像：优先角色根目录的 avatar.*，没有就退回第一张立绘。"""
+    d = dir_for(cid) if cid else active_dir()
+    if not d:
+        return ""
+    for name in _AVATAR_NAMES:
+        p = os.path.join(d, name)
+        if os.path.isfile(p):
+            return p
+    # 还没设头像的新角色：拿一张立绘当默认头像；优先常见的「普通/平静」文件
+    pd = os.path.join(d, "portrait")
+    found = []
+    if os.path.isdir(pd):
+        for dp, dirs, files in os.walk(pd):
+            dirs[:] = [x for x in dirs if not x.startswith("_")]
+            for fn in sorted(files):
+                if fn.lower().endswith(_IMG_EXT) and not fn.startswith("_"):
+                    found.append(os.path.join(dp, fn))
+    if found:
+        for p in found:
+            low = os.path.basename(p).lower()
+            if any(k in low for k in ("normal", "平静", "普通", "通常", "01")):
+                return p
+        return found[0]
+    return ""
+
+
+def save_avatar(data, cid=None):
+    """把前端裁好的图片存成角色根目录 avatar.png（居中裁成正方形，最大 512）。"""
+    if not data:
+        return {"ok": False, "error": "空图片"}
+    if len(data) > 8 * 1024 * 1024:
+        return {"ok": False, "error": "头像太大（上限 8MB）"}
+    try:
+        import io
+        from PIL import Image
+        im = Image.open(io.BytesIO(data))
+        im.load()
+        if im.mode not in ("RGB", "RGBA"):
+            im = im.convert("RGBA")
+        w, h = im.size
+        side = min(w, h)
+        left, top = (w - side) // 2, (h - side) // 2
+        im = im.crop((left, top, left + side, top + side))
+        if im.size[0] > 512:
+            im = im.resize((512, 512), Image.LANCZOS)
+        d = dir_for(cid) if cid else active_dir()
+        if not d:
+            return {"ok": False, "error": "没有当前角色"}
+        os.makedirs(d, exist_ok=True)
+        target = os.path.join(d, AVATAR_NAME)
+        tmp = target + ".tmp"
+        im.save(tmp, "PNG")
+        os.replace(tmp, target)
+        return {"ok": True, "file": AVATAR_NAME, "size": [im.width, im.height]}
+    except Exception as e:
+        return {"ok": False, "error": "头像不是有效图片：%s" % e}
+
+
 def list_characters():
     r = root()
     out = []

@@ -119,11 +119,46 @@
   margin-bottom: 6px;
 }
 
+/* ---------- 角色头像（右栏左上角；点一次选中，再点一次换图） ---------- */
+#spContent .spAvatar {
+  position: absolute;
+  left: 0; top: 0;
+  width: 58px; height: 58px;
+  box-sizing: border-box;
+  border: 2px solid rgba(120, 205, 250, .55);
+  border-radius: 4px;
+  background: rgba(4, 26, 46, .78);
+  overflow: hidden;
+  cursor: pointer;
+  z-index: 2;
+  outline: none;
+  display: flex; align-items: center; justify-content: center;
+  transition: border-color .15s, box-shadow .15s, filter .15s;
+}
+#spContent .spAvatar:hover { border-color: rgba(170, 240, 255, .9); filter: brightness(1.08); }
+#spContent .spAvatar.sel {
+  border-color: #ffd24a;
+  box-shadow: 0 0 0 2px rgba(255, 210, 74, .35), 0 0 9px rgba(255, 210, 74, .45);
+}
+#spContent .spAvatar img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: none;
+  pointer-events: none;
+}
+#spContent .spAvatar.hasimg img { display: block; }
+#spContent .spAvatarFallback {
+  font-size: 12px; letter-spacing: 1px; color: #8fc6d8;
+  pointer-events: none;
+}
+#spContent .spAvatar.hasimg .spAvatarFallback { display: none; }
+
 /* ---------- 角色：名称输入 + 保存 ---------- */
 #spContent .spNameRow {
   display: flex;
   gap: 6px;
-  margin: 0 0 10px 0;
+  margin: 0 0 10px 66px;
 }
 #spContent .spInput {
   flex: 1 1 auto;
@@ -183,8 +218,12 @@
 #spContent .spSaved {
   position: absolute;
   right: 0;
-  top: 18px;
+  top: 57px;
+  z-index: 5;
   font-size: 11px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(4, 26, 46, .82);
   opacity: 0;
   transition: opacity .18s ease;
 }
@@ -337,11 +376,28 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 0 16px 0;
+  margin: 0 0 3px 66px;
+  height: 15px;
 }
 #spContent .spTitleRow .spTitle {
   margin: 0;
 }
+/* 第二行：角色名称标签在左，导出/导入按钮在右（正好在切换/新建下面） */
+#spContent .spNameTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 15px;
+  margin: 0 0 4px 66px;
+}
+#spContent .spNameTop .spLabel {
+  position: static;
+  height: 13px;
+  display: flex;
+  align-items: center;
+}
+#spContent .spNameTop .spLabel img { height: 13px; width: auto; }
+#spContent .spNameTop .spRoleBtns { flex: 0 0 auto; }
 #spContent .spRoleBtns {
   display: flex;
   gap: 5px;
@@ -596,3 +652,47 @@
 #spContent .spSave:active { background-position: 0 100%; }
 #spContent .spRoleBtn:hover::before { background-position: 0 50%; }
 #spContent .spRoleBtn:active::before { background-position: 0 100%; }
+
+/* ---------- 角色头像裁剪对话框 ---------- */
+#spAvatarCrop {
+  position: fixed; inset: 0; z-index: 96;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(2, 8, 16, .62);
+}
+#spAvatarCrop.show { display: flex; }
+#spAvatarCrop .spacWrap {
+  width: 300px; padding: 14px 16px 12px; box-sizing: border-box;
+  background: rgba(7, 30, 44, .97);
+  border: 1px solid rgba(120, 205, 250, .55);
+  border-radius: 6px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .55);
+  color: #eaf7ff; font-family: "Microsoft YaHei", "Droid Sans Fallback", sans-serif;
+}
+#spAvatarCrop .spacTitle { font-size: 14px; letter-spacing: 1px; margin-bottom: 10px; text-align: center; }
+#spAvatarCrop .spacStage {
+  position: relative; width: 240px; height: 240px; margin: 0 auto;
+  overflow: hidden; background: #06141e;
+  border: 1px solid rgba(120, 205, 250, .6);
+  cursor: grab; touch-action: none; user-select: none;
+}
+#spAvatarCrop .spacStage.dragging { cursor: grabbing; }
+#spAvatarCrop .spacStage img {
+  position: absolute; left: 0; top: 0;
+  transform-origin: 0 0;
+  pointer-events: none; user-select: none; max-width: none;
+}
+#spAvatarCrop .spacTools {
+  display: flex; align-items: center; gap: 8px;
+  margin: 10px 0 8px; font-size: 11px; color: #bfe6f7;
+}
+#spAvatarCrop .spacTools input[type="range"] { flex: 1 1 auto; accent-color: #66d6ff; }
+#spAvatarCrop .spacActions { display: flex; justify-content: center; gap: 12px; }
+#spAvatarCrop .spacActions button {
+  width: 70px; height: 24px; padding: 0;
+  border: 1px solid rgba(120, 205, 250, .55);
+  border-radius: 3px; cursor: pointer;
+  background: rgba(16, 54, 72, .9); color: #eaf7ff;
+  font-size: 14px; line-height: 1;
+}
+#spAvatarCrop .spacActions button:hover { filter: brightness(1.15); }
+#spAvatarCrop .spacActions #spacOk { border-color: #ffd24a; color: #ffe7a0; }

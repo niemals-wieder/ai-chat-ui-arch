@@ -17,6 +17,26 @@ class CharApi:
         立绘图片本身不走这里（返回 None，交给 translate_path 的静态分支）——
         这样 Range / 缓存 / Content-Type 都复用现成的那套。
         """
+        if self.path.startswith("/api/character/avatar"):
+            # 当前角色头像：角色根目录 avatar.*；没有就退回第一张立绘
+            p = characters.avatar_file()
+            if not p or not os.path.isfile(p):
+                return self._json({"ok": False, "error": "no avatar"}, 404)
+            try:
+                data = open(p, "rb").read()
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)}, 500)
+            ext = os.path.splitext(p)[1].lower()
+            ctype = {".png": "image/png", ".webp": "image/webp",
+                     ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                     ".bmp": "image/bmp", ".gif": "image/gif"}.get(ext, "application/octet-stream")
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+            return True
         if self.path.startswith("/api/character/sprite/index.json"):
             # 多角色：?char=雪菜 时返回她自己的立绘索引
             _cid = ""

@@ -11,6 +11,7 @@
       if (window.__setCharName && res.name) window.__setCharName(res.name);
       try { if (window.__reloadSprites) window.__reloadSprites(); } catch (e) {}
       try { if (window.__loadOpeningLine) window.__loadOpeningLine(); } catch (e) {}
+      try { if (window.__refreshAvatar) window.__refreshAvatar(); } catch (e) {}
       refreshStatus();
       loadName();
     }
