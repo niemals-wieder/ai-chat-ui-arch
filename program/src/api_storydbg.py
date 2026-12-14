@@ -59,6 +59,22 @@ class StoryDbgApi:
             self.end_headers()
             self.wfile.write(data)
             return
+        if p == "/api/storydbg/voice":
+            # POST 原始 WAV：固定到 story/<id>.json 的这一句，之后回放不再走 TTS
+            if str(getattr(self, "command", "") or "").upper() != "POST":
+                return self._json({"ok": False, "error": "POST only"}, 405)
+            sid = (q.get("s") or q.get("story") or [""])[0]
+            line = (q.get("line") or ["0"])[0]
+            try:
+                n = int(self.headers.get("Content-Length", 0) or 0)
+                if n <= 0:
+                    return self._json({"ok": False, "error": "空语音"}, 400)
+                if n > 20 * 1024 * 1024:
+                    return self._json({"ok": False, "error": "语音太大"}, 413)
+                data = self.rfile.read(n)
+            except Exception as e:
+                return self._json({"ok": False, "error": str(e)}, 400)
+            return self._json(SD.save_fixed_audio(sid, line, data))
         if p == "/api/storydbg/update":
             d = self._body() or {}
             sid = str(d.get("story") or "")

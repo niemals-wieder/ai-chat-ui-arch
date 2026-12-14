@@ -469,6 +469,16 @@ def build_story(wid, doc, assets):
     }
     os.makedirs(STORY_DIR, exist_ok=True)
     path = os.path.join(STORY_DIR, wid + ".json")
+    # 重新生成剧本时，保留匹配面板已经固定好的逐句语音路径
+    try:
+        if os.path.isfile(path):
+            old_doc = json.load(io.open(path, encoding="utf-8"))
+            old_msgs = old_doc.get("messages") or []
+            for i, m in enumerate(messages):
+                if i < len(old_msgs) and isinstance(old_msgs[i], dict) and old_msgs[i].get("audio"):
+                    m["audio"] = old_msgs[i]["audio"]
+    except Exception:
+        pass
     tmp = path + ".tmp"
     with io.open(tmp, "w", encoding="utf-8", newline="") as f:
         json.dump(doc_out, f, ensure_ascii=False, separators=(",", ":"))

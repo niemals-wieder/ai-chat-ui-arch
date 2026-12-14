@@ -109,6 +109,47 @@ def progress(sid, line):
     return {"ok": True, "line": st["line"]}
 
 
+def save_fixed_audio(sid, line, data):
+    """把合成好的语音固定到某篇剧本的某一句：写 assets/story/voice/<sid>/<line>.wav，
+    并在 story/<sid>.json 的该句写 audio 路径，之后回放不再走 TTS。"""
+    sid = "".join(c for c in str(sid or "") if c.isalnum() or c in "-_")[:32]
+    if not sid:
+        return {"ok": False, "error": "缺少剧本 id"}
+    try:
+        line = int(line)
+    except Exception:
+        return {"ok": False, "error": "bad line"}
+    if not data or len(data) < 44 or data[:4] != b"RIFF":
+        return {"ok": False, "error": "不是有效的 WAV 语音"}
+    st = load(sid)
+    if st.get("finalized"):
+        return {"ok": False, "error": "这篇已固定，先解锁再改"}
+    sp = os.path.join(story_play.STORY_DIR, sid + ".json")
+    if not os.path.isfile(sp):
+        return {"ok": False, "error": "剧本不存在：%s" % sid}
+    try:
+        doc = json.load(io.open(sp, encoding="utf-8"))
+        msgs = doc.get("messages") or []
+        if line < 0 or line >= len(msgs) or not isinstance(msgs[line], dict):
+            return {"ok": False, "error": "句子不存在"}
+        rel = "assets/story/voice/%s/%04d.wav" % (sid, line)
+        dst = os.path.join(_assets_dir(), "story", "voice", sid, "%04d.wav" % line)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        tmp = dst + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, dst)
+        msgs[line]["audio"] = rel
+        doc["messages"] = msgs
+        stmp = sp + ".tmp"
+        with io.open(stmp, "w", encoding="utf-8", newline="") as f:
+            json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(stmp, sp)
+        return {"ok": True, "line": line, "audio": rel, "bytes": len(data)}
+    except Exception as e:
+        return {"ok": False, "error": "保存固定语音失败：%s" % e}
+
+
 def finalize(sid, on=True):
     st = load(sid)
     st["finalized"] = bool(on)

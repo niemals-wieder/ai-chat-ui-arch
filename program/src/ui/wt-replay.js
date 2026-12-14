@@ -147,6 +147,7 @@
       reply_zh: String(m.zh || m.content || "").trim(),
       ja: ja,
       ref: String(m.dbg_ref || ""),        /* 逐句匹配：指定的 TTS 参考音频 */
+      audio: String(m.audio || ""),        /* 已固定的语音文件；有它就不再走 TTS */
       emotion: String(m.emo || "").trim(),
       speaker: m.narr ? "" : String(m.speaker || ""),
       cid: m.narr ? "" : String(m.cid || ""),
@@ -513,8 +514,8 @@
       var _zhMode = false;
       try { _zhMode = !!(WA2.voice && WA2.voice.currentVoiceLang && WA2.voice.currentVoiceLang() === "zh"); } catch (e) {}
       /* 中文配音：有中文字幕、是她的一句台词（带「」）才预热；
-         日语模式仍只预热有日语原文的行 */
-      var _wanted = _zhMode ? (!!_zhLine && !m.narr && /[「『]/.test(_zhLine)) : !!ja;
+         日语模式仍只预热有日语原文的行；已固定语音的行不用再合成 */
+      var _wanted = !m.audio && (_zhMode ? (!!_zhLine && !m.narr && /[「『]/.test(_zhLine)) : !!ja);
       if (!_wanted || state.prefetched[i]) { setTimeout(function () { walk(i + 1); }, 0); return; }
       state.prefetched[i] = 1;
       _voiced++;
@@ -656,6 +657,17 @@
     return step({ instant: true, mute: !(opts && opts.voice) });
   }
 
+  /* 匹配面板刚把一句的语音固定到 story JSON 后，把内存里的回放快照也标记好；
+     这样紧接着进回想 / 重播不会还用旧的 TTS 路径。 */
+  function setLineAudio(idx, audio) {
+    if (!state.storyLines) return false;
+    var m = state.storyLines[idx];
+    if (!m) return false;
+    m.audio = String(audio || "");
+    try { if (window.__storyLines && window.__storyLines[idx]) window.__storyLines[idx].audio = m.audio; } catch (e) {}
+    return true;
+  }
+
   /* ---------- 事件：只在重演中接管（capture，早于 wt-nav / wt-auto） ---------- */
   function hiddenUI() {
     return document.body.classList.contains("uiHidden");
@@ -755,6 +767,7 @@
     stop: stop,
     seek: seekTo,
     patchLine: patchLine,
+    setLineAudio: setLineAudio,
     advance: advance,
     next: advance,
     setAuto: setAuto,

@@ -194,7 +194,7 @@
       '<button id="dbSprFix" title="把这一句所有立绘的 w/h 改回原始尺寸">修正尺寸</button></div>' +
       '<div class="db-sec">语音参考音频</div>' +
       '<div class="db-row"><select id="dbRefG"></select><select id="dbRefF"></select>' +
-      '<button id="dbRefTest">试听</button><button id="dbSynth" title="用当前参考音频重新合成这句">合成</button></div>' +
+      '<button id="dbRefTest">试听</button><button id="dbSynth" title="用当前参考音频合成并固定到本句；之后不再走 TTS">合成并固定</button></div>' +
       '<audio id="dbAudio" controls preload="none"></audio>' +
       '<div class="db-sec">名字标注</div>' +
       '<div class="db-row"><label>名字<input id="dbName" class="db-in"></label>' +
@@ -380,7 +380,8 @@
       if ($("dbRefF") && parts[1]) $("dbRefF").value = parts[1];
     }
   }
-  /* 用当前选中的参考音频，主动重新合成当前句；不依赖回放引擎的自动刷新 */
+  /* 用当前选中的参考音频，主动重新合成当前句，并把 WAV 固定进 story/<id>.json。
+     以后回放/回想直接读这条固定文件，不再走 TTS，有没有语音模型都能播。 */
   function synthCurrent() {
     var m = baseMsg(S.line) || {}, r = rec(S.line);
     var txt = String(m.ja || m.orig || "").trim();
@@ -395,11 +396,42 @@
             "&ref=" + encodeURIComponent(ref) + "&_=" + Date.now();
     if (who) q += "&char=" + encodeURIComponent(who);
     try { if (WA2.voice && WA2.voice.stopSpeak) WA2.voice.stopSpeak(); } catch (e) {}
-    setMsg("正在用当前参考合成…");
-    var a = new Audio("/api/tts?" + q);
-    a.onerror = function () { setMsg("合成失败（看日志）"); toast("合成失败", 2200); };
-    a.onplaying = function () { setMsg("已用当前参考重新合成 " + nowStr()); };
-    a.play().catch(function () { setMsg("浏览器阻止播放，再点一次"); });
+    setMsg("正在用当前参考合成并固定…");
+    fetch("/api/tts?" + q)
+      .then(function (res) {
+        if (!res.ok) throw new Error("tts " + res.status);
+        return res.blob();
+      })
+      .then(function (blob) {
+        var su = "/api/storydbg/voice?s=" + encodeURIComponent(S.cur) +
+                 "&line=" + encodeURIComponent(S.line);
+        return fetch(su, {
+          method: "POST",
+          headers: { "Content-Type": "audio/wav" },
+          body: blob
+        }).then(function (res) { return res.json(); });
+      })
+      .then(function (d) {
+        if (!d || !d.ok) throw new Error((d && d.error) || "保存失败");
+        try { if (S.msgs && S.msgs[S.line]) S.msgs[S.line].audio = d.audio; } catch (e) {}
+        try { if (window.__storyLines && window.__storyLines[S.line]) window.__storyLines[S.line].audio = d.audio; } catch (e) {}
+        try { if (WA2.replay && WA2.replay.setLineAudio) WA2.replay.setLineAudio(S.line, d.audio); } catch (e) {}
+        try { renderLine(); } catch (e) {}
+        setMsg("已固定到本句 " + nowStr());
+        toast("语音已固定到本句", 2000);
+        try {
+          if (WA2.voice && WA2.voice.playFixed) {
+            WA2.voice.playFixed("/game/" + d.audio);
+          } else {
+            var a = new Audio("/game/" + d.audio);
+            a.play().catch(function () {});
+          }
+        } catch (e) {}
+      })
+      .catch(function (e) {
+        setMsg("合成/固定失败：" + (e && e.message ? e.message : e));
+        toast("合成或固定失败", 2400);
+      });
   }
 
   /* ---------------- 立绘角色筛选 ---------------- */
@@ -464,7 +496,8 @@
     var speaker = r.speaker !== undefined ? r.speaker : (m.speaker || "");
     var narr = (r.noName !== undefined ? !!r.noName : !!m.noName);
     var head = "第 " + (i + 1) + " / " + S.msgs.length + " 句" +
-      (speaker ? "　·　" + speaker : "") + (narr ? "　·　旁白" : "");
+      (speaker ? "　·　" + speaker : "") + (narr ? "　·　旁白" : "") +
+      (m.audio ? "　·　语音已固定" : "");
     var ja = m.ja ? String(m.ja) : "";
     var zh = String(m.zh || m.content || "");
     $("dbLine").innerHTML = "<div class='db-dim'>" + esc(head) + "</div>" +

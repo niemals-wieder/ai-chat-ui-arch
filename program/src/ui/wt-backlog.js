@@ -234,11 +234,13 @@
     /* 剧本回放里这一行可能刚在匹配面板换过参考音频：以当前剧本行的 dbg_ref 为准，
        否则回想重播会用当初的缓存/参考，听起来还是旧声音。 */
     var _ref = "";
+    var _fixedAudio = "";
     try {
       if (window.__storyLines && row.dataset.idx !== undefined &&
           WA2.replay && WA2.replay.isStory && WA2.replay.isStory()) {
         var _lm = window.__storyLines[parseInt(row.dataset.idx, 10)];
         if (_lm && _lm.dbg_ref) _ref = String(_lm.dbg_ref);
+        if (_lm && _lm.audio) _fixedAudio = String(_lm.audio);
       }
     } catch (e) {}
     if (!_ref && voiceReq && voiceReq.ref) _ref = String(voiceReq.ref);
@@ -292,8 +294,15 @@
         })
         .then(function (r) { return r.blob(); });
     }
-    /* 中文配音：不能用「当初日语合成」的缓存 key，否则重播还是日语 */
-    var p0 = (!_zhMode && keyUrl()) ? fetchAudio(keyUrl()) : fetchAudio(normalUrl());
+    /* 已经固定语音的行：直接播文件，不走 TTS/缓存 key；
+       中文配音：不能用「当初日语合成」的缓存 key，否则重播还是日语 */
+    var p0;
+    if (_fixedAudio) {
+      var _fu = /^[\/]/.test(_fixedAudio) ? _fixedAudio : ("/game/" + _fixedAudio);
+      p0 = fetchAudio(_fu);
+    } else {
+      p0 = (!_zhMode && keyUrl()) ? fetchAudio(keyUrl()) : fetchAudio(normalUrl());
+    }
     p0.then(function (b) {
       if (gen !== voiceGen) return;
       voiceAbort = null;

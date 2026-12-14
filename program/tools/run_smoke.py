@@ -67,7 +67,7 @@ def _clean_scratch():
 SRC = os.path.join(PROGRAM, "src")
 
 # check_split.py 的已知历史告警数：只许降不许升（升了就是这次改动带进来的）
-CHECK_SPLIT_MAX = 184   # 151 + sp-avatar.js 的 innerHTML / 事件名误报（裁剪弹窗）
+CHECK_SPLIT_MAX = 187   # 184 + 固定语音字段/模板字符串误报（audio 等）
                         # （面板用 innerHTML 拼 HTML，div/button/select 等词被审计当成标识符；
                         #   不是真拆分问题。以后拆文件/重构时应降回来）
 

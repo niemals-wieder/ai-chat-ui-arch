@@ -72,6 +72,8 @@
     window.__lastEmo = (d.emotion || "").trim();   // 服务端给的情绪标签
     /* 逐句匹配指定的参考音频（剧本回放行带；普通聊天是空） */
     try { window.__voiceRef = String(d.ref || "").trim(); } catch (e) {}
+    /* 已经固定好的语音文件：有就直接播文件，不走 TTS */
+    var _fixedAudio = String(d.audio || "").trim();
     window.__nextScene = (d.bg || "").trim();      // 服务端已按文件名标签匹配好；没匹配上就是空
     window.__nextOutfit = (d.outfit || "").trim(); // 只有明确换衣服才有值
     /* 已装备物件清单（后端维护，每轮带回来）：换套装时要一起带过去，
@@ -312,6 +314,9 @@
         ? Promise.resolve().then(function () {
             renderNow();      /* 快进：不出声，文字立刻出（renderNow 里已整句出完） */
           })
+        : (_fixedAudio && WA2.voice && WA2.voice.playFixed)
+        ? WA2.voice.playFixed((/^[\/]/.test(_fixedAudio) ? _fixedAudio : "/game/" + _fixedAudio), renderNow)
+            .then(function () { renderNow(); })
         : _canVoice
         ? (_rpl && WA2.voice && WA2.voice.speakReplyChunks
             ? WA2.voice.speakReplyChunks(_voiceText, renderNow, _who)   /* 回放长句：按句读分段念，段间留停顿 */

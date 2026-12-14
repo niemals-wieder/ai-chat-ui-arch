@@ -10,6 +10,7 @@
     assets/story/sprite/*.webp    电子小说立绘
     assets/story/cg/*.webp        事件 CG
     assets/story/bgm/*.ogg        BGM
+    assets/story/voice/<id>/*.wav  匹配面板固定的逐句语音
     assets/menu/*.png             特别模式/存档类型标签用的 UI 字图（T0100 裁的）
     story/<id>.json               逐句剧本数据（<数据根>/story/ 那份）
 
@@ -78,6 +79,8 @@ def build(out_path="", no_bgm=False):
         add_dir(None, os.path.join(RES, "story", sub), "assets/story/" + sub, files)
     if not no_bgm:
         add_dir(None, os.path.join(RES, "story", "bgm"), "assets/story/bgm", files)
+    # 匹配面板固定下来的逐句语音（以后回放不再走 TTS，所以必须随资源补丁分发）
+    add_dir(None, os.path.join(RES, "story", "voice"), "assets/story/voice", files)
     add_dir(None, os.path.join(RES, "menu"), "assets/menu", files)
 
     story_dir = os.path.join(data_root(), "story")

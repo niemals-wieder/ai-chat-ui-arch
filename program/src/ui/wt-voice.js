@@ -469,12 +469,56 @@
       playFrom(0);
     });
   }
+  /* 固定语音：直接播文件，不经过 TTS（没有语音模型也能出声）。 */
+  function playFixed(url, onStart) {
+    stopSpeak();
+    return new Promise(function (resolve) {
+      var done = false, timer = null;
+      var a = new Audio(url);
+      ttsAudio = a;
+      try { a.volume = voiceVolume(); } catch (e) {}
+      function fin(ok) {
+        if (done) return;
+        done = true;
+        if (timer) { clearTimeout(timer); timer = null; }
+        if (_voiceResolve === fin) _voiceResolve = null;
+        try { if (ttsAudio === a) ttsAudio = null; } catch (e) {}
+        resolve(ok);
+      }
+      _voiceResolve = fin;
+      var fired = false;
+      function fire() {
+        if (fired) return;
+        fired = true;
+        try { onStart && onStart(); } catch (e) {}
+      }
+      timer = setTimeout(function () { fin(true); }, 180 * 1000);
+      if (isFinite(a.duration) && a.duration > 0) {
+        clearTimeout(timer);
+        timer = setTimeout(function () { fin(true); }, (a.duration + 3) * 1000);
+      } else {
+        a.addEventListener("loadedmetadata", function () {
+          if (isFinite(a.duration) && a.duration > 0) {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(function () { fin(true); }, (a.duration + 3) * 1000);
+          }
+        }, { once: true });
+      }
+      a.addEventListener("playing", fire, { once: true });
+      a.addEventListener("ended", function () { fin(true); }, { once: true });
+      a.addEventListener("error", function () { fin(false); }, { once: true });
+      try {
+        var pr = a.play();
+        if (pr && pr.then) pr.then(fire, function () { fin(false); });
+      } catch (e) { fin(false); }
+    });
+  }
   var _voiceResolve = null;
   /* 分句播放的计时器放模块级：check_split 的「未定义引用」只认模块级声明 */
   var chunkTimer = null, gapTimer = null;
   var _exp = {};
   var _names = ["setEmotion", "emoFor", "_tts", "currentVoiceLang", "fetchVoice", "prefetchUrl", "speakLineJa", "speakReply", "speakReplyChunks", "splitChunks", "stopSpeak",
-                "suspendForDevice", "resumeAfterDevice", "waitTtsReady", "whenReady"];
+                "suspendForDevice", "resumeAfterDevice", "waitTtsReady", "whenReady", "playFixed"];
   for (var _i = 0; _i < _names.length; _i++) {
     try { var _f = eval(_names[_i]); if (typeof _f === "function") { _exp[_names[_i]] = _f; window[_names[_i]] = _f; } } catch (e) {}
   }
