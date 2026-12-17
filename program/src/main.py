@@ -497,6 +497,7 @@ from api_memory import MemoryApi
 from api_update import UpdateApi
 from api_story import StoryApi
 from api_storydbg import StoryDbgApi
+from api_struct import StructApi
 from text_parse import (
     ACTION_RE, split_scene, split_emotion, split_action, split_thinking,
     ja_clean as _ja_clean, ja_ok as _ja_ok,
@@ -1279,7 +1280,7 @@ def _memory_repair_worker(msgs, slot, sig, target):
 
 class Handler(UpdateApi, ChatApi, WindowApi, CharApi, CharPackApi, MemoryApi,
               ModelCfgApi, TtsApi, TextApi, GlyphApi, LogApi, PerfCfgApi, HotReloadApi, WizardApi,
-              CleanupApi, ChoiceApi, StoryApi, StoryDbgApi,
+              CleanupApi, ChoiceApi, StoryApi, StoryDbgApi, StructApi,
               SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=UI_DIR, **kw)
@@ -1821,6 +1822,8 @@ class Handler(UpdateApi, ChatApi, WindowApi, CharApi, CharPackApi, MemoryApi,
             return self._glyph()
         if self.path.startswith("/api/storydbg/"):
             return self._storydbg()
+        if self.path.startswith("/api/struct/"):
+            return self._struct()
         if self.path.startswith("/api/character/render/"):
             # 立绘图层合成（底图 + 透明层 → 一张 PNG），合成器在本地扩展包里
             return self._sprite_render()
@@ -1830,6 +1833,8 @@ class Handler(UpdateApi, ChatApi, WindowApi, CharApi, CharPackApi, MemoryApi,
         self._req_start = time.time()
         if self.path.startswith("/api/storydbg/"):
             return self._storydbg()
+        if self.path.startswith("/api/struct/"):
+            return self._struct()
         if self.path.startswith("/api/patch/apply"):
             # 打补丁（unified diff）：源码版便携包打到包内 program/src，源码安装打到仓库
             return self._patch_apply()

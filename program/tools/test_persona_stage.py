@@ -9,6 +9,11 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
+# 隔离：不读本机真实角色（用户保存过 memory/stages.json 后，阶段数/行为会变）
+_TMP_HOME = tempfile.mkdtemp(prefix="wa2_stage_home_")
+os.environ["WA2_USER_DIR"] = _TMP_HOME
+os.environ["WA2_CACHE_DIR"] = os.path.join(_TMP_HOME, "cache")
+os.environ["WA2_SESS_DIR"] = os.path.join(_TMP_HOME, "sessions")
 import persona_stage as P  # noqa: E402
 
 FAILS = []

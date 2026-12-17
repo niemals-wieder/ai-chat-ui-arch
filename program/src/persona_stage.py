@@ -1,16 +1,14 @@
 # -*- coding: utf-8 -*-
-"""关系阶段：云端每 N 轮判断一次，到顶（4）就停。
+"""关系阶段：云端每 N 轮判断一次。
 
-设计（2026-11-02 按用户要求改）：
-    · 不再用本地关键词做日常判断（不准）
-    · 每 40 轮对话（一轮 = 一问一答）把最近一段发给云端，只回一个 1~4 的标签
-    · 分类在后台线程里跑，不拖慢聊天；结果下一轮生效
-    · 只升不降；到 4（婚后 / 同居）就封顶，不再调用
-    · 本地关键词只做两件事：命中"结婚/同居"这类明确的 4 直接封顶；
-      云端失败时兜底
-    · 频率可用 WA2_STAGE_EVERY 环境变量改（默认 40 轮）
-
-状态存在 cache/persona_stage.json，不写存档。
+老行为（没有 memory/stages.json）：
+    · 每 40 轮把最近一段发给云端，只回一个 1~4 的标签；只升不降，到 4 封顶
+    · 本地关键词只认「结婚/同居」这类明确的 4；云端失败时兜底
+新行为（用户用结构化编辑器保存了 memory/stages.json）：
+    · 阶段数、状态名、判定事件、大致描述都来自用户；分类只回一个 1..N 的数字
+    · 允许前进也允许后退（分手 / 离婚），不再使用写死的 1~4
+    · 不使用本地「结婚=4」；判定事件交给模型按语境判断，避免提到词就乱跳
+频率可用 WA2_STAGE_EVERY 环境变量改（默认 40 轮）。状态存在 cache/persona_stage.json。
 """
 import json
 import os
@@ -18,6 +16,7 @@ import re
 import threading
 
 import memory
+import struct_cfg
 
 STATE_FILE = os.path.join(memory.CACHE_DIR, "persona_stage.json")
 EVERY = max(5, int(os.environ.get("WA2_STAGE_EVERY", "40") or 40))
@@ -97,18 +96,85 @@ def _transcript(messages):
 
 
 def detect_local(messages):
-    """只认明确的 4（结婚/同居），其它阶段交给云端"""
+    """只认明确的 4（结婚/同居），其它阶段交给云端（仅老行为使用）"""
     text = "\n".join((m.get("content") or "") for m in (messages or [])[-80:])
     return 4 if any(k in text for k in MARKERS_4) else 0
 
 
-def _parse_tag(text):
-    m = re.search(r"[1-4]", text or "")
-    return int(m.group(0)) if m else 0
+def _parse_tag(text, maxn=4):
+    m = re.search(r"\d+", text or "")
+    if not m:
+        return 0
+    n = int(m.group(0))
+    return n if 1 <= n <= maxn else 0
+
+
+def _custom_stages():
+    """用户保存过结构化状态（memory/stages.json）就返回定义列表，否则 None。"""
+    try:
+        st = struct_cfg.load_stages()
+        return st if st else None
+    except Exception:
+        return None
+
+
+def _rubric(stages):
+    """按用户定义的状态生成分类提示词（只回一个数字）。"""
+    lines = ["你只判断对话里两人关系现在处于哪个状态，只输出一个数字："]
+    for i, s in enumerate(stages, 1):
+        name = (s.get("name") or "").strip() or "未命名"
+        ev = (s.get("event") or "").strip()
+        desc = (s.get("desc") or "").strip().replace("\n", " ")
+        line = "%d = %s" % (i, name)
+        if ev:
+            line += "（判定事件：%s）" % ev
+        if desc:
+            line += "：" + (desc[:100] + ("…" if len(desc) > 100 else ""))
+        lines.append(line)
+    lines.append("只输出 1、2、……、%d 中的一个，不要解释，不要标点。" % len(stages))
+    lines.append("关系可能前进也可能后退（例如分手、离婚）；按最近对话里实际发生的事判断，"
+                 "不要只因为提到某个词就切换。")
+    return "\n".join(lines)
+
+
+def _save_progress(st, messages):
+    st.update(seen=len(messages), rounds=_rounds(messages),
+              last_round=_rounds(messages))
+    _save(st)
+
+
+def _classify_custom(stages, messages):
+    """用户自定义状态：任意方向（可前进可后退）。返回新状态编号。"""
+    n = len(stages)
+    st = _load()
+    st["stage"] = max(1, min(int(st.get("stage") or 1), n))
+    if not _LLM:
+        _save_progress(st, messages)
+        return st["stage"]
+    try:
+        out = _LLM(_rubric(stages), _transcript(messages))
+        tag = _parse_tag(out, n)
+    except Exception as e:
+        _log("人设阶段：云端判断失败（保留 %d）: %s" % (st["stage"], e))
+        _save_progress(st, messages)
+        return st["stage"]
+    if not tag:
+        _save_progress(st, messages)
+        return st["stage"]
+    old = st["stage"]
+    st.update(stage=tag, rounds=_rounds(messages), seen=len(messages),
+              last_round=_rounds(messages))
+    _save(st)
+    if tag != old:
+        _log("人设阶段：→ %d（%s）" % (tag, stages[tag - 1].get("name") or ""))
+    return tag
 
 
 def classify_now(messages):
     """同步跑一次分类（自测 / 后台线程用）"""
+    custom = _custom_stages()
+    if custom:
+        return _classify_custom(custom, messages)
     st = _load()
     if st["stage"] >= 4:
         return 4
@@ -118,29 +184,24 @@ def classify_now(messages):
         _save(st)
         return 4
     if not _LLM:
-        st.update(seen=len(messages), rounds=_rounds(messages),
-                  last_round=_rounds(messages))
-        _save(st)
+        _save_progress(st, messages)
         return st["stage"]
     try:
         out = _LLM(RUBRIC, _transcript(messages))
         tag = _parse_tag(out)
     except Exception as e:
         _log("人设阶段：云端判断失败（保留 %d）: %s" % (st["stage"], e))
-        st.update(seen=len(messages), rounds=_rounds(messages),
-                  last_round=_rounds(messages))
-        _save(st)
+        _save_progress(st, messages)
         return st["stage"]
     if not tag:
-        st.update(seen=len(messages), rounds=_rounds(messages),
-                  last_round=_rounds(messages))
-        _save(st)
+        _save_progress(st, messages)
         return st["stage"]
-    new = max(st["stage"], tag)
+    old = st["stage"]
+    new = max(old, tag)
     st.update(stage=new, rounds=_rounds(messages), seen=len(messages),
               last_round=_rounds(messages))
     _save(st)
-    if new != st["stage"]:
+    if new != old:
         _log("人设阶段：→ %d" % new)
     return new
 
@@ -155,8 +216,23 @@ def _classify_async(messages):
 
 
 def current(messages):
-    """当前阶段（1~4）。到 4 直接返回；够 40 轮就在后台判一次。"""
+    """当前状态编号。老行为返回 1~4；有 stages.json 时返回 1..N。"""
     messages = messages or []
+    custom = _custom_stages()
+    if custom:
+        n = len(custom)
+        st = _load()
+        st["stage"] = max(1, min(int(st.get("stage") or 1), n))
+        rounds = _rounds(messages)
+        if len(messages) < st["seen"]:          # 历史变短：新游戏 / 换档
+            st = {"stage": 1, "seen": 0, "rounds": rounds, "last_round": 0}
+            _save(st)
+        due = rounds - st["last_round"] >= EVERY
+        if due and not _BUSY.locked():
+            t = threading.Thread(target=_classify_async, args=(list(messages),), daemon=True)
+            _LAST["thread"] = t
+            t.start()
+        return int(st["stage"])
     st = _load()
     n = len(messages)
     rounds = _rounds(messages)
@@ -182,14 +258,16 @@ def current(messages):
 def debug_state():
     """只读快照（调试面板 / 自测）：**不触发任何分类**，只读状态文件。"""
     st = _load()
+    custom = _custom_stages()
     rounds_now = int(st.get("rounds") or 0)
     last = int(st.get("last_round") or 0)
     try:
         busy = _BUSY.locked()
     except Exception:
         busy = False
-    return {
-        "stage": int(st.get("stage") or 1),
+    stage = int(st.get("stage") or 1)
+    out = {
+        "stage": stage,
         "rounds": rounds_now,
         "last_round": last,
         "seen": int(st.get("seen") or 0),
@@ -197,7 +275,14 @@ def debug_state():
         "due_in": max(0, EVERY - (rounds_now - last)),
         "busy": busy,
         "has_llm": bool(_LLM),
+        "custom": bool(custom),
+        "max_stage": len(custom) if custom else 4,
     }
+    if custom:
+        out["stage"] = max(1, min(stage, len(custom)))
+        out["stage_name"] = custom[out["stage"] - 1].get("name") or ""
+        out["stage_event"] = custom[out["stage"] - 1].get("event") or ""
+    return out
 
 
 def reset():

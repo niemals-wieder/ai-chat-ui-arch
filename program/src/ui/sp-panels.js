@@ -127,15 +127,17 @@
     }
 
     /* ---------- 配置项：点一下框头，箭头转 90° 并滑出面板 ----------
-       面板里两个按钮：
+       面板里按钮：
          · 导入文件 → 原来的系统选文件窗口，选完上传落盘
-         · 查看文件 → 让后端在资源管理器里打开这一类资源的目录，方便自己看/替换 */
+         · 查看文件 → 让后端在资源管理器里打开这一类资源的目录，方便自己看/替换
+         · 编辑（提示词/世界书/记忆书）→ 固定字段弹窗（sp-edit.js），改完直接写回角色文件夹 */
     var PANEL_BTNS = [
       { act: "import", img: "assets/ui/text/sp_btn_import.png", title: "导入文件" },
       { act: "open",   img: "assets/ui/text/sp_btn_open.png",   title: "查看文件" }
     ];
+    var EDIT_KINDS = { prompt: 1, worldbook: 1, memory: 1 };
 
-    function buildPanel() {
+    function buildPanel(kind) {
       var panel = document.createElement("div");
       panel.className = "spPanel";
       var row = document.createElement("div");
@@ -152,6 +154,15 @@
         btn.appendChild(img);
         row.appendChild(btn);
       });
+      if (EDIT_KINDS[kind]) {
+        var eb = document.createElement("button");
+        eb.type = "button";
+        eb.className = "spPanelBtn spPanelTextBtn";
+        eb.dataset.act = "edit";
+        eb.title = "用固定字段编辑（可视化表单）";
+        eb.textContent = "编辑";
+        row.appendChild(eb);
+      }
       panel.appendChild(row);
       /* 「当前用的是哪个文件」——导入目录只是中转站，程序优先读这里，没有就用默认文件 */
       var now = document.createElement("div");
@@ -244,7 +255,7 @@
           var head = item.querySelector(".spHead");
           if (!head) return;
           var kind = item.dataset.item;
-          if (!item.querySelector(".spPanel")) item.appendChild(buildPanel());
+          if (!item.querySelector(".spPanel")) item.appendChild(buildPanel(kind));
 
           head.addEventListener("pointerdown", function (e) {
             e.preventDefault();
@@ -275,6 +286,10 @@
                   picker(kind).click();
                 } else if (btn.dataset.act === "open") {
                   openFolder(kind);
+                } else if (btn.dataset.act === "edit") {
+                  item.classList.remove("open");
+                  head.setAttribute("aria-expanded", "false");
+                  if (window.__spEditOpen) window.__spEditOpen(kind);
                 }
               });
             })(btns[j]);

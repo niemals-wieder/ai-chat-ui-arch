@@ -203,6 +203,7 @@
   /* 切走时收起还开着的面板/浮层，下次进来不带上次的状态 */
   function spLeave() {
     closePanels(null);
+    try { if (window.__spEditClose) window.__spEditClose(); } catch (e) {}
     try { if (window.closeCharPicker) window.closeCharPicker(); } catch (e) {}
     try {
       var spm = window.WA2 && window.WA2.spModel;

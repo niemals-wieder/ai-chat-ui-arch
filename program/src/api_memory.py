@@ -15,6 +15,8 @@
 import memory
 import char_res
 import standing as standing_mod
+import persona_stage
+import struct_cfg
 
 KIND_LABEL = {"preference": "偏好", "event": "事件", "progress": "进度",
               "summary": "更早的剧情"}
@@ -69,6 +71,22 @@ def view():
     except Exception:
         pass
 
+    # 结构化状态（memory/stages.json）：给记忆书界面显示「当前状态」；没有就不显示
+    state = {"custom": False}
+    try:
+        stages = struct_cfg.load_stages()
+        if stages:
+            dbg = persona_stage.debug_state() or {}
+            idx = max(1, min(int(dbg.get("stage") or 1), len(stages)))
+            sd = stages[idx - 1]
+            state = {
+                "custom": True, "stage": idx, "count": len(stages),
+                "name": sd.get("name") or "", "event": sd.get("event") or "",
+                "desc": sd.get("desc") or "", "style": sd.get("style") or "",
+            }
+    except Exception:
+        pass
+
     hint = ""
     if not entries:
         hint = "还没有自动摘要。对话变长、超过阈值之后才会生成记忆条目；现在发给模型的还是原文。"
@@ -89,6 +107,7 @@ def view():
         "turns": int(r.get("turns") or 0),
         "updated_at": r.get("updated_at") or "",
         "hint": hint,
+        "state": state,
         "standing": {
             "file": standing_file,
             "chars": len(standing_text),

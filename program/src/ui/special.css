@@ -696,3 +696,118 @@
 }
 #spAvatarCrop .spacActions button:hover { filter: brightness(1.15); }
 #spAvatarCrop .spacActions #spacOk { border-color: #ffd24a; color: #ffe7a0; }
+
+/* ---------- 角色设定结构化编辑（sp-edit.js） ----------
+   固定字段弹窗：提示词分层 / 世界书条目 / 记忆书状态。
+   按钮沿用本界面的 btn_3state / spSave（保存按钮图片直接复用 sp_save_btn.png），
+   窗口深蓝半透明底 + 细蓝边，和 spCharPick 同一套配色。 */
+#spContent .spEdit {
+  position: fixed; inset: 0; z-index: 520;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(0, 6, 14, .66);
+}
+#spContent .spEdit.show { display: flex; }
+#spContent .speWrap {
+  width: 720px; max-width: calc(100vw - 40px);
+  height: 416px; max-height: calc(100vh - 40px);
+  display: flex; flex-direction: column;
+  background: linear-gradient(180deg, rgba(6, 34, 58, .985), rgba(3, 18, 32, .985));
+  border: 1px solid rgba(120, 205, 250, .65);
+  border-radius: 4px;
+  box-shadow: 0 0 26px rgba(0, 20, 40, .9), inset 0 0 0 1px rgba(255, 255, 255, .04);
+  color: #eaf7ff;
+  font-family: "Microsoft YaHei", "Droid Sans Fallback", sans-serif;
+  overflow: hidden;
+}
+#spContent .speHead {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px 8px;
+  border-bottom: 1px solid rgba(120, 205, 250, .25);
+}
+#spContent .speTitle { font-size: 13px; letter-spacing: 2px; color: #dff6ff; }
+#spContent .speChar { font-size: 10px; color: #8fc6d8; }
+#spContent .speTabs { display: flex; gap: 6px; padding: 8px 16px 0; }
+#spContent .speTab {
+  width: 92px; height: 19px; padding: 0; border: 0; cursor: pointer;
+  background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+  color: #dfefff; font-size: 10px; letter-spacing: 1px;
+  font-family: inherit; isolation: isolate;
+}
+#spContent .speTab:hover { background-position: 0 50%; }
+#spContent .speTab.on { background-position: 0 100%; color: #ffe7a0; }
+#spContent .speBody {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 16px 8px;
+  scrollbar-width: thin; scrollbar-color: rgba(120, 210, 255, .55) rgba(8, 40, 64, .35);
+}
+#spContent .speBody::-webkit-scrollbar { width: 6px; }
+#spContent .speBody::-webkit-scrollbar-thumb { background: rgba(120, 210, 255, .5); border-radius: 3px; }
+#spContent .speFoot {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 16px 10px;
+  border-top: 1px solid rgba(120, 205, 250, .25);
+}
+#spContent .speMsg {
+  flex: 1 1 auto; min-width: 0; font-size: 10px; color: #9fd8f5;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#spContent .speMsg.err { color: #ffb0b0; }
+#spContent .speCancel {
+  width: 76px; height: 18px; padding: 0; border: 0; cursor: pointer;
+  background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+  color: #eaf7ff; font-size: 10px; letter-spacing: 1px;
+  font-family: inherit; isolation: isolate;
+}
+#spContent .speCancel:hover { background-position: 0 50%; }
+#spContent .speCancel:active { background-position: 0 100%; }
+#spContent .speSave { width: 54px; height: 18px; }
+#spContent .speNote { font-size: 9.5px; line-height: 1.55; color: #8fc6d8; margin: 0 0 8px; white-space: pre-line; }
+#spContent .speNote b { color: #ffe59a; font-weight: normal; }
+#spContent .speCard {
+  background: rgba(6, 30, 52, .75);
+  border: 1px solid rgba(120, 205, 250, .28);
+  border-radius: 3px;
+  padding: 8px 10px 2px;
+  margin-bottom: 8px;
+}
+#spContent .speCardTitle {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 6px; font-size: 11px; letter-spacing: 1px; color: #ffe59a;
+}
+#spContent .speOps { display: flex; gap: 4px; }
+#spContent .speOp {
+  padding: 1px 5px; border: 1px solid rgba(120, 205, 250, .35); border-radius: 2px;
+  background: rgba(4, 26, 46, .5); color: #cfeaff;
+  font-size: 9px; cursor: pointer; font-family: inherit;
+}
+#spContent .speOp:hover { border-color: rgba(170, 240, 255, .85); color: #fff; }
+#spContent .speOp:disabled { opacity: .35; cursor: default; }
+#spContent .speField { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; min-width: 0; }
+#spContent .speField > span { font-size: 9.5px; color: #9fd8f5; }
+#spContent .speRow { display: flex; gap: 8px; }
+#spContent .speRow > .speField { flex: 1 1 0; }
+#spContent .speInput, #spContent .speTa, #spContent .speSel {
+  box-sizing: border-box; font-family: inherit; font-size: 11px; color: #eaf7ff;
+  background: rgba(4, 26, 46, .62);
+  border: 1px solid rgba(120, 205, 250, .35); border-radius: 2px;
+  padding: 4px 6px; outline: none;
+}
+#spContent .speInput { height: 22px; }
+#spContent .speSel { height: 22px; }
+#spContent .speTa { resize: vertical; line-height: 1.5; min-height: 44px; }
+#spContent .speInput:focus, #spContent .speTa:focus, #spContent .speSel:focus {
+  border-color: rgba(170, 240, 255, .85);
+}
+#spContent .speChk { display: flex; align-items: center; gap: 4px; font-size: 9.5px; color: #9fd8f5; height: 22px; }
+#spContent .speChk input { accent-color: #66d6ff; }
+#spContent .speAdd {
+  width: 130px; height: 20px; padding: 0; border: 0; cursor: pointer;
+  background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
+  color: #eaf7ff; font-size: 10px; letter-spacing: 1px;
+  font-family: inherit; margin: 2px 0 6px;
+}
+#spContent .speAdd:hover { background-position: 0 50%; }
+#spContent .speAdd:active { background-position: 0 100%; }
+#spContent .speState { font-size: 10px; color: #ffe59a; margin: 0 0 6px; }
+#spContent .spPanelBtn { flex: 1 1 0; width: auto; min-width: 0; }
+#spContent .spPanelBtn img { max-width: 100%; }
+#spContent .spPanelTextBtn { font-size: 9.5px; letter-spacing: 1px; color: #eaf7ff; font-family: inherit; }

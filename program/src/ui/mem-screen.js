@@ -59,9 +59,20 @@
     if (st.text) {
       stand.appendChild(el("div", "", st.text));
     } else {
-      stand.appendChild(el("div", "memEmpty", "还没有常驻记忆书，可以在「设置 → OPTION 3 → 记忆书」导入。"));
+      stand.appendChild(el("div", "memEmpty", "还没有常驻记忆书，可以在「设置 → OPTION 3 → 记忆书 → 编辑」填写。"));
     }
     if (st.hint) stand.appendChild(el("div", "memEmpty", st.hint));
+
+    /* 结构化状态（设置 → OPTION 3 → 记忆书 → 编辑）：当前状态层会拼进当前人设 */
+    var state = (d && d.state) || {};
+    if (state.custom && state.name) {
+      var box = el("div", "memState");
+      box.appendChild(el("span", "memStateName",
+        "当前状态：" + state.name + (state.event ? "（判定事件：" + state.event + "）" : "")));
+      if (state.desc) box.appendChild(el("div", "memStateText", state.desc));
+      if (state.style) box.appendChild(el("div", "memStateText", "台词风格：" + state.style));
+      stand.appendChild(box);
+    }
 
     /* 自动摘要条目：可删 */
     var entries = (d && d.entries) || [];

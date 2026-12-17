@@ -22,6 +22,7 @@ import os
 import char_res
 import characters
 import persona_stage
+import struct_cfg
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 PERSONA_DIR = os.path.join(BASE, "persona")
@@ -170,14 +171,19 @@ def _period_overlay(period):
 def persona_text(messages=None, period=None):
     """人设：特别模式导入的提示词最优先（当前角色文件夹的 prompt/）。
 
-    否则用角色文件夹里的 `base.txt` + 当前阶段那一份（`stage1~4.txt`）——
-    角色文件夹是空的才回落到程序自带的 persona/。阶段由 persona_stage 从最近对话判断，
-    只注入命中的那一份，省 token。没有拆分文件时，用整份的 persona_core / persona.txt。
+    分层：`base.txt`（基础人设）+ 当前状态层 + `style.txt`（说话风格摘句）+
+    时期补丁 `persona_<period>.txt`。
+    · 状态层（2026-12-17 结构化）：用户保存过 `memory/stages.json` 时，用当前状态的
+      name/desc/style 拼一段（persona_stage 从最近对话判断，可前进可后退）；
+      旧的 `stageN.txt` 不再生效。
+    · 没保存过 stages.json 时，沿用旧行为：读 `prompt/stageN.txt`（1~4）。
+    · 没有 base/stage 时用整份 persona_core / persona.txt。
 
     period 给 ic / cc / coda 时，会在人设最后追加 `persona_<period>.txt` 的时期补丁；
     补丁里写明「最高优先级」，用来覆盖基础人设里不属于当前时期的身份/时间。
     """
     base = ""
+    has_base = False
     try:
         imported = char_res.prompt_text()
     except Exception as e:
@@ -191,18 +197,9 @@ def persona_text(messages=None, period=None):
             b = _read(os.path.join(d, "base.txt"))
             if not b:
                 continue
-            try:
-                stage = persona_stage.current(messages or [])
-            except Exception as e:
-                _log("关系阶段判断失败（按 1 处理）: %s" % e)
-                stage = 1
-            stage_txt = _read(os.path.join(d, "stage%d.txt" % stage))
-            if stage_txt:
-                _note_persona_src("%s/base+stage%d" % (os.path.basename(os.path.dirname(d)), stage))
-                base = b + "\n\n" + stage_txt
-            else:
-                _note_persona_src("%s/base" % os.path.basename(os.path.dirname(d)))
-                base = b
+            has_base = True
+            _note_persona_src("%s/base" % os.path.basename(os.path.dirname(d)))
+            base = b
             break
 
         if not base:
@@ -219,6 +216,38 @@ def persona_text(messages=None, period=None):
         if not base:
             _note_persona_src("内置默认")
             base = "你是示例角色，说话简短，只用简体中文。"
+
+    # ---- 状态层 ----
+    # 有用户保存的结构化状态就完全不读 stageN.txt（由 memory/stages.json 接管）。
+    stages = None
+    try:
+        stages = struct_cfg.load_stages()
+    except Exception as e:
+        _log("读取结构化状态失败（回落旧 stageN）: %s" % e)
+    if stages:
+        try:
+            st = persona_stage.current(messages or [])
+        except Exception as e:
+            _log("关系状态判断失败（按 1 处理）: %s" % e)
+            st = 1
+        try:
+            st = max(1, min(int(st or 1), len(stages)))
+        except Exception:
+            st = 1
+        stage_txt = struct_cfg.stage_prompt(stages[st - 1])
+        if stage_txt:
+            base = base + "\n\n" + stage_txt
+            _note_persona_src("%s + 状态%d" % (_PERSONA_SRC["v"], st))
+    elif has_base:
+        try:
+            stage = persona_stage.current(messages or [])
+        except Exception as e:
+            _log("关系阶段判断失败（按 1 处理）: %s" % e)
+            stage = 1
+        stage_txt = _read(os.path.join(prompt_dir(), "stage%d.txt" % stage))
+        if stage_txt:
+            _note_persona_src("%s + stage%d" % (_PERSONA_SRC["v"], stage))
+            base = base + "\n\n" + stage_txt
 
     # 说话风格摘句（可选）：prompt/style.txt。从原作按情境摘出来的句子，
     # 只学语气不照抄；有就拼在阶段之后，没有就当不存在。
