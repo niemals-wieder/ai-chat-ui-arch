@@ -292,6 +292,83 @@ def fx_of(ln, prev, assets, next_bg=""):
     return fx
 
 
+def _apply_scene_cast(messages, msg_scene, msg_bg, cast):
+    """电子小说：同一场景里 2-3 位对话者同时显示（用户 2026-12-17 要求）。
+
+    场景 = 同一 scene + 同一张原始背景（黑屏/淡出占位也算换场，所以用它分组，
+    不用渲染后的 fx.bg —— 后者会跳过黑屏把两个场景并在一起）；场景里说过台词、
+    且 cast 里有立绘的角色都算在场，最多同时 3 位（超过时取离当前句最近的 3 位）。
+    给这些行写 fx.cast（在场者，按出场顺序）/ fx.hl（当前高亮），并把 fx.sprites
+    固定成高亮者的主图（匹配面板的逐句覆盖会替换它，其余在场者由前端补上、压暗）。
+    只有 0~1 位对话者的场景保持原来的单张立绘逻辑不动。
+    """
+    if not messages or not cast:
+        return
+    by_file = {v["spr"]["f"]: k for k, v in cast.items()}
+    picks = []                      # 旧单张逻辑当前显示的是谁（从 fx.sprites 反推）
+    cur = ""
+    for m in messages:
+        fx = m.get("fx") or {}
+        if "sprites" in fx:
+            sp = fx.get("sprites") or []
+            cur = by_file.get(sp[0].get("f"), "") if sp else ""
+        picks.append(cur)
+    keys = list(zip(msg_scene, msg_bg))      # (scene, 原始背景)
+    i = 0
+    n = len(messages)
+    while i < n:
+        j = i
+        while j + 1 < n and keys[j + 1] == keys[i]:
+            j += 1
+        run = list(range(i, j + 1))
+        spk = [(messages[k].get("speaker") or "") for k in run]
+        names = []
+        for nm in spk:
+            if nm in cast and nm not in names:
+                names.append(nm)
+        if len(names) >= 2:
+            at = {}
+            for off, nm in enumerate(spk):
+                if nm in names:
+                    at.setdefault(nm, []).append(off)
+            last_hl = ""
+            for off, k in enumerate(run):
+                m = messages[k]
+                who = spk[off]
+                if len(names) <= 3:
+                    active = names
+                else:
+                    near = sorted(names, key=lambda nm: (min(abs(p - off) for p in at[nm]),
+                                                          names.index(nm)))
+                    active = sorted(near[:3], key=lambda nm: names.index(nm))
+                pick = picks[k]
+                if who in active:
+                    hl = who
+                elif pick in active:
+                    hl = pick
+                elif last_hl in active:
+                    hl = last_hl
+                else:
+                    hl = active[0]
+                last_hl = hl
+                fx = m.setdefault("fx", {})
+                fx["sprites"] = [cast[hl]["spr"]]
+                fx["cast"] = list(active)
+                fx["hl"] = hl
+        i = j + 1
+    # 离开多人场景时旧逻辑可能认为立绘没变而不写 sprites → 界面会停在上一次的多张立绘上；
+    # 这里强制落回单张/清空。
+    prev_multi = False
+    for k, m in enumerate(messages):
+        fx = m.get("fx") or {}
+        multi = "cast" in fx
+        if prev_multi and not multi and "sprites" not in fx:
+            nm = picks[k]
+            fx["sprites"] = [cast[nm]["spr"]] if nm in cast else []
+            m["fx"] = fx
+        prev_multi = multi
+
+
 def build_story(wid, doc, assets):
     lines = doc["lines"]
     # 每行后面第一张真实背景（跳过硬编码的纯黑占位 b000000~b000003），
@@ -315,6 +392,16 @@ def build_story(wid, doc, assets):
             "f": "assets/story/sprite/" + tga[:-4] + ".webp",
             "x": 0, "l": 0, "a": 255, "w": w, "h": h}}
     messages = []
+    msg_scene = []                  # 每条 message 的 scene（_apply_scene_cast 分组用）
+    msg_bg = []                     # 每条 message 的原始背景（同上）
+    # 原始背景序列（含黑屏占位；缺 bg 的行沿用上一张）—— 按它切场景
+    raw_bg_line = [""] * len(lines)
+    _rb = ""
+    for _i, _ln in enumerate(lines):
+        _b = (_ln.get("bg") or {}).get("file") or ""
+        if _b:
+            _rb = _b
+        raw_bg_line[_i] = _rb
     prev = {}
     pending = {}
     # 提到角色时用的名字：界面用的中文名 + 日文名/全名变体（旁白里常写「雪菜」「かずさ」）
@@ -448,6 +535,10 @@ def build_story(wid, doc, assets):
             "miss": prev.get("miss"),
         }
         messages.append(msg)
+        msg_scene.append(str(ln.get("scene") or ""))
+        msg_bg.append(raw_bg_line[li])
+    if manual_spk:
+        _apply_scene_cast(messages, msg_scene, msg_bg, cast)
     # 逐句情绪：配音行（有 ja/cid）按上下文标 emo，旁白保持 calm。
     # 不标的话 TTS 永远拿 calm 参考音频，整部作品听起来「没有感情」（用户报的问题根因）。
     story_emotion.annotate_messages(messages)
@@ -464,6 +555,9 @@ def build_story(wid, doc, assets):
             "bg": "",
             "bgm": "",
             "outfit": "",
+            # 电子小说多立绘：角色名 → 固定立绘（前端按 fx.cast 补上其他在场者时查这里）
+            "cast": {_n: {"f": _v["spr"]["f"], "w": _v["spr"]["w"], "h": _v["spr"]["h"]}
+                     for _n, _v in cast.items()},
         },
         "messages": messages,
     }

@@ -328,6 +328,52 @@ check("clear 后立绘层空、无叠层、无定时器",
   box.children.length === 0 && !gid("storySpritesNext") && timers.length === 0,
   [box.children.length, timers.length]);
 
+/* ---------- 9：电子小说多立绘（fx.cast/hl + meta.cast 的组合） ---------- */
+window.__storyMeta = { cast: {
+  "甲": { f: A.f, w: A.w, h: A.h }, "乙": { f: B.f, w: B.w, h: B.h }, "丙": { f: C.f, w: C.w, h: C.h }
+} };
+function byF(f) {
+  return box.children.filter(function (c) { return (c.getAttribute("data-f") || "").split("/").pop() === f; })[0];
+}
+sfx.apply({ sprites: [A], cast: ["甲", "乙"], hl: "甲" }, true);
+check("2 人在场：主图 + meta 补上另一位", files(box).join(",") === "a.webp,b.webp", files(box));
+check("2 人位置：左 -288 / 右 +288", near(parseFloat(byF("a.webp").style.left), (800 - 376 * 0.625) / 2 - 180) &&
+  near(parseFloat(byF("b.webp").style.left), (800 - 694 * 0.625) / 2 + 180),
+  [byF("a.webp").style.left, byF("b.webp").style.left]);
+check("当前说话者亮、另一位压暗", near(byF("a.webp").style.opacity, 1) && near(byF("b.webp").style.opacity, 140 / 255),
+  [byF("a.webp").style.opacity, byF("b.webp").style.opacity]);
+
+const aEl2 = byF("a.webp");
+sfx.apply({ sprites: [B], cast: ["甲", "乙"], hl: "乙" }, true);
+check("换说话者：同一组人就地换高亮，不重建 DOM", files(box).join(",") === "a.webp,b.webp" && byF("a.webp") === aEl2);
+check("换说话者：原高亮变暗、新说话者变亮", near(byF("a.webp").style.opacity, 140 / 255) && near(byF("b.webp").style.opacity, 1),
+  [byF("a.webp").style.opacity, byF("b.webp").style.opacity]);
+
+sfx.apply({ sprites: [B], cast: ["甲", "乙", "丙"], hl: "乙" }, true);
+check("3 人在场：三张都出来", files(box).join(",") === "a.webp,b.webp,c.webp", files(box));
+check("3 人位置：左 -384 / 中 0 / 右 +384", near(parseFloat(byF("a.webp").style.left), (800 - 376 * 0.625) / 2 - 240) &&
+  near(parseFloat(byF("b.webp").style.left), (800 - 694 * 0.625) / 2) &&
+  near(parseFloat(byF("c.webp").style.left), (800 - 370 * 0.625) / 2 + 240),
+  [byF("a.webp").style.left, byF("b.webp").style.left, byF("c.webp").style.left]);
+check("3 人：只有说话者亮", near(byF("a.webp").style.opacity, 140 / 255) && near(byF("b.webp").style.opacity, 1) &&
+  near(byF("c.webp").style.opacity, 140 / 255));
+
+sfx.apply({ sprites: [{ f: A.f, w: A.w, h: A.h, x: -100, a: 255 }, { f: B.f, w: B.w, h: B.h, x: 100, a: 200 }],
+  cast: ["甲", "乙"], hl: "乙" }, true);
+check("面板手动加了两张：按原样用（不自动补）", files(box).join(",") === "a.webp,b.webp" && near(byF("b.webp").style.opacity, 200 / 255),
+  [files(box), byF("b.webp").style.opacity]);
+
+sfx.apply({ sprites: [], cast: ["甲", "乙"], hl: "甲" }, true);
+check("覆盖清空了 sprites：整层清空（不自动补）", box.children.length === 0, box.children.length);
+
+window.__storyMeta = {};
+sfx.apply({ sprites: [A], cast: ["甲", "乙"], hl: "乙" }, true);
+check("meta 缺失时退回单张，不崩", box.children.length === 1 && files(box).join(",") === "a.webp", files(box));
+
+window.__storyMeta = { cast: { "甲": { f: A.f, w: A.w, h: A.h }, "乙": { f: B.f, w: B.w, h: B.h } } };
+sfx.seek([{ fx: { sprites: [A], cast: ["甲", "乙"], hl: "甲" } }], 0);
+check("seek 快进也带上 cast/hl（立刻两张）", files(box).join(",") === "a.webp,b.webp" && !gid("storySpritesNext"), files(box));
+
 console.log();
 if (fails.length) {
   console.log("失败 " + fails.length + " 项：" + fails.join(" / "));

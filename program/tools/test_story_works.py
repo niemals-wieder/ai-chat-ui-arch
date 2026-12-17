@@ -243,6 +243,47 @@ finally:
     story_speakers.SPEAKER_DIR = _old_spk
     story_cast.CAST = _old_cast
 
+# ---- 2.5 同场景 2-3 人同时显示（_apply_scene_cast，2026-12-17）
+print("\n[多立绘]")
+def _cs(nm):
+    return {"f": "assets/story/sprite/%s.webp" % nm, "x": 0, "l": 0, "a": 255, "w": 100, "h": 200}
+_cast2 = {nm: {"key": nm, "spr": _cs(nm)} for nm in ("甲", "乙", "丙", "丁")}
+_mm = [
+    {"speaker": "甲", "fx": {"sprites": [_cs("甲")]}},
+    {"speaker": "乙", "fx": {"sprites": [_cs("乙")]}},
+    {"content": "旁白"},
+    {"speaker": "甲", "fx": {"sprites": [_cs("甲")]}},
+    {"speaker": "甲", "fx": {"bg": "assets/story/bg/b.webp", "sprites": [_cs("甲")]}},
+    {"speaker": "乙", "fx": {"sprites": [_cs("乙")]}},
+    {"speaker": "丙", "fx": {"sprites": [_cs("丙")]}},
+    {"speaker": "丁", "fx": {"sprites": [_cs("丁")]}},
+    {"speaker": "甲", "fx": {"bg": "assets/story/bg/c.webp"}},
+    {"speaker": "甲"},
+]
+_ms = ["9001"] * 10
+_mb = ["A.TGA"] * 4 + ["B.TGA"] * 4 + ["C.TGA"] * 2
+story_works._apply_scene_cast(_mm, _ms, _mb, _cast2)
+check("2 人场景：每行都写 cast/主图（旁白也保留在场者）",
+      all((_mm[k].get("fx") or {}).get("cast") == ["甲", "乙"] for k in range(4)),
+      [_mm[k].get("fx") for k in range(4)])
+check("2 人场景：说话者高亮、旁白沿用上一个说话者",
+      tuple(_mm[k]["fx"].get("hl") for k in range(4)) == ("甲", "乙", "乙", "甲"),
+      [_mm[k]["fx"].get("hl") for k in range(4)])
+check("2 人场景：主图是当前高亮者的立绘",
+      all(_mm[k]["fx"]["sprites"][0]["f"].endswith("%s.webp" % _mm[k]["fx"]["hl"]) for k in range(4)))
+check(">3 人：取离当前句最近的 3 位（line6 换进丁、挤掉甲）",
+      (_mm[4]["fx"].get("cast") == ["甲", "乙", "丙"] and _mm[5]["fx"].get("cast") == ["甲", "乙", "丙"]
+       and _mm[6]["fx"].get("cast") == ["乙", "丙", "丁"] and _mm[7]["fx"].get("cast") == ["乙", "丙", "丁"]),
+      [_mm[k]["fx"].get("cast") for k in (4, 5, 6, 7)])
+check(">3 人：当前说话者一定在 cast 里且高亮",
+      all(_mm[k]["fx"].get("hl") == _mm[k].get("speaker") for k in (4, 5, 6, 7)),
+      [_mm[k]["fx"].get("hl") for k in (4, 5, 6, 7)])
+check("离开多人场景：单人场景不写 cast，但会强制落回单张主图（不留多张）",
+      "cast" not in (_mm[8].get("fx") or {})
+      and (_mm[8]["fx"].get("sprites") or [{}])[0].get("f", "").endswith("丁.webp"),
+      _mm[8].get("fx"))
+check("单人场景不写 cast/hl 字段", "cast" not in (_mm[9].get("fx") or {}) and "hl" not in (_mm[9].get("fx") or {}))
+
 # ---- 3. 播放器读取（story_play.load_story 走的是同一个数据根）
 print("\n[读取]")
 import story_play  # noqa: E402

@@ -636,7 +636,17 @@
     if (!m) return false;
     function merge(dst) {
       if (!dst) return;
-      if (patch.sprites !== undefined) { dst.fx = dst.fx || {}; dst.fx.sprites = patch.sprites; }
+      if (patch.sprites !== undefined) {
+        var multi = !!(dst.fx && dst.fx.cast && dst.fx.cast.length >= 2);
+        var empty = !(patch.sprites || []).length;
+        /* 多人场景：空覆盖 + clearScene 才是「收起整层」；没带 clearScene 的旧空覆盖忽略 */
+        if (!(empty && multi && !patch.clearScene)) {
+          dst.fx = dst.fx || {};
+          dst.fx.sprites = patch.sprites;
+          if (patch.clearScene && empty) dst.fx.clearScene = true;
+          else delete dst.fx.clearScene;
+        }
+      }
       if (patch.speaker !== undefined) dst.speaker = patch.speaker;
       if (patch.cid !== undefined) dst.cid = patch.cid;
       if (patch.noName !== undefined) dst.noName = !!patch.noName;

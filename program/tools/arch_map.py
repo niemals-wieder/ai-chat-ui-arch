@@ -108,7 +108,7 @@ UI_LEVELS = {
     "wt-backlog.js": ("二级 · 前端/回想", "对话历史与回想（WA2.backlog）"),
     "wt-replay.js": ("二级 · 前端/重演", "存档内剧情重演：单步/自动/快进/语音预热（WA2.replay）；也支持外部剧本列表（startWith）"),
     "wt-story.js": ("二级 · 前端/重演", "导入剧本的固定式隐藏存档回放：菜单点条目 → 从头回放（P0）"),
-    "wt-storyfx.js": ("二级 · 前端/重演", "导入剧本的逐句演出层：背景 / 事件 CG / 立绘（切换交叉淡化）/ BGM / SE（WA2.storyfx）"),
+    "wt-storyfx.js": ("二级 · 前端/重演", "导入剧本的逐句演出层：背景 / 事件 CG / 立绘（切换交叉淡化 + 同场景 2-3 人组合/压暗）/ BGM / SE（WA2.storyfx）"),
     "wt-storydbg.js": ("二级 · 前端/调试", "电子小说逐句匹配面板：立绘 / 参考音频 / 名字标注，逐句自动记录（WA2.storyDbg）"),
     "wt-choices.js": ("二级 · 前端/选项", "选择分支选项条：/api/choice → 字模 + 贴图五层（WA2.choices）"),
     "wt-chat.js": ("二级 · 前端/对话", "发送与分析回复（WA2.chat）"),

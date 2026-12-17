@@ -15,7 +15,7 @@ import time
 import story_play
 
 SLOT_BASE = 100
-FIELDS = ("sprites", "ref", "speaker", "cid", "noName")
+FIELDS = ("sprites", "clearScene", "ref", "speaker", "cid", "noName")
 
 
 def _root():
@@ -174,7 +174,16 @@ def apply_to_messages(sid, messages):
         if not isinstance(m, dict):
             continue
         if "sprites" in rec:
-            m.setdefault("fx", {})["sprites"] = rec["sprites"]
+            fx = m.setdefault("fx", {})
+            multi = len(fx.get("cast") or []) >= 2
+            if not rec["sprites"] and multi and not rec.get("clearScene"):
+                pass          # 多人场景里旧版空覆盖忽略，沿用主图（和前端 mergeInto 同语义）
+            else:
+                fx["sprites"] = rec["sprites"]
+                if rec.get("clearScene") and not rec["sprites"]:
+                    fx["clearScene"] = True
+                else:
+                    fx.pop("clearScene", None)
         if "ref" in rec:
             m["dbg_ref"] = rec["ref"]
         if "speaker" in rec:

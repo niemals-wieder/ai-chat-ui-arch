@@ -6,9 +6,8 @@
  *
  * 本文件只做「按行应用画面/声音」，不碰 history / 存档 / 对话文本：
  *   · 背景：直接换 #bgLayer 的图（走 wt-fade 的交叉淡化，没有就硬切）
- *   · 立绘：自己一层（#storySprites），按引擎公式摆位：x=(1280-w)/2+offset、底边贴 0；
- *     舞台是 800x450，所以统一乘 0.625。换图时交叉淡化（跟聊天立绘同一套
- *     WA2.fade 开关/时长）；快进（enter / seek）直接落最终状态，不播过渡
+ *   · 立绘：自己一层（#storySprites），按引擎公式摆位（x=(1280-w)/2+offset、底边贴 0，
+ *     乘 0.625）；换图交叉淡化（同一套 WA2.fade 开关/时长），快进直接落最终状态
  *   · 事件 CG：自己一层（#storyCg），盖在立绘上面
  *   · BGM：独立 <audio> loop；SE：每次 new Audio().play()
  *   · 剧本模式里 #spriteWrap（聊天用的单张立绘）要藏起来，见 game450.css 的 body.storyOn
@@ -30,8 +29,7 @@
     var st = stage();
     if (!st) return null;
     var bg2 = $("bgLayer2") || $("bgLayer");
-    /* 必须插进 #gameScreen（背景层的父节点）里，插在背景后面、文字/工具栏前面；
-       以前拿 #stage 当父节点判断，条件不成立就 append 到 #stage 最末尾 → 立绘跑到 UI 最上层。 */
+    /* 必须插进 #gameScreen（背景层的父节点）里：以前拿 #stage 当父节点，会 append 到最末尾 → 立绘跑到 UI 最上层 */
     var host = (bg2 && bg2.parentNode) || $("gameScreen") || st;
     var box = $("storyFx");
     if (!box) {
@@ -88,22 +86,38 @@
   }
 
   /* ---------- 立绘（切换时交叉淡化） ----------
-     开关/时长读 WA2.fade（prefs.xfade / xfadeMs，读不到就 240ms）。切换时新图叠一层
-     #storySpritesNext（主层上面、CG 下面），旧层 1→0、新层 0→1 同时走，淡完把新图搬回
-     #storySprites（别的代码只认这一层）；目标为空 = 旧图纯淡出；快进（instant=true）直接落
-     最终状态、不播过渡；快速连切先把上一段就地收尾（新图转正）再开下一段。 */
+     开关/时长读 WA2.fade（读不到就 240ms）。新图叠一层 #storySpritesNext（主层上面、
+     CG 下面），旧层 1→0、新层 0→1 同时走，淡完把新图搬回 #storySprites；目标为空 =
+     旧图纯淡出；快进（instant=true）直接落最终状态；连切先把上一段就地收尾再开新段。 */
   var sprSpec = [];          // #storySprites 当前这一组的目标状态
   var sprKey = "";           // sprSpec 的指纹
   var sprNext = null;        // 过渡中的新层（淡完就拆掉）
   var sprTimer = 0;          // 过渡收尾定时器
   var sprSeq = 0;            // 过渡序号：新的一段开始后，旧的收尾作废
+  /* 电子小说多立绘：fx.cast 在场者（按出场顺序）/ fx.hl 当前高亮，fx.sprites 是主图
+     （可能是面板逐句覆盖）；其余在场者用 meta 固定立绘补上，摆左/中/右并压暗。手动加多张按原样。 */
+  var SPRITE_SLOTS = { 1: [0], 2: [-288, 288], 3: [-384, 0, 384] };
+  var DIM_ALPHA = 140;            // 非说话者压到 140/255（约 55%）
+  function composeSprites(fx) {
+    var base = fx && fx.sprites, names = fx && fx.cast;
+    if (!names || names.length < 2 || !base || base.length !== 1) return base || [];
+    var meta = (window.__storyMeta && window.__storyMeta.cast) || {};
+    var n = Math.min(names.length, 3); var xs = SPRITE_SLOTS[n] || [0];
+    var hl = names.indexOf(fx.hl) >= 0 ? fx.hl : names[0];
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var s = names[i] === hl ? base[0] : meta[names[i]];
+      if (s) out.push({ f: s.f, w: s.w, h: s.h, x: xs[i] || 0, l: 0, a: names[i] === hl ? 255 : DIM_ALPHA });
+    }
+    return out.length ? out : base;
+  }
   function sprFadeCfg() {
     var on = false, ms = 240;
     try { if (WA2.fade) { on = !!(WA2.fade.enabled && WA2.fade.enabled()); if (WA2.fade.ms) ms = WA2.fade.ms(); } } catch (e) {}
     return { on: on, ms: ms };
   }
   function sprBusy() { return !!(sprNext || sprTimer); }
-  /* 把 fx.sprites 整理成 DOM 用的一组：x=(1280-w)/2+offset、底边贴 0，乘 0.625 */
+  /* fx.sprites 整理成 DOM 用的一组：x=(1280-w)/2+offset、底边贴 0，乘 0.625 */
   function sprList(list) {
     var want = [];
     (list || []).forEach(function (s) {
@@ -138,8 +152,7 @@
       box.appendChild(img);
     });
   }
-  /* 收尾：新层转正（新图搬进 #storySprites、旧图清掉），空列表淡出就把旧图清掉；
-     主层 opacity 复位、叠层移除。调用前 sprSpec 已经是目标状态。 */
+  /* 收尾：新层转正（新图搬进 #storySprites），空列表淡出就清空；主层 opacity 复位、叠层移除 */
   function sprFinish() {
     if (sprTimer) { clearTimeout(sprTimer); sprTimer = 0; }
     sprSeq++;
@@ -250,11 +263,8 @@
   }
 
   /* ---------- 声音 ----------
-     BGM 有两种写法：
-       · 字符串 = 整首（loop）
-       · {i,l}  = 前奏 + 循环段（原作引擎把 BGM_xxx_A 播一遍前奏、再循环 BGM_xxx_B；
-                  以前只拷了前奏当整首循环，听感就是「播几秒又从头重新播」）
-     同一个 key 不重开，避免一句一重播。 */
+     BGM 两种写法：字符串 = 整首 loop；{i,l} = 前奏 + 循环段（以前只拷前奏当整首，
+     听感是「播几秒又从头重播」）。同一个 key 不重开，避免一句一重播。 */
   function bgmKey(v) {
     if (!v) return "";
     if (typeof v === "string") return v;
@@ -336,7 +346,7 @@
     if (!fx) return;
     ensureLayers();
     if (fx.bg !== undefined) applyBg(fx.bg);
-    if (fx.sprites !== undefined) applySprites(fx.sprites, instant);
+    if (fx.sprites !== undefined) applySprites(composeSprites(fx), instant);
     if (fx.cg !== undefined) applyCg(fx.cg);
     if (fx.bgm !== undefined) playBgm(fx.bgm);
     if (fx.novel !== undefined) {
@@ -369,7 +379,7 @@
       var fx = list[i] && list[i].fx;
       if (!fx) continue;
       var step = {};
-      ["bg", "cg", "sprites", "novel"].forEach(function (k) {
+      ["bg", "cg", "sprites", "cast", "hl", "novel"].forEach(function (k) {
         if (fx[k] !== undefined) step[k] = fx[k];
       });
       apply(step, true);           /* 快进：立绘不播过渡、不留定时器 */

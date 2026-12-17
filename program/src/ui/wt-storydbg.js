@@ -49,9 +49,19 @@
     return r;
   }
   function baseMsg(i) { return S.msgs[i] || {}; }
+  function baseMultiFrom(m) {
+    var c = (m && m.fx && m.fx.cast) || [];
+    return c.length >= 2;
+  }
+  function baseMulti(i) { return baseMultiFrom(baseMsg(i)); }
   function effSprites(i) {
     var r = rec(i);
-    if (r.sprites !== undefined) return r.sprites || [];
+    if (r.sprites !== undefined) {
+      /* 多人场景里旧版点过的「清空」（sprites:[] 且没有 clearScene）不再算数：
+         收起整层要用新标记 clearScene；只清主图会让其余在场者自动补上 */
+      if (!r.sprites.length && baseMulti(i) && !r.clearScene) return (baseMsg(i).fx || {}).sprites || [];
+      return r.sprites || [];
+    }
     return (baseMsg(i).fx || {}).sprites || [];
   }
   function mergeInto(sid, msgs, st) {
@@ -61,7 +71,16 @@
         var i = parseInt(k, 10), m = msgs[i];
         if (!m) return;
         var r = L[k] || {};
-        if (r.sprites !== undefined) { m.fx = m.fx || {}; m.fx.sprites = r.sprites; }
+        if (r.sprites !== undefined) {
+          m.fx = m.fx || {};
+          /* 多人场景：旧的空覆盖（没有 clearScene）忽略，沿用主图；要清整层用 clearScene */
+          if (!r.sprites.length && baseMultiFrom(m) && !r.clearScene) {
+            /* 保持 base fx.sprites 不变 */
+          } else {
+            m.fx.sprites = r.sprites;
+            if (r.clearScene && !r.sprites.length) m.fx.clearScene = true; else delete m.fx.clearScene;
+          }
+        }
         if (r.ref !== undefined) m.dbg_ref = r.ref;
         if (r.speaker !== undefined) m.speaker = r.speaker;
         if (r.cid !== undefined) m.cid = r.cid;
@@ -188,6 +207,7 @@
       '<button id="dbJump">跳到本句</button><span id="dbMsg" class="db-dim"></span></div>' +
       '<div id="dbLine" class="db-line"></div>' +
       '<div class="db-sec">立绘（解包 story/sprite）</div>' +
+      '<div class="db-dim">同场景 2-3 位对话者：这里只改当前高亮的那张，其余自动补上、变暗、自动排位；手动加第二张则整句按你摆的来。</div>' +
       '<div id="dbSprChars" class="db-row"></div>' +
       '<div id="dbSpr"></div><div class="db-row"><button id="dbSprAdd">+ 加一张</button>' +
       '<button id="dbSprClear" title="这一句显式清空立绘（空立绘）">清空立绘</button>' +
@@ -240,8 +260,9 @@
       renderSprites();
     };
     $("dbSprClear").onclick = function () {
-      /* 引擎是「有 sprites 指令才改画面」：必须显式写空数组，下一句才会把上一张清掉 */
-      markLine(S.line, { sprites: [] });
+      /* 引擎是「有 sprites 指令才改画面」：必须显式写空数组，下一句才会把上一张清掉；
+         多人场景加 clearScene，否则旧语义会把整层收起、和「其余在场者自动补上」打架 */
+      markLine(S.line, baseMulti(S.line) ? { sprites: [], clearScene: true } : { sprites: [] });
       renderSprites();
     };
     $("dbSprFix").onclick = function () {
