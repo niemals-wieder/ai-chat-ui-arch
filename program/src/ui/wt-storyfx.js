@@ -97,7 +97,7 @@
   /* 电子小说多立绘：fx.cast 在场者（按出场顺序）/ fx.hl 当前高亮，fx.sprites 是主图
      （可能是面板逐句覆盖）；其余在场者用 meta 固定立绘补上，摆左/中/右并压暗。手动加多张按原样。 */
   var SPRITE_SLOTS = { 1: [0], 2: [-288, 288], 3: [-384, 0, 384] };
-  var DIM_ALPHA = 140;            // 非说话者压到 140/255（约 55%）
+  var DIM_ALPHA = 190;            // 非说话者压到 190/255（约 75%）
   function composeSprites(fx) {
     var base = fx && fx.sprites, names = fx && fx.cast;
     if (!names || names.length < 2 || !base || base.length !== 1) return base || [];
