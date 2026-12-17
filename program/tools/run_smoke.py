@@ -137,6 +137,7 @@ STEPS = [
     ("核心", "回想关键词检索 23 项", "py", ["tools/test_recall.py"], 60),
     ("核心", "演出状态机 23 项", "node", ["tools/test_perf.js"], 120),
     ("核心", "交叉淡化 31 项", "node", ["tools/test_fade.js"], 120),
+    ("核心", "剧本立绘淡化 54 项", "node", ["tools/test_storyfx.js"], 120),
     ("核心", "演出配置前端 16 项", "node", ["tools/test_perfcfg.js"], 120),
     ("核心", "热重载轮询前端 18 项", "node", ["tools/test_hotreload.js"], 120),
     ("核心", "剧情重演前端 57 项", "node", ["tools/test_replay.js"], 120),

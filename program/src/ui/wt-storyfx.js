@@ -7,7 +7,8 @@
  * 本文件只做「按行应用画面/声音」，不碰 history / 存档 / 对话文本：
  *   · 背景：直接换 #bgLayer 的图（走 wt-fade 的交叉淡化，没有就硬切）
  *   · 立绘：自己一层（#storySprites），按引擎公式摆位：x=(1280-w)/2+offset、底边贴 0；
- *     舞台是 800x450，所以统一乘 0.625
+ *     舞台是 800x450，所以统一乘 0.625。换图时交叉淡化（跟聊天立绘同一套
+ *     WA2.fade 开关/时长）；快进（enter / seek）直接落最终状态，不播过渡
  *   · 事件 CG：自己一层（#storyCg），盖在立绘上面
  *   · BGM：独立 <audio> loop；SE：每次 new Audio().play()
  *   · 剧本模式里 #spriteWrap（聊天用的单张立绘）要藏起来，见 game450.css 的 body.storyOn
@@ -86,39 +87,47 @@
     }
   }
 
-  /* ---------- 立绘 ---------- */
-  function applySprites(list) {
-    var box = $("storySprites");
-    if (!box) return;
+  /* ---------- 立绘（切换时交叉淡化） ----------
+     开关/时长读 WA2.fade（prefs.xfade / xfadeMs，读不到就 240ms）。切换时新图叠一层
+     #storySpritesNext（主层上面、CG 下面），旧层 1→0、新层 0→1 同时走，淡完把新图搬回
+     #storySprites（别的代码只认这一层）；目标为空 = 旧图纯淡出；快进（instant=true）直接落
+     最终状态、不播过渡；快速连切先把上一段就地收尾（新图转正）再开下一段。 */
+  var sprSpec = [];          // #storySprites 当前这一组的目标状态
+  var sprKey = "";           // sprSpec 的指纹
+  var sprNext = null;        // 过渡中的新层（淡完就拆掉）
+  var sprTimer = 0;          // 过渡收尾定时器
+  var sprSeq = 0;            // 过渡序号：新的一段开始后，旧的收尾作废
+  function sprFadeCfg() {
+    var on = false, ms = 240;
+    try { if (WA2.fade) { on = !!(WA2.fade.enabled && WA2.fade.enabled()); if (WA2.fade.ms) ms = WA2.fade.ms(); } } catch (e) {}
+    return { on: on, ms: ms };
+  }
+  function sprBusy() { return !!(sprNext || sprTimer); }
+  /* 把 fx.sprites 整理成 DOM 用的一组：x=(1280-w)/2+offset、底边贴 0，乘 0.625 */
+  function sprList(list) {
     var want = [];
     (list || []).forEach(function (s) {
       if (!s || !s.f) return;
-      var w = (+s.w || 960) * SCALE;
-      var h = (+s.h || 720) * SCALE;
-      var x = (+s.x || 0) * SCALE;
+      var w = (+s.w || 960) * SCALE, h = (+s.h || 720) * SCALE, x = (+s.x || 0) * SCALE;
       want.push({ f: s.f, left: (800 - w) / 2 + x, w: w, h: h,
                   a: (s.a === undefined ? 255 : s.a) / 255, l: +s.l || 0 });
     });
-    /* 数量 + 文件名一致就只更新透明度，避免每句重建造成闪烁 */
-    var same = box.childNodes.length === want.length;
-    if (same) {
-      for (var i = 0; i < want.length; i++) {
-        var im = box.childNodes[i];
-        if (im.getAttribute("data-f") !== want[i].f) { same = false; break; }
-      }
-    }
-    if (same) {
-      for (var k = 0; k < want.length; k++) {
-        var el = box.childNodes[k];
-        el.style.opacity = String(want[k].a);
-        el.style.left = want[k].left + "px";
-        el.style.width = want[k].w + "px";
-        el.style.height = want[k].h + "px";
-      }
-      return;
-    }
-    box.innerHTML = "";
     want.sort(function (a, b) { return (a.l - b.l) || (a.left - b.left); });
+    return want;
+  }
+  function sprKeyOf(want) {
+    return want.map(function (s) {
+      return s.f + "@" + s.l + ":" + s.left + "," + s.w + "," + s.h + "#" + s.a;
+    }).join("|");
+  }
+  /* 只比文件名（顺序也算）：同一组图只是透明度/位置变了，就地改，不重建 DOM */
+  function sameFiles(a, b) {
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i].f !== b[i].f) return false;
+    return true;
+  }
+  function sprFill(box, want) {
+    box.innerHTML = "";
     want.forEach(function (s) {
       var img = document.createElement("img");
       img.src = s.f;
@@ -128,6 +137,103 @@
         "width:" + s.w + "px;height:" + s.h + "px;opacity:" + s.a + ";";
       box.appendChild(img);
     });
+  }
+  /* 收尾：新层转正（新图搬进 #storySprites、旧图清掉），空列表淡出就把旧图清掉；
+     主层 opacity 复位、叠层移除。调用前 sprSpec 已经是目标状态。 */
+  function sprFinish() {
+    if (sprTimer) { clearTimeout(sprTimer); sprTimer = 0; }
+    sprSeq++;
+    var box = $("storySprites"), g = sprNext;
+    sprNext = null;
+    if (!box) { if (g && g.parentNode) g.parentNode.removeChild(g); return; }
+    if (g) {
+      var imgs = Array.prototype.slice.call(g.children || []);
+      box.innerHTML = "";
+      imgs.forEach(function (im) { box.appendChild(im); });
+      if (g.parentNode) g.parentNode.removeChild(g);
+    } else if (!sprSpec.length) {
+      box.innerHTML = "";
+    } else {
+      return;                     /* 没有过渡可收，别去动主层 */
+    }
+    box.style.transition = "none";
+    box.style.opacity = "1";
+    void box.offsetWidth;
+    box.style.transition = "";
+  }
+  function applySprites(list, instant) {
+    var box = $("storySprites");
+    if (!box) return;
+    var want = sprList(list);
+    var key = sprKeyOf(want);
+    if (!sprBusy() && key === sprKey) return;     /* 和现在一样：什么都不用做 */
+    if (sprBusy()) sprFinish();                   /* 上一段过渡没完：先就地收尾 */
+    var fc = sprFadeCfg();
+    var anim = !instant && fc.on;
+    var t = fc.ms;
+    var had = box.children.length > 0;
+    /* 同一组文件（只是透明度/位置变了）：就地更新，透明度带淡淡渐变 */
+    if (want.length && sameFiles(want, sprSpec)) {
+      var kids = box.children;
+      for (var i = 0; i < want.length; i++) {
+        var el = kids[i];
+        if (!el) break;
+        el.style.transition = anim ? ("opacity " + t + "ms linear") : "none";
+        el.style.opacity = String(want[i].a);
+        el.style.left = want[i].left + "px";
+        el.style.width = want[i].w + "px";
+        el.style.height = want[i].h + "px";
+        el.setAttribute("data-f", want[i].f);
+      }
+      sprSpec = want; sprKey = key;
+      return;
+    }
+    /* 关过渡 / 快进 / 之前没图：直接切，不播过渡 */
+    if (!anim || !had) {
+      sprFill(box, want);
+      box.style.transition = "none";
+      box.style.opacity = "1";
+      sprSpec = want; sprKey = key;
+      return;
+    }
+    /* 目标为空（剧本里 sprites: [] 收立绘）：旧图纯淡出，淡完清空 */
+    if (!want.length) {
+      box.style.transition = "none";
+      box.style.opacity = "1";
+      void box.offsetWidth;
+      box.style.transition = "opacity " + t + "ms linear";
+      box.style.opacity = "0";
+      sprSpec = want; sprKey = key;
+      var my0 = ++sprSeq;
+      sprTimer = setTimeout(function () {
+        if (my0 !== sprSeq) return;
+        sprFinish();
+      }, t + 40);
+      return;
+    }
+    /* 交叉淡化：新的一组叠一层，旧层 1→0、新层 0→1 同时走 */
+    var g = document.createElement("div");
+    g.id = "storySpritesNext";
+    g.style.cssText = "position:absolute;inset:0;pointer-events:none;opacity:0;";
+    sprFill(g, want);
+    var cg = $("storyCg");
+    var host = box.parentNode;
+    if (cg && cg.parentNode === host) host.insertBefore(g, cg);
+    else host.insertBefore(g, box.nextSibling);
+    box.style.transition = "none";
+    box.style.opacity = "1";
+    void g.offsetWidth;
+    box.style.transition = "opacity " + t + "ms linear";
+    g.style.transition = "opacity " + t + "ms linear";
+    box.style.opacity = "0";
+    g.style.opacity = "1";
+    sprNext = g;
+    sprSpec = want; sprKey = key;
+    var my = ++sprSeq;
+    sprTimer = setTimeout(function () {
+      if (my !== sprSeq) return;
+      sprFinish();
+    }, t + 40);
   }
 
   /* ---------- 事件 CG ---------- */
@@ -221,15 +327,16 @@
     curBg = "";
     curBgm = "";
     applyCg("");
-    applySprites([]);
+    applySprites([], true);        /* 进剧本：直接清空，不播淡出 */
     stopBgm();
   }
 
-  function apply(fx) {
+  /* instant=true：快进用，演出直接落最终状态（立绘不播过渡） */
+  function apply(fx, instant) {
     if (!fx) return;
     ensureLayers();
     if (fx.bg !== undefined) applyBg(fx.bg);
-    if (fx.sprites !== undefined) applySprites(fx.sprites);
+    if (fx.sprites !== undefined) applySprites(fx.sprites, instant);
     if (fx.cg !== undefined) applyCg(fx.cg);
     if (fx.bgm !== undefined) playBgm(fx.bgm);
     if (fx.novel !== undefined) {
@@ -239,7 +346,7 @@
 
   function clear() {
     applyCg("");
-    applySprites([]);
+    applySprites([], true);        /* 退出/清场：立即清空，不播淡出 */
     playBgm("");
     try { document.body.classList.remove("storyNovel"); } catch (e) {}
     /* 只有我们真换过背景时才撤（普通历史重演不走这里，别把聊天的背景洗掉） */
@@ -254,7 +361,7 @@
     var keep = keepBgm ? curBgm : "";
     curBg = "";
     applyCg("");
-    applySprites([]);
+    applySprites([], true);
     curBgm = keep;
     if (!keep) stopBgm();
     list = list || [];
@@ -265,7 +372,7 @@
       ["bg", "cg", "sprites", "novel"].forEach(function (k) {
         if (fx[k] !== undefined) step[k] = fx[k];
       });
-      apply(step);
+      apply(step, true);           /* 快进：立绘不播过渡、不留定时器 */
     }
     /* 音乐只认最后一句的状态（中途的循环播放不重放） */
     var last = null;
