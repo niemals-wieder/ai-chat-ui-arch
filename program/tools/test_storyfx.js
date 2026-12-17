@@ -304,7 +304,7 @@ const bEl = box.children[0];
 sfx.apply({ sprites: [{ f: B.f, w: B.w, h: B.h, x: 0, a: 128, l: 0 }] });
 check("同图改透明度：不重建 DOM", box.children[0] === bEl && !gid("storySpritesNext"));
 check("同图改透明度：opacity 128/255", near(bEl.style.opacity, 128 / 255), bEl.style.opacity);
-check("同图改透明度：带过渡", bEl.style.transition === "opacity 240ms linear", bEl.style.transition);
+check("同图改透明度：带过渡", bEl.style.transition === "opacity 240ms linear, filter 240ms linear", bEl.style.transition);
 check("同图改透明度：主层不动", box.style.opacity === "1", box.style.opacity);
 sfx.apply({ sprites: [B] }, true);
 check("instant 改回 255：transition none", bEl.style.transition === "none" && near(bEl.style.opacity, 1),
@@ -340,14 +340,18 @@ check("2 人在场：主图 + meta 补上另一位", files(box).join(",") === "a
 check("2 人位置：左 -288 / 右 +288", near(parseFloat(byF("a.webp").style.left), (800 - 376 * 0.625) / 2 - 180) &&
   near(parseFloat(byF("b.webp").style.left), (800 - 694 * 0.625) / 2 + 180),
   [byF("a.webp").style.left, byF("b.webp").style.left]);
-check("当前说话者亮、另一位压暗", near(byF("a.webp").style.opacity, 1) && near(byF("b.webp").style.opacity, 190 / 255),
-  [byF("a.webp").style.opacity, byF("b.webp").style.opacity]);
+check("当前说话者正常、另一位变暗（不改透明度）",
+  near(byF("a.webp").style.opacity, 1) && near(byF("b.webp").style.opacity, 1) &&
+  !byF("a.webp").style.filter && byF("b.webp").style.filter === "brightness(0.72)",
+  [byF("a.webp").style.opacity, byF("a.webp").style.filter, byF("b.webp").style.opacity, byF("b.webp").style.filter]);
 
 const aEl2 = byF("a.webp");
 sfx.apply({ sprites: [B], cast: ["甲", "乙"], hl: "乙" }, true);
 check("换说话者：同一组人就地换高亮，不重建 DOM", files(box).join(",") === "a.webp,b.webp" && byF("a.webp") === aEl2);
-check("换说话者：原高亮变暗、新说话者变亮", near(byF("a.webp").style.opacity, 190 / 255) && near(byF("b.webp").style.opacity, 1),
-  [byF("a.webp").style.opacity, byF("b.webp").style.opacity]);
+check("换说话者：原高亮变暗、新说话者变亮（亮度换，透明度不动）",
+  byF("a.webp").style.filter === "brightness(0.72)" && byF("b.webp").style.filter === "" &&
+  near(byF("a.webp").style.opacity, 1) && near(byF("b.webp").style.opacity, 1),
+  [byF("a.webp").style.filter, byF("b.webp").style.filter]);
 
 sfx.apply({ sprites: [B], cast: ["甲", "乙", "丙"], hl: "乙" }, true);
 check("3 人在场：三张都出来", files(box).join(",") === "a.webp,b.webp,c.webp", files(box));
@@ -355,8 +359,10 @@ check("3 人位置：左 -384 / 中 0 / 右 +384", near(parseFloat(byF("a.webp")
   near(parseFloat(byF("b.webp").style.left), (800 - 694 * 0.625) / 2) &&
   near(parseFloat(byF("c.webp").style.left), (800 - 370 * 0.625) / 2 + 240),
   [byF("a.webp").style.left, byF("b.webp").style.left, byF("c.webp").style.left]);
-check("3 人：只有说话者亮", near(byF("a.webp").style.opacity, 190 / 255) && near(byF("b.webp").style.opacity, 1) &&
-  near(byF("c.webp").style.opacity, 190 / 255));
+check("3 人：只有说话者亮（其余只压暗、仍不透明）",
+  byF("a.webp").style.filter === "brightness(0.72)" && !byF("b.webp").style.filter &&
+  byF("c.webp").style.filter === "brightness(0.72)" &&
+  near(byF("a.webp").style.opacity, 1) && near(byF("b.webp").style.opacity, 1) && near(byF("c.webp").style.opacity, 1));
 
 sfx.apply({ sprites: [{ f: A.f, w: A.w, h: A.h, x: -100, a: 255 }, { f: B.f, w: B.w, h: B.h, x: 100, a: 200 }],
   cast: ["甲", "乙"], hl: "乙" }, true);

@@ -97,7 +97,7 @@
   /* 电子小说多立绘：fx.cast 在场者（按出场顺序）/ fx.hl 当前高亮，fx.sprites 是主图
      （可能是面板逐句覆盖）；其余在场者用 meta 固定立绘补上，摆左/中/右并压暗。手动加多张按原样。 */
   var SPRITE_SLOTS = { 1: [0], 2: [-288, 288], 3: [-384, 0, 384] };
-  var DIM_ALPHA = 190;            // 非说话者压到 190/255（约 75%）
+  var DIM_BRIGHTNESS = 0.72;      // 非说话者不透明，只把亮度压到 72%（不靠透明度压暗）
   function composeSprites(fx) {
     var base = fx && fx.sprites, names = fx && fx.cast;
     if (!names || names.length < 2 || !base || base.length !== 1) return base || [];
@@ -107,7 +107,7 @@
     var out = [];
     for (var i = 0; i < n; i++) {
       var s = names[i] === hl ? base[0] : meta[names[i]];
-      if (s) out.push({ f: s.f, w: s.w, h: s.h, x: xs[i] || 0, l: 0, a: names[i] === hl ? 255 : DIM_ALPHA });
+      if (s) out.push({ f: s.f, w: s.w, h: s.h, x: xs[i] || 0, l: 0, a: 255, br: names[i] === hl ? 1 : DIM_BRIGHTNESS });
     }
     return out.length ? out : base;
   }
@@ -124,14 +124,15 @@
       if (!s || !s.f) return;
       var w = (+s.w || 960) * SCALE, h = (+s.h || 720) * SCALE, x = (+s.x || 0) * SCALE;
       want.push({ f: s.f, left: (800 - w) / 2 + x, w: w, h: h,
-                  a: (s.a === undefined ? 255 : s.a) / 255, l: +s.l || 0 });
+                  a: (s.a === undefined ? 255 : s.a) / 255, l: +s.l || 0,
+                  br: s.br === undefined ? 1 : +s.br });
     });
     want.sort(function (a, b) { return (a.l - b.l) || (a.left - b.left); });
     return want;
   }
   function sprKeyOf(want) {
     return want.map(function (s) {
-      return s.f + "@" + s.l + ":" + s.left + "," + s.w + "," + s.h + "#" + s.a;
+      return s.f + "@" + s.l + ":" + s.left + "," + s.w + "," + s.h + "#" + s.a + "*" + s.br;
     }).join("|");
   }
   /* 只比文件名（顺序也算）：同一组图只是透明度/位置变了，就地改，不重建 DOM */
@@ -148,7 +149,7 @@
       img.alt = "";
       img.setAttribute("data-f", s.f);
       img.style.cssText = "position:absolute;bottom:0;left:" + s.left + "px;" +
-        "width:" + s.w + "px;height:" + s.h + "px;opacity:" + s.a + ";";
+        "width:" + s.w + "px;height:" + s.h + "px;opacity:" + s.a + ";" + (s.br < 1 ? "filter:brightness(" + s.br + ");" : "");
       box.appendChild(img);
     });
   }
@@ -185,14 +186,15 @@
     var anim = !instant && fc.on;
     var t = fc.ms;
     var had = box.children.length > 0;
-    /* 同一组文件（只是透明度/位置变了）：就地更新，透明度带淡淡渐变 */
+    /* 同一组文件（只是亮度/透明度/位置变了）：就地更新，亮度/透明度带淡淡渐变 */
     if (want.length && sameFiles(want, sprSpec)) {
       var kids = box.children;
       for (var i = 0; i < want.length; i++) {
         var el = kids[i];
         if (!el) break;
-        el.style.transition = anim ? ("opacity " + t + "ms linear") : "none";
+        el.style.transition = anim ? ("opacity " + t + "ms linear, filter " + t + "ms linear") : "none";
         el.style.opacity = String(want[i].a);
+        el.style.filter = want[i].br < 1 ? ("brightness(" + want[i].br + ")") : "";
         el.style.left = want[i].left + "px";
         el.style.width = want[i].w + "px";
         el.style.height = want[i].h + "px";
@@ -261,7 +263,6 @@
     }
     el.style.opacity = "1";
   }
-
   /* ---------- 声音 ----------
      BGM 两种写法：字符串 = 整首 loop；{i,l} = 前奏 + 循环段（以前只拷前奏当整首，
      听感是「播几秒又从头重播」）。同一个 key 不重开，避免一句一重播。 */
@@ -270,7 +271,6 @@
     if (typeof v === "string") return v;
     return String(v.i || "") + "|" + String(v.l || "");
   }
-
   function bgmVol() {
     var vol = 0.6;
     try { if (WA2.audio && WA2.audio.bgmVolume) vol = WA2.audio.bgmVolume(); } catch (e) {}
