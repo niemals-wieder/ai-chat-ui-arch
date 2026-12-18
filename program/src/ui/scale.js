@@ -1,6 +1,6 @@
 /* 文字大小调节: Ctrl + = / - 实时缩放, Ctrl+0 复位, 自动记忆 */
 (function () {
-  function toast(msg, ms) {
+  function toast(msg, ms, opts) {
     var ro = document.getElementById("scaleReadout");
     if (ro) {
       ro.textContent = msg;
@@ -16,7 +16,21 @@
         "padding:8px 16px;border-radius:5px;pointer-events:none";
       document.body.appendChild(t);
     }
-    t.textContent = msg;
+    /* 可选：整条提示走界面统一的字模（Voice Drama 未收录提示用）。
+       每次换一条就新建 span，旧的异步回调因节点已移除不会再覆盖新图。 */
+    t.textContent = "";
+    if (t._gspan && t._gspan.parentNode) t._gspan.parentNode.removeChild(t._gspan);
+    t._gspan = null;
+    if (opts && opts.glyph && window.__uiTextRender) {
+      var sp = document.createElement("span");
+      sp.style.display = "inline-block";
+      t.appendChild(sp);
+      t._gspan = sp;
+      try { window.__uiTextRender(sp, msg, { size: 16, tight: true }); }
+      catch (e) { t._gspan = null; t.textContent = msg; }
+    } else {
+      t.textContent = msg;
+    }
     t.style.display = "block";
     clearTimeout(t._h);
     t._h = setTimeout(function () { t.style.display = "none"; }, ms || 1500);

@@ -152,7 +152,7 @@
         else if (window.__toast) {
           window.__toast(act === "vd-item"
             ? "这篇是原声 Voice Drama，解包里没有文本剧本"
-            : "这部还没收录（剧本没生成）", 2600);
+            : "这部还没收录（剧本没生成）", 2600, { glyph: true });
         }
       }
     });
