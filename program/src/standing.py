@@ -54,7 +54,7 @@ PROMPT = """你只做一件事：用 3~6 行短句，写清楚「两人关系现
 - 每行以「- 」开头，一行一件事，不要空行、不要标题、不要解释、不要引号。
 - 写已经发生的事、现在的称呼和态度、还没解决的疙瘩。
 - 不要编造没发生过的事；拿不准就写得更轻。
-当前关系阶段：%d（1=刚认识，2=开始亲近，3=确认关系，4=婚后/同居）。
+当前关系阶段：%s。
 
 对话记录：
 %s"""
@@ -70,6 +70,22 @@ def set_llm(fn):
     """注入 (prompt) -> 文本 的模型调用；main 启动时设置"""
     global _LLM
     _LLM = fn
+
+
+def _stage_label(stage):
+    """摘要提示词里的阶段说明：有用户状态定义就用名字/判定事件，否则用旧的 1~4 图例。"""
+    try:
+        import struct_cfg
+        stages = struct_cfg.load_stages()
+        if stages:
+            i = max(1, min(int(stage or 1), len(stages)))
+            s = stages[i - 1]
+            nm = (s.get("name") or "").strip() or "状态"
+            ev = (s.get("event") or "").strip()
+            return "%d（%s%s）" % (i, nm, ("；判定事件：" + ev) if ev else "")
+    except Exception:
+        pass
+    return "%d（1=刚认识，2=开始亲近，3=确认关系，4=婚后/同居）" % int(stage or 1)
 
 
 def _dir():
@@ -222,7 +238,7 @@ def build(messages, stage, fixed=None):
             except Exception:
                 fixed = ""
     try:
-        raw = _LLM(PROMPT % (int(stage), _transcript(messages)))
+        raw = _LLM(PROMPT % (_stage_label(stage), _transcript(messages)))
     except Exception as e:
         _warn_once("llm", "常驻记忆书：关系摘要刷新失败（保留旧版）：%s" % e)
         return None

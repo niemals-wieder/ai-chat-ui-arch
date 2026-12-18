@@ -39,13 +39,19 @@ def _norm_entry(e, i):
         pri = int(pv) if pv not in (None, "") else 80
     except Exception:
         pri = 80
+    cs = e.get("case_sensitive")
+    if isinstance(cs, str):
+        # JSON 里写成 "false" 时 bool("false") 是 True；按常见字符串解析
+        cs = cs.strip().lower() not in ("", "0", "false", "no", "off", "否")
+    else:
+        cs = bool(cs)
     return {
         "name": str(e.get("name") or "").strip(),
         "keywords": [str(k).strip() for k in kws if str(k).strip()],
         "content": str(e.get("content") or "").strip(),
         "priority": pri,
         "period": period,
-        "case_sensitive": bool(e.get("case_sensitive")),
+        "case_sensitive": cs,
     }
 
 
@@ -122,7 +128,16 @@ def save_worldbook(data):
         entries.append(c)
     if not char_dir():
         return {"ok": False, "error": "还没有当前角色"}
-    old = _read_json(worldbook_path()) if os.path.isfile(worldbook_path()) else None
+    p = worldbook_path()
+    old = _read_json(p) if os.path.isfile(p) else None
+    if os.path.isfile(p) and not isinstance(old, dict):
+        # 旧文件坏了（手工编辑多一行之类）：覆盖前先留一份现场，别让用户没处查
+        try:
+            import shutil
+            import time
+            shutil.copyfile(p, p + ".damaged-" + time.strftime("%Y%m%d-%H%M%S"))
+        except Exception:
+            pass
     out = {
         "name": name,
         "version": int(old.get("version") or 1) if isinstance(old, dict) else 1,
@@ -131,5 +146,5 @@ def save_worldbook(data):
         "max_chars": mc,
         "entries": entries,
     }
-    _write_json(worldbook_path(), out)
+    _write_json(p, out)
     return {"ok": True, "kind": "worldbook", "entries": len(entries)}

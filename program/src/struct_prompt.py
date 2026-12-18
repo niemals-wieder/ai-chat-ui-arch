@@ -13,7 +13,7 @@ import os
 import re
 
 from struct_cfg import (char_dir, prompt_dir, load_stages,
-                        _read_text, _write_text, _write_or_remove)
+                        _read_text, _write_text)
 
 MAX_BASE = 30000
 MAX_STYLE = 12000
@@ -51,6 +51,20 @@ def prompt_draft():
     }
 
 
+def _sync_file(path, text):
+    """内容（去掉首尾空白后）没变就不碰文件：避免“原样保存”改写换行/BOM/白空格。"""
+    text = (text or "").strip()
+    if _read_text(path) == text:
+        return
+    if text:
+        _write_text(path, text)
+    elif os.path.isfile(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
 def save_prompt(data):
     if not isinstance(data, dict):
         return {"ok": False, "error": "数据格式不对"}
@@ -62,17 +76,22 @@ def save_prompt(data):
     style = str(data.get("style") or "").strip()
     if len(style) > MAX_STYLE:
         return {"ok": False, "error": "风格摘句太长（上限 %d 字）" % MAX_STYLE}
-    periods = data.get("periods") if isinstance(data.get("periods"), dict) else {}
+    periods = data.get("periods")
+    has_periods = isinstance(periods, dict)
     out_periods = {}
-    for p in ("ic", "cc", "coda"):
-        t = str(periods.get(p) or "").strip()
-        if len(t) > MAX_PERIOD:
-            return {"ok": False, "error": "时期 %s 的补丁太长（上限 %d 字）" % (p, MAX_PERIOD)}
-        out_periods[p] = t
+    if has_periods:
+        for p in ("ic", "cc", "coda"):
+            if p not in periods:
+                continue                      # 没传的时期保持原样（UI 会传全）
+            t = str(periods.get(p) or "").strip()
+            if len(t) > MAX_PERIOD:
+                return {"ok": False, "error": "时期 %s 的补丁太长（上限 %d 字）" % (p, MAX_PERIOD)}
+            out_periods[p] = t
     if not char_dir():
         return {"ok": False, "error": "还没有当前角色"}
-    _write_text(os.path.join(prompt_dir(), "base.txt"), base)
-    _write_or_remove(os.path.join(prompt_dir(), "style.txt"), style)
+    _sync_file(os.path.join(prompt_dir(), "base.txt"), base)
+    if "style" in data:
+        _sync_file(os.path.join(prompt_dir(), "style.txt"), style)
     for p, t in out_periods.items():
-        _write_or_remove(os.path.join(prompt_dir(), "persona_%s.txt" % p), t)
+        _sync_file(os.path.join(prompt_dir(), "persona_%s.txt" % p), t)
     return {"ok": True, "kind": "prompt"}

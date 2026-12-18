@@ -12,6 +12,7 @@
   4. 程序硬连接：有 stages.json 后，当前状态层来自状态定义（不再读 stageN.txt）；
      persona_stage 用状态名/判定事件分类，且允许前进/后退；没有 stages.json 仍是旧的 1~4 只升不降
 """
+import hashlib
 import json
 import os
 import sys
@@ -49,6 +50,13 @@ def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
+
+
+def sha(path):
+    try:
+        return hashlib.sha256(open(path, "rb").read()).hexdigest()
+    except OSError:
+        return ""
 
 
 def rounds(n=2):
@@ -120,6 +128,18 @@ def main():
     check("load_stages 读回 3 个", len(struct_cfg.load_stages() or []) == 3)
     d2 = struct_cfg.memory_draft()
     check("有 stages.json 后 source=stages", d2["has_stages"] and d2["stages_source"] == "stages", d2)
+    check("关系摘要提示词也换成自定义状态名/判定事件",
+          "告白" in standing._stage_label(2) and "判定事件" in standing._stage_label(2),
+          standing._stage_label(2))
+    # 老 txt 和 standing.fixed 本来就不一致（老数据常见）：先备份再同步，别静默丢字
+    write(os.path.join(root, "memory", "记忆书.txt"), "LEGACY_EXTRA 旧内容")
+    res3 = struct_cfg.save_memory({"fixed": "FIXED_NEW3", "stages": new_stages})
+    baks = sorted(f for f in os.listdir(os.path.join(root, "memory")) if f.startswith("记忆书.txt.bak-"))
+    check("旧 txt 与 standing.fixed 不一致时先备份",
+          res3.get("ok") and len(baks) == 1
+          and "LEGACY_EXTRA" in open(os.path.join(root, "memory", baks[0]), encoding="utf-8").read(), baks)
+    check("当前 txt 同步成新 fixed",
+          open(os.path.join(root, "memory", "记忆书.txt"), encoding="utf-8").read().strip() == "FIXED_NEW3")
 
     print("\n[3] 记忆书校验")
     check("空状态列表被拒", not struct_cfg.save_memory({"fixed": "x", "stages": []})["ok"])
@@ -146,6 +166,14 @@ def main():
     check("coda 补丁写入", open(os.path.join(root, "prompt", "persona_coda.txt"), encoding="utf-8").read().strip() == "CODA_NEW")
     check("基础人设为空被拒", not struct_prompt.save_prompt({"base": "  ", "style": "", "periods": {}})["ok"])
     check("base 没被空保存覆盖", open(os.path.join(root, "prompt", "base.txt"), encoding="utf-8").read().strip() == "BASE_NEW")
+    # 原样保存：不改写字节；不带 periods/style 时不要删掉已有文件
+    names = ("base.txt", "style.txt", "persona_ic.txt", "persona_coda.txt")
+    before_sha = {n: sha(os.path.join(root, "prompt", n)) for n in names}
+    struct_prompt.save_prompt(struct_prompt.prompt_draft())
+    check("原样保存不改写 prompt 文件", all(sha(os.path.join(root, "prompt", n)) == before_sha[n] for n in names))
+    struct_prompt.save_prompt({"base": struct_prompt.prompt_draft()["base"]})
+    check("不带 periods/style 的保存不删已有文件",
+          all(os.path.isfile(os.path.join(root, "prompt", n)) for n in ("style.txt", "persona_ic.txt", "persona_coda.txt")))
 
     wd = struct_world.worldbook_draft()
     check("世界书读回旧条目", wd["entries"][0]["name"] == "旧条目" and wd["scan_depth"] == 8, wd)
@@ -155,7 +183,7 @@ def main():
                {"name": "条目A", "keywords": "甲,乙", "content": "内容A", "priority": 90,
                 "period": "ic", "case_sensitive": True},
                {"name": "条目B", "keywords": ["丙", " 丁 "], "content": "内容B", "priority": 50,
-                "period": "all", "case_sensitive": False},
+                "period": "all", "case_sensitive": "false"},
            ]}
     res = struct_world.save_worldbook(wb1)
     check("世界书保存成功", res.get("ok") and res.get("entries") == 2, res)
@@ -168,6 +196,8 @@ def main():
     check("priority/period/case_sensitive 保留",
           wd2["entries"][0]["priority"] == 90 and wd2["entries"][0]["period"] == "ic"
           and wd2["entries"][0]["case_sensitive"] is True, wd2["entries"][0])
+    check("case_sensitive 字符串 'false' 按 False 处理",
+          wd2["entries"][1]["case_sensitive"] is False, wd2["entries"][1]["case_sensitive"])
     bad = {"name": "x", "scan_depth": 8, "max_entries": 4, "max_chars": 1200,
            "entries": [{"name": "无关键词", "keywords": [], "content": "c", "priority": 80}]}
     check("世界书缺关键词被拒", "关键词" in struct_world.save_worldbook(bad)["error"])
@@ -180,6 +210,14 @@ def main():
     # 程序确实读新世界书：关键词命中
     ctx, names = persona_ctx.worldbook_context(msgs("来聊聊甲吧"), depth=2, max_entries=4, max_chars=500)
     check("新世界书被程序命中", "条目A" in names and "内容A" in ctx, (names, ctx))
+    # 坏 worldbook.json 覆盖前先留现场
+    wp = struct_cfg.worldbook_path()
+    write(wp, "{broken json")
+    resb = struct_world.save_worldbook(wb1)
+    damaged = sorted(f for f in os.listdir(os.path.dirname(wp)) if f.startswith("worldbook.json.damaged-"))
+    check("世界书损坏时保存先留现场",
+          resb.get("ok") and len(damaged) == 1
+          and "broken json" in open(os.path.join(os.path.dirname(wp), damaged[0]), encoding="utf-8").read(), damaged)
 
     print("\n[5] 状态层：程序用自定义状态，不再读 stageN.txt")
     old_current = persona_stage.current
@@ -236,6 +274,16 @@ def main():
         check("自定义状态描述不再注入", "【现在的关系状态：告白】" not in txt)
     finally:
         persona_stage.current = old_current
+
+    print("\n[9] 老长记忆书：编辑器读到全文，不被注入上限截断")
+    os.remove(struct_cfg.standing_path())
+    long_txt = "长" * 3300
+    write(os.path.join(root, "memory", "记忆书.txt"), long_txt)
+    d9 = struct_cfg.memory_draft()
+    check("草稿读到老 txt 全文（不被 1500 截断）", len(d9["fixed"]) == 3300, len(d9["fixed"]))
+    res9 = struct_cfg.save_memory({"fixed": d9["fixed"], "stages": d9["stages"]})
+    new_txt = open(os.path.join(root, "memory", "记忆书.txt"), encoding="utf-8").read().strip()
+    check("原样保存不丢老 txt 后半段", res9.get("ok") and len(new_txt) == 3300, (len(new_txt), res9))
 
     print("\n" + ("全部通过" if not FAILS else "失败 %d 项：%s" % (len(FAILS), "、".join(FAILS))))
     return 0 if not FAILS else 1

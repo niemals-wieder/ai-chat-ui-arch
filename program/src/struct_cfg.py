@@ -223,7 +223,10 @@ def _fixed_from_disk():
         return fixed
     try:
         import char_res
-        return (char_res.memory_text() or "").strip()
+        p = char_res.memory_path()
+        # 注意：不能用 char_res.memory_text()，它按注入上限截到 1500 字；
+        # 编辑器必须看到全文，否则原样保存会把老 txt 的后半段吃掉。
+        return _read_text(p) if p else ""
     except Exception:
         return ""
 
@@ -309,11 +312,18 @@ def save_memory(data):
     }
     new["fixed"] = fixed
     _write_json(p, new)
-    # 3) 老格式 memory/*.txt 也同步一份，避免「查看文件」看到旧内容
+    # 3) 老格式 memory/*.txt 也同步一份，避免「查看文件」看到旧内容；
+    #    但它和 standing.fixed 本来不一致时（老数据里 txt 可能多几段）先另存备份，别静默丢字
     try:
         import char_res
         txt = char_res.memory_path()
         if txt and os.path.isfile(txt):
+            old_txt = _read_text(txt)
+            old_fixed = str(old.get("fixed") or "").strip()
+            if old_txt and old_fixed and old_txt != old_fixed:
+                bak = txt + ".bak-" + time.strftime("%Y%m%d-%H%M%S")
+                if not os.path.exists(bak):
+                    _write_text(bak, old_txt)
             _write_text(txt, fixed)
     except Exception:
         pass

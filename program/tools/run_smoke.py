@@ -91,7 +91,7 @@ STEPS = [
     ("核心", "调试账本 35 项", "py", ["tools/test_diag.py"], 120),
     ("核心", "参数表 51 项", "py", ["tools/test_params.py"], 180),
     ("核心", "常驻记忆书两段化 50 项", "py", ["tools/test_standing.py"], 120),
-    ("核心", "角色设定结构化 54 项", "py", ["tools/test_struct.py"], 120),
+    ("核心", "角色设定结构化 63 项", "py", ["tools/test_struct.py"], 120),
     ("核心", "关系状态自定义 12 项", "py", ["tools/test_persona_stage.py"], 60),
     ("核心", "演出/切片配置 44 项", "py", ["tools/test_perfcfg.py"], 120),
     ("核心", "剧情检索 27 项", "py", ["tools/test_story_rag.py"], 120),

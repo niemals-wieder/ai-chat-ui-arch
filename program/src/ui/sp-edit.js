@@ -271,7 +271,7 @@
     return card;
   }
   function renderWorldbook(body, d) {
-    if (d.broken) body.appendChild(note("当前 worldbook.json 解析失败；保存会用这里的表单内容覆盖它（旧文件不会自动备份，请谨慎）。"));
+    if (d.broken) body.appendChild(note("当前 worldbook.json 解析失败；保存会用这里的表单内容覆盖它（旧文件会先备份成 worldbook.json.damaged-时间）。"));
     if (!d.has_file) body.appendChild(note("还没有结构化世界书；保存后会新建 worldbook.json（纯文本世界书仍保留在角色文件夹里）。"));
     body.appendChild(note("只有命中触发关键词才会注入；优先级越高越先占名额；时期按当前服装自动判断。"));
     body.appendChild(fld("世界书名称", input(d.name, "name", "如：角色名·世界书")));
