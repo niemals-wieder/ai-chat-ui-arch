@@ -23,13 +23,13 @@
     if (text != null) d.textContent = text;
     return d;
   }
-  function note(text) { return el("div", "speNote", text); }
-  function fld(label, ctrl) {
-    var f = el("div", "speField");
-    f.appendChild(el("span", "", label));
-    f.appendChild(ctrl);
-    return f;
+  /* 非输入文字交给 uitext 字模；长提示按 36 字一行拆开，避免生成超宽图 */
+  function note(text) {
+    var w = el("div", "speNote");
+    String(text || "").split(/\r?\n/).forEach(function (line) { for (var i = 0; i < line.length; i += 36) w.appendChild(el("div", "speNoteLine", line.slice(i, i + 36))); });
+    return w;
   }
+  function fld(label, ctrl) { var f = el("div", "speField"); f.appendChild(el("span", "", label)); f.appendChild(ctrl); return f; }
   function setPath(obj, path, value) {
     var parts = path.split("."), o = obj;
     for (var i = 0; i < parts.length - 1; i++) o = o[parts[i]];
@@ -99,8 +99,8 @@
     if (!m) return;
     m.textContent = text || "";
     m.className = "speMsg" + (err ? " err" : "");
+    try { if (window.__uiTextScan) window.__uiTextScan(m); } catch (e) {}
   }
-
   /* ---------- 读 / 写 ---------- */
   function load(kind) {
     return fetch("/api/struct/get?kind=" + encodeURIComponent(kind), { cache: "no-store" })
@@ -177,8 +177,7 @@
     body.appendChild(fld("说话风格摘句（style.txt，可选；只学语气，不要照抄）", area(d.style, 5, "style")));
     var row = el("div", "speRow");
     ["ic", "cc", "coda"].forEach(function (p) {
-      row.appendChild(fld("时期补丁 " + p.toUpperCase() + "（persona_" + p + ".txt，可选）",
-        area((d.periods || {})[p] || "", 4, "periods." + p)));
+      row.appendChild(fld("时期补丁 " + p.toUpperCase(), area((d.periods || {})[p] || "", 4, "periods." + p)));
     });
     body.appendChild(row);
   }
@@ -306,7 +305,6 @@
     var t = a[i]; a[i] = a[j]; a[j] = t;
     render();
   }
-
   /* ---------- 渲染 / 切换 ---------- */
   function render() {
     var body = $("speBody");
@@ -319,6 +317,7 @@
     else if (state.kind === "worldbook") renderWorldbook(body, d);
     else renderMemory(body, d);
     body.scrollTop = top;
+    try { if (window.__uiTextScan) window.__uiTextScan(body); } catch (e) {}
   }
   function switchTo(kind) {
     if (state.kind === kind || state.busy) return;
@@ -351,6 +350,7 @@
     panel.classList.add("show");
     panel.setAttribute("aria-hidden", "false");
     state.open = true;
+    try { if (window.__uiTextScan) window.__uiTextScan(panel); } catch (e) {}
     load(kind).then(function () {
       if (state.kind === kind) { render(); var b = $("speBody"); if (b) b.scrollTop = 0; setMsg(""); }
     }).catch(function (e) { setMsg(e.message || "读取失败", true); });

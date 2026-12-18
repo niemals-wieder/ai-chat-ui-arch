@@ -708,8 +708,8 @@
 }
 #spContent .spEdit.show { display: flex; }
 #spContent .speWrap {
-  width: 720px; max-width: calc(100vw - 40px);
-  height: 416px; max-height: calc(100vh - 40px);
+  width: 640px; max-width: calc(100vw - 40px);
+  height: 360px; max-height: calc(100vh - 40px);
   display: flex; flex-direction: column;
   background: linear-gradient(180deg, rgba(6, 34, 58, .985), rgba(3, 18, 32, .985));
   border: 1px solid rgba(120, 205, 250, .65);
@@ -728,6 +728,7 @@
 #spContent .speChar { font-size: 10px; color: #8fc6d8; }
 #spContent .speTabs { display: flex; gap: 6px; padding: 8px 16px 0; }
 #spContent .speTab {
+  display: inline-flex; align-items: center; justify-content: center;
   width: 92px; height: 19px; padding: 0; border: 0; cursor: pointer;
   background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
   color: #dfefff; font-size: 10px; letter-spacing: 1px;
@@ -752,6 +753,7 @@
 }
 #spContent .speMsg.err { color: #ffb0b0; }
 #spContent .speCancel {
+  display: inline-flex; align-items: center; justify-content: center;
   width: 76px; height: 18px; padding: 0; border: 0; cursor: pointer;
   background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
   color: #eaf7ff; font-size: 10px; letter-spacing: 1px;
@@ -760,8 +762,9 @@
 #spContent .speCancel:hover { background-position: 0 50%; }
 #spContent .speCancel:active { background-position: 0 100%; }
 #spContent .speSave { width: 54px; height: 18px; }
-#spContent .speNote { font-size: 9.5px; line-height: 1.55; color: #8fc6d8; margin: 0 0 8px; white-space: pre-line; }
-#spContent .speNote b { color: #ffe59a; font-weight: normal; }
+#spContent .speNote { font-size: 9.5px; line-height: 1.4; color: #8fc6d8; margin: 0 0 8px; }
+#spContent .speNoteLine { font-size: 9.5px; line-height: 1.35; }
+#spContent .speNoteLine img { vertical-align: middle; }
 #spContent .speCard {
   background: rgba(6, 30, 52, .75);
   border: 1px solid rgba(120, 205, 250, .28);
@@ -775,6 +778,7 @@
 }
 #spContent .speOps { display: flex; gap: 4px; }
 #spContent .speOp {
+  display: inline-flex; align-items: center; justify-content: center;
   padding: 1px 5px; border: 1px solid rgba(120, 205, 250, .35); border-radius: 2px;
   background: rgba(4, 26, 46, .5); color: #cfeaff;
   font-size: 9px; cursor: pointer; font-family: inherit;
@@ -800,6 +804,7 @@
 #spContent .speChk { display: flex; align-items: center; gap: 4px; font-size: 9.5px; color: #9fd8f5; height: 22px; }
 #spContent .speChk input { accent-color: #66d6ff; }
 #spContent .speAdd {
+  display: inline-flex; align-items: center; justify-content: center;
   width: 130px; height: 20px; padding: 0; border: 0; cursor: pointer;
   background: url("assets/ui/btn_3state.png") 0 0 / 100% 300% no-repeat;
   color: #eaf7ff; font-size: 10px; letter-spacing: 1px;
